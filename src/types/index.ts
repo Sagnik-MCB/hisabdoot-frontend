@@ -1,0 +1,264 @@
+/**
+ * TypeScript types for HisabDoot matching the backend schemas.
+ */
+
+// ─── Accounts ──────────────────────────────────────────────────────────────
+
+export interface Account {
+  id: number;
+  name: string;
+  type: 'savings' | 'current' | 'wallet' | 'cash' | 'credit' | 'investment';
+  balance_paise: number;
+  icon: string;
+  color: string;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+// ─── Categories ────────────────────────────────────────────────────────────
+
+export interface Subcategory {
+  id: number;
+  category_id: number;
+  name: string;
+  icon: string;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export interface Category {
+  id: number;
+  name: string;
+  type: 'expense' | 'income' | 'transfer';
+  icon: string;
+  color: string;
+  sort_order: number;
+  is_active: boolean;
+  subcategories: Subcategory[];
+}
+
+// ─── Transactions ───────────────────────────────────────────────────────────
+
+export interface Transaction {
+  id: number;
+  date: string; // ISO date "2026-11-05"
+  time: string | null; // "HH:MM"
+  type: 'expense' | 'income' | 'transfer';
+  amount_paise: number;
+  account_id: number;
+  account_name: string;
+  to_account_id: number | null;
+  to_account_name: string | null;
+  category_id: number | null;
+  category_name: string | null;
+  category_icon: string | null;
+  subcategory_id: number | null;
+  subcategory_name: string | null;
+  note: string | null;
+  contact_id: number | null;
+  contact_name: string | null;
+  plan_item_id: number | null;
+  recurring_id: number | null;
+  is_hidden: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TransactionFilters {
+  from?: string;
+  to?: string;
+  type?: 'expense' | 'income' | 'transfer';
+  account_id?: number;
+  category_id?: number;
+  subcategory_id?: number;
+  contact_id?: number;
+  plan_item_id?: number;
+  is_hidden?: boolean;
+  search?: string;
+  limit?: number;
+  offset?: number;
+}
+
+// ─── Plans ──────────────────────────────────────────────────────────────────
+
+export type PlanItemKind = 'daily' | 'reserve' | 'fixed';
+export type PlanItemStatus = 'Safe' | 'Watch' | 'Critical' | 'Exceeded' | 'Completed';
+
+export interface PlanItem {
+  id: number;
+  plan_id: number;
+  name: string;
+  kind: PlanItemKind;
+  budget_paise: number;
+  spent_paise: number;
+  reserved_paise: number;
+  can_paise: number;
+  today_can_paise: number;
+  status: PlanItemStatus;
+  is_done: boolean;
+  category_id: number | null;
+  category_name: string | null;
+  category_icon: string | null;
+  subcategory_id: number | null;
+  note: string | null;
+  sort_order: number;
+  transactions_count: number;
+}
+
+export interface PlanChange {
+  id: number;
+  plan_id: number;
+  item_id: number | null;
+  item_name: string | null;
+  field: string;
+  old_value: string | null;
+  new_value: string | null;
+  changed_at: string;
+}
+
+export interface ExceededRecord {
+  item_id: number;
+  item_name: string;
+  budget_paise: number;
+  spent_paise: number;
+  over_paise: number;
+}
+
+export interface Alert {
+  type: 'warning' | 'info' | 'error';
+  message: string;
+  item_id?: number;
+  item_name?: string;
+}
+
+export interface MonthlyPlan {
+  id: number;
+  month_key: string; // "2026-11"
+  income_paise: number;
+  total_budget_paise: number;
+  total_spent_paise: number;
+  estimated_saving_paise: number;
+  actual_saving_paise: number | null;
+  approved_es_paise: number | null;
+  is_closed: boolean;
+  closed_at: string | null;
+  items: PlanItem[];
+  pending_changes: PlanChange[];
+  exceeded: ExceededRecord[];
+  alerts: Alert[];
+  days_in_month: number;
+  days_elapsed: number;
+  days_remaining: number;
+  created_at: string;
+  updated_at: string;
+}
+
+// ─── Recurring ──────────────────────────────────────────────────────────────
+
+export type RecurringFreq = 'daily' | 'weekly' | 'monthly' | 'yearly';
+
+export interface RecurringEntry {
+  id: number;
+  name: string;
+  type: 'expense' | 'income' | 'transfer';
+  amount_paise: number;
+  frequency: RecurringFreq;
+  day_of_month: number | null;
+  day_of_week: number | null;
+  start_date: string;
+  end_date: string | null;
+  account_id: number;
+  account_name: string;
+  to_account_id: number | null;
+  to_account_name: string | null;
+  category_id: number | null;
+  category_name: string | null;
+  category_icon: string | null;
+  subcategory_id: number | null;
+  note: string | null;
+  plan_item_id: number | null;
+  is_active: boolean;
+  last_posted_date: string | null;
+  next_due_date: string | null;
+  created_at: string;
+}
+
+// ─── Contacts ───────────────────────────────────────────────────────────────
+
+export interface ShareHistory {
+  id: number;
+  contact_id: number;
+  amount_paise: number;
+  direction: 'lent' | 'borrowed';
+  date: string;
+  note: string | null;
+  transaction_id: number | null;
+  settled_at: string | null;
+  created_at: string;
+}
+
+export interface Contact {
+  id: number;
+  name: string;
+  phone: string | null;
+  avatar_color: string;
+  total_lent_paise: number;
+  total_borrowed_paise: number;
+  net_paise: number; // positive = they owe you, negative = you owe them
+  history: ShareHistory[];
+  created_at: string;
+  updated_at: string;
+}
+
+// ─── Settings ───────────────────────────────────────────────────────────────
+
+export interface ReminderSettings {
+  enabled: boolean;
+  time: string; // "HH:MM"
+  days: number[]; // 0=Sun..6=Sat
+}
+
+export interface SecuritySettings {
+  lock_enabled: boolean;
+  lock_timeout_minutes: number;
+  pattern_set: boolean;
+  recovery_key_set: boolean;
+}
+
+export interface AppSettings {
+  id: number;
+  theme: 'light' | 'dark' | 'system';
+  currency: string;
+  reminder: ReminderSettings;
+  security: SecuritySettings;
+  onboarded: boolean;
+  last_choice_account_id: number | null;
+  last_choice_category_id: number | null;
+  work_days: number[]; // 0=Sun..6=Sat
+  updated_at: string;
+}
+
+// ─── Reports ────────────────────────────────────────────────────────────────
+
+export type ReportPeriod = 'this_month' | 'last_month' | 'last_3' | 'last_6' | 'this_year' | 'custom';
+
+export interface ChartRow {
+  label: string;
+  value: number;
+  color?: string;
+}
+
+export interface ReportData {
+  period: ReportPeriod;
+  from: string;
+  to: string;
+  total_income_paise: number;
+  total_expense_paise: number;
+  net_paise: number;
+  by_category: ChartRow[];
+  by_month: ChartRow[];
+  by_account: ChartRow[];
+  top_transactions: Transaction[];
+}
