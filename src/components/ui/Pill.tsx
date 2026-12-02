@@ -9,23 +9,23 @@ interface PillProps {
 const CONFIG: Record<PlanItemStatus, { label: string; classes: string }> = {
   Safe: {
     label: 'Safe',
-    classes: 'bg-[var(--mint)] text-[var(--pos)]',
+    classes: 'bg-[#B9F0D8] text-[#18232B]',
   },
   Watch: {
     label: 'Watch',
-    classes: 'bg-[var(--amtint)] text-[#8A5F00]',
+    classes: 'bg-[#F4B740] text-[#18232B]',
   },
   Critical: {
     label: 'Critical',
-    classes: 'bg-[#FDECEA] text-[var(--neg)]',
+    classes: 'bg-[#E45D50] text-[#18232B]',
   },
   Exceeded: {
-    label: 'Exceeded',
-    classes: 'bg-[#FDECEA] text-[var(--neg)]',
+    label: '! Exceeded',
+    classes: 'bg-[#E45D50] text-[#18232B]',
   },
   Completed: {
-    label: 'Done',
-    classes: 'bg-[#E8F0FE] text-[#1A56DB]',
+    label: '✓ Completed',
+    classes: 'bg-[#DCE8FF] text-[#18232B]',
   },
 };
 

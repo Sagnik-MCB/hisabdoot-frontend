@@ -1,33 +1,30 @@
 @import "tailwindcss";
 
 :root {
-  /* Brand */
-  --brand: #086B55;
-  --brand-light: #08765D;
-  --mint: #B9F0D8;
-  --amber: #F4B740;
-  --coral: #E45D50;
-
-  /* Neutrals */
-  --ink: #18232B;
-  --mute: #556872;
   --page: #E4F0EB;
   --bg: #F4F7F6;
   --card: #FFFFFF;
+  --ink: #18232B;
+  --mute: #556872;
   --line: #DCE6E3;
+  --brand: #086B55;
+  --brandink: #086B55;
   --tint: #E2F7EE;
   --amtint: #FFF1D3;
-
-  /* Semantic */
-  --pos: #08765D;
   --neg: #B3342A;
+  --pos: #08765D;
+  --ghostline: #9FD6C2;
+  --seg: #E6EEEB;
+  --track: #E5ECEA;
+  --esbg: #FFFFFF;
+  --amber: #F4B740;
+  --coral: #E45D50;
+  --mint: #B9F0D8;
+  color-scheme: light;
 
-  /* Typography */
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-
-  font-family: var(--font-sans);
-  font-size: 16px;
-  line-height: 1.5;
+  font-family: Inter, Roboto, system-ui, -apple-system, sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
   color: var(--ink);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
@@ -36,25 +33,65 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --brand: #0EA37F;
-    --brand-light: #10B88F;
-    --mint: #0D3D2C;
-    --amber: #7A5300;
-    --coral: #7A1F1A;
-
-    --ink: #E8F0ED;
-    --mute: #8FA9A0;
-    --page: #0D1F18;
-    --bg: #111A16;
-    --card: #192820;
-    --line: #1E3328;
-    --tint: #0D2C20;
-    --amtint: #2A1E00;
-
-    --pos: #10B88F;
-    --neg: #E05C55;
+  :root:not([data-theme="light"]) {
+    --page: #081012;
+    --bg: #0F181B;
+    --card: #172428;
+    --ink: #EAF3F0;
+    --mute: #9FB4B8;
+    --line: #28393E;
+    --brand: #08765D;
+    --brandink: #8CE3C3;
+    --tint: #133A30;
+    --amtint: #3A2F14;
+    --neg: #FF8F83;
+    --pos: #6FDCB5;
+    --ghostline: #2F6B58;
+    --seg: #0A1214;
+    --track: #2A3B40;
+    --esbg: #112025;
+    color-scheme: dark;
   }
+}
+
+[data-theme="dark"] {
+  --page: #081012;
+  --bg: #0F181B;
+  --card: #172428;
+  --ink: #EAF3F0;
+  --mute: #9FB4B8;
+  --line: #28393E;
+  --brand: #08765D;
+  --brandink: #8CE3C3;
+  --tint: #133A30;
+  --amtint: #3A2F14;
+  --neg: #FF8F83;
+  --pos: #6FDCB5;
+  --ghostline: #2F6B58;
+  --seg: #0A1214;
+  --track: #2A3B40;
+  --esbg: #112025;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --page: #E4F0EB;
+  --bg: #F4F7F6;
+  --card: #FFFFFF;
+  --ink: #18232B;
+  --mute: #556872;
+  --line: #DCE6E3;
+  --brand: #086B55;
+  --brandink: #086B55;
+  --tint: #E2F7EE;
+  --amtint: #FFF1D3;
+  --neg: #B3342A;
+  --pos: #08765D;
+  --ghostline: #9FD6C2;
+  --seg: #E6EEEB;
+  --track: #E5ECEA;
+  --esbg: #FFFFFF;
+  color-scheme: light;
 }
 
 *,
@@ -130,7 +167,7 @@ body {
 
 /* Progress bar track */
 .progress-track {
-  background: var(--line);
+  background: var(--track);
   border-radius: 999px;
   overflow: hidden;
 }
@@ -139,10 +176,10 @@ body {
   border-radius: 999px;
   transition: width 0.4s ease;
 }
-.progress-fill-safe { background: var(--pos); }
-.progress-fill-watch { background: var(--amber); }
-.progress-fill-critical { background: var(--coral); }
-.progress-fill-exceeded { background: var(--neg); }
+.progress-fill-safe { background: #08A47D; }
+.progress-fill-watch { background: #F4B740; }
+.progress-fill-critical { background: #E45D50; }
+.progress-fill-exceeded { background: #E45D50; }
 
 /* Input base */
 input, select, textarea {

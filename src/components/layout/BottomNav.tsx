@@ -1,4 +1,3 @@
-import clsx from 'clsx';
 import { useUIStore, type TabName } from '../../store';
 
 interface NavItem {
@@ -105,91 +104,76 @@ export default function BottomNav({ onAddExpense }: BottomNavProps) {
     }
   };
 
+  const navBtnStyle = (active: boolean): React.CSSProperties => ({
+    display: 'flex', flexDirection: 'column', alignItems: 'center',
+    gap: 2, minHeight: 48, border: 0,
+    background: active ? 'var(--tint)' : 'none',
+    color: active ? 'var(--brandink)' : 'var(--mute)',
+    fontSize: 11, fontWeight: 600, borderRadius: 12, padding: '4px 0',
+    cursor: 'pointer',
+  });
+
   return (
-    <nav className="flex-shrink-0 bg-[var(--card)] border-t border-[var(--line)] safe-bottom relative z-20">
-      <div className="flex items-stretch h-16">
-        {/* Home + Entries */}
-        {navItems.slice(0, 2).map((item) => {
-          const active = tab === item.id && !sub;
-          return (
-            <button
-              key={item.id}
-              onClick={() => { setTab(item.id); setSub(null); }}
-              className={clsx(
-                'flex-1 flex flex-col items-center justify-center gap-0.5 transition-colors',
-                active ? 'text-[var(--brand)]' : 'text-[var(--mute)]',
-              )}
-              aria-label={item.label}
-              aria-current={active ? 'page' : undefined}
-            >
-              <div
-                className={clsx(
-                  'rounded-xl px-3 py-1 transition-colors',
-                  active ? 'bg-[var(--tint)]' : '',
-                )}
-              >
-                {item.icon(active)}
-              </div>
-              <span
-                className={clsx(
-                  'text-[11px] font-medium',
-                  active ? 'text-[var(--brand)]' : 'text-[var(--mute)]',
-                )}
-              >
-                {item.label}
-              </span>
-            </button>
-          );
-        })}
-
-        {/* FAB — center */}
-        <div className="flex-shrink-0 w-16 flex items-center justify-center relative">
+    <nav
+      className="safe-bottom"
+      style={{
+        display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)',
+        alignItems: 'center', background: 'var(--card)',
+        borderTop: '1px solid var(--line)', padding: '6px 4px 8px',
+        flexShrink: 0, position: 'relative', zIndex: 20,
+      }}
+    >
+      {/* Home + Entries */}
+      {navItems.slice(0, 2).map((item) => {
+        const active = tab === item.id && !sub;
+        return (
           <button
-            onClick={handleFab}
-            className="w-14 h-14 rounded-full bg-[var(--amber)] shadow-lg flex items-center justify-center active:scale-95 transition-transform -mt-5"
-            aria-label="Add expense"
+            key={item.id}
+            style={navBtnStyle(active)}
+            onClick={() => { setTab(item.id); setSub(null); }}
+            aria-label={item.label}
+            aria-current={active ? 'page' : undefined}
           >
-            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-              <line x1="14" y1="6" x2="14" y2="22" stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round" />
-              <line x1="6" y1="14" x2="22" y2="14" stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round" />
-            </svg>
+            {item.icon(active)}
+            <span>{item.label}</span>
           </button>
-        </div>
+        );
+      })}
 
-        {/* Plan + Reports + More */}
-        {navItems.slice(2).map((item) => {
-          const active = tab === item.id && !sub;
-          return (
-            <button
-              key={item.id}
-              onClick={() => { setTab(item.id); setSub(null); }}
-              className={clsx(
-                'flex-1 flex flex-col items-center justify-center gap-0.5 transition-colors',
-                active ? 'text-[var(--brand)]' : 'text-[var(--mute)]',
-              )}
-              aria-label={item.label}
-              aria-current={active ? 'page' : undefined}
-            >
-              <div
-                className={clsx(
-                  'rounded-xl px-3 py-1 transition-colors',
-                  active ? 'bg-[var(--tint)]' : '',
-                )}
-              >
-                {item.icon(active)}
-              </div>
-              <span
-                className={clsx(
-                  'text-[11px] font-medium',
-                  active ? 'text-[var(--brand)]' : 'text-[var(--mute)]',
-                )}
-              >
-                {item.label}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      {/* FAB — center (column 3) */}
+      <button
+        style={{
+          justifySelf: 'center', width: 52, height: 52,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          borderRadius: 18, background: '#F4B740', color: '#18232B',
+          boxShadow: '0 8px 16px -8px rgba(180,120,0,.8)',
+          border: 0, cursor: 'pointer',
+        }}
+        onClick={handleFab}
+        aria-label="Add expense"
+      >
+        <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
+          <line x1="13" y1="5" x2="13" y2="21" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+          <line x1="5" y1="13" x2="21" y2="13" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+        </svg>
+      </button>
+
+      {/* Plan + Reports + More */}
+      {navItems.slice(2).map((item) => {
+        const active = tab === item.id && !sub;
+        return (
+          <button
+            key={item.id}
+            style={navBtnStyle(active)}
+            onClick={() => { setTab(item.id); setSub(null); }}
+            aria-label={item.label}
+            aria-current={active ? 'page' : undefined}
+          >
+            {item.icon(active)}
+            <span>{item.label}</span>
+          </button>
+        );
+      })}
     </nav>
   );
 }

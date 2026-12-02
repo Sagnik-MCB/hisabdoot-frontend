@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Shield } from '../ui';
 import { useUIStore } from '../../store';
-import { fmt, short } from '../../lib/format';
+import { short } from '../../lib/format';
 import type { MonthlyPlan } from '../../types';
 
 interface AppBarProps {
@@ -10,17 +10,16 @@ interface AppBarProps {
   onBellClick?: () => void;
 }
 
-const LOCK_TIMEOUT_MINUTES = 5;
+const LOCK_TIMEOUT_SECS = 5 * 60;
 
 export default function AppBar({ plan, unreadAlerts = 0, onBellClick }: AppBarProps) {
   const { unlocked, setUnlocked, setAppLocked } = useUIStore();
-  const [countdown, setCountdown] = useState(LOCK_TIMEOUT_MINUTES * 60);
+  const [countdown, setCountdown] = useState(LOCK_TIMEOUT_SECS);
   const [tickStart, setTickStart] = useState<number | null>(null);
 
-  // Start countdown when unlocked
   useEffect(() => {
     if (unlocked) {
-      setCountdown(LOCK_TIMEOUT_MINUTES * 60);
+      setCountdown(LOCK_TIMEOUT_SECS);
       setTickStart(Date.now());
     } else {
       setTickStart(null);
@@ -29,10 +28,9 @@ export default function AppBar({ plan, unreadAlerts = 0, onBellClick }: AppBarPr
 
   useEffect(() => {
     if (!unlocked || tickStart === null) return;
-
     const interval = setInterval(() => {
       const elapsed = Math.floor((Date.now() - tickStart) / 1000);
-      const remaining = LOCK_TIMEOUT_MINUTES * 60 - elapsed;
+      const remaining = LOCK_TIMEOUT_SECS - elapsed;
       if (remaining <= 0) {
         setUnlocked(false);
         setAppLocked(true);
@@ -41,159 +39,177 @@ export default function AppBar({ plan, unreadAlerts = 0, onBellClick }: AppBarPr
         setCountdown(remaining);
       }
     }, 1000);
-
     return () => clearInterval(interval);
   }, [unlocked, tickStart, setUnlocked, setAppLocked]);
 
-  const formatCountdown = (secs: number) => {
-    const m = Math.floor(secs / 60);
-    const s = secs % 60;
-    return `${m}:${s.toString().padStart(2, '0')}`;
-  };
-
-  // Plan summary stats
   const approvedES = plan?.approved_es_paise ?? null;
   const pendingCount = plan?.pending_changes?.length ?? 0;
   const totalBudget = plan?.total_budget_paise ?? 0;
   const totalSpent = plan?.total_spent_paise ?? 0;
-  const shortfall = totalSpent > totalBudget ? totalSpent - totalBudget : 0;
+  const isShort = totalSpent > totalBudget;
   const hasPlan = !!plan;
 
+  // Lock button styles
+  const lockStyle: React.CSSProperties = {
+    position: 'relative',
+    display: 'flex',
+    alignItems: 'center',
+    gap: 4,
+    minWidth: 42,
+    height: 42,
+    justifyContent: 'center',
+    border: 0,
+    borderRadius: 14,
+    background: unlocked ? '#F4B740' : 'rgba(255,255,255,.12)',
+    color: unlocked ? '#18232B' : '#fff',
+    padding: '0 9px',
+    fontSize: 12,
+    fontWeight: 700,
+    cursor: 'pointer',
+  };
+
+  const bellStyle: React.CSSProperties = {
+    position: 'relative',
+    display: 'flex',
+    alignItems: 'center',
+    gap: 4,
+    minWidth: 42,
+    height: 42,
+    justifyContent: 'center',
+    border: 0,
+    borderRadius: 14,
+    background: 'rgba(255,255,255,.12)',
+    color: '#fff',
+    padding: '0 9px',
+    cursor: 'pointer',
+  };
+
   return (
-    <header className="flex-shrink-0 relative z-20">
-      {/* Main bar */}
-      <div
-        style={{
-          background: 'linear-gradient(135deg, var(--brand) 0%, var(--brand-light) 100%)',
-        }}
-        className="px-4 pt-4 pb-3"
-      >
-        <div className="flex items-center justify-between">
-          {/* Logo + wordmark */}
-          <div className="flex items-center gap-2.5">
-            <Shield size={36} />
-            <span className="text-white font-bold text-[18px] tracking-tight leading-none">
-              Hisabdoot
-            </span>
-          </div>
+    <header
+      style={{
+        background: 'linear-gradient(150deg,#08765D,#086B55 55%,#064F40)',
+        color: '#fff',
+        padding: '10px 16px 14px',
+        borderRadius: '0 0 24px 24px',
+        flexShrink: 0,
+        position: 'relative',
+        zIndex: 20,
+      }}
+    >
+      {/* App bar row */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: hasPlan ? 10 : 0 }}>
+        <Shield size={30} />
+        <h1 style={{ flex: 1, fontSize: 19, fontWeight: 700, letterSpacing: '-0.01em', margin: 0, color: '#fff' }}>
+          Hisabdoot
+        </h1>
 
-          {/* Right actions */}
-          <div className="flex items-center gap-2">
-            {/* Lock button */}
-            <button
-              onClick={() => {
-                if (unlocked) {
-                  setUnlocked(false);
-                  setAppLocked(true);
-                } else {
-                  setUnlocked(true);
-                  setAppLocked(false);
-                }
-              }}
-              className="relative flex items-center gap-1.5 bg-white/15 hover:bg-white/25 active:bg-white/10 transition-colors rounded-full px-3 py-1.5"
-              aria-label={unlocked ? 'Lock app' : 'Unlock app'}
-            >
-              {unlocked ? (
-                <>
-                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                    <rect x="2" y="6" width="10" height="7" rx="1.5" fill="white" />
-                    <path
-                      d="M4.5 6V4.5a2.5 2.5 0 0 1 5 0"
-                      stroke="white"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      fill="none"
-                    />
-                  </svg>
-                  <span className="text-white text-[12px] font-semibold tabular-nums">
-                    {formatCountdown(countdown)}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                    <rect x="2" y="6" width="10" height="7" rx="1.5" fill="white" />
-                    <path
-                      d="M4.5 6V4.5a2.5 2.5 0 0 1 5 0V6"
-                      stroke="white"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      fill="none"
-                    />
-                  </svg>
-                  <span className="text-white text-[12px] font-semibold">Locked</span>
-                </>
-              )}
-            </button>
-
-            {/* Bell */}
-            <button
-              onClick={onBellClick}
-              className="relative w-9 h-9 flex items-center justify-center bg-white/15 hover:bg-white/25 active:bg-white/10 transition-colors rounded-full"
-              aria-label={`Alerts${unreadAlerts > 0 ? `, ${unreadAlerts} unread` : ''}`}
-            >
-              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-                <path
-                  d="M9 2a5.5 5.5 0 0 1 5.5 5.5v2.75l1.25 2H2.25l1.25-2V7.5A5.5 5.5 0 0 1 9 2Z"
-                  fill="white"
-                />
-                <path
-                  d="M7 14.5a2 2 0 0 0 4 0"
-                  stroke="white"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  fill="none"
-                />
+        {/* Lock button */}
+        <button
+          style={lockStyle}
+          onClick={() => {
+            if (unlocked) { setUnlocked(false); setAppLocked(true); }
+            else { setUnlocked(true); setAppLocked(false); }
+          }}
+          aria-label={unlocked ? 'Lock hidden entries' : 'Show hidden entries'}
+        >
+          {unlocked ? (
+            <>
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <rect x="2" y="6" width="10" height="7" rx="1.5" fill="currentColor" />
+                <path d="M4.5 6V4.5a2.5 2.5 0 0 1 5 0" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none" />
               </svg>
-              {unreadAlerts > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 bg-[var(--coral)] text-white text-[10px] font-bold rounded-full flex items-center justify-center px-0.5">
-                  {unreadAlerts > 9 ? '9+' : unreadAlerts}
-                </span>
-              )}
-            </button>
-          </div>
-        </div>
+              <span style={{ fontVariantNumeric: 'tabular-nums' }}>{Math.max(0, countdown)}s</span>
+            </>
+          ) : (
+            <>
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <rect x="2" y="6" width="10" height="7" rx="1.5" fill="currentColor" />
+                <path d="M4.5 6V4.5a2.5 2.5 0 0 1 5 0V6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+              </svg>
+            </>
+          )}
+        </button>
 
-        {/* Estimated saving banner */}
-        {hasPlan && (
-          <div className="mt-3 bg-white/12 rounded-xl px-3 py-2 flex items-center justify-between gap-3">
-            <div className="flex flex-col">
-              <span className="text-white/70 text-[11px] font-medium uppercase tracking-wide">
-                Est. Saving
-              </span>
-              {approvedES !== null ? (
-                <span className="text-white font-bold text-[16px] num">
-                  {short(approvedES)}
-                </span>
-              ) : (
-                <span className="text-white/60 text-[14px]">Not approved</span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-3">
-              {pendingCount > 0 && (
-                <div className="flex flex-col items-end">
-                  <span className="text-[var(--amber)] text-[12px] font-semibold">
-                    {pendingCount} pending
-                  </span>
-                  <span className="text-white/60 text-[11px]">changes</span>
-                </div>
-              )}
-              {shortfall > 0 && (
-                <div className="flex flex-col items-end">
-                  <span className="text-[#FFB3AE] text-[12px] font-semibold">
-                    {fmt(shortfall)} over
-                  </span>
-                  <span className="text-white/60 text-[11px]">budget</span>
-                </div>
-              )}
-              {pendingCount === 0 && shortfall === 0 && approvedES !== null && (
-                <span className="text-[var(--mint)] text-[12px] font-medium">On track</span>
-              )}
-            </div>
-          </div>
-        )}
+        {/* Bell button */}
+        <button
+          style={bellStyle}
+          onClick={onBellClick}
+          aria-label={`Alerts${unreadAlerts > 0 ? `, ${unreadAlerts} new` : ''}`}
+        >
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+            <path d="M9 2a5.5 5.5 0 0 1 5.5 5.5v2.75l1.25 2H2.25l1.25-2V7.5A5.5 5.5 0 0 1 9 2Z" fill="white" />
+            <path d="M7 14.5a2 2 0 0 0 4 0" stroke="white" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+          </svg>
+          {unreadAlerts > 0 && (
+            <em style={{
+              position: 'absolute', top: -3, right: -3,
+              minWidth: 18, height: 18, borderRadius: 9,
+              background: '#E45D50', color: '#18232B',
+              font: '700 11px/18px Inter,sans-serif',
+              fontStyle: 'normal', padding: '0 4px',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}>
+              {unreadAlerts > 9 ? '9+' : unreadAlerts}
+            </em>
+          )}
+        </button>
       </div>
+
+      {/* Estimated saving banner */}
+      {hasPlan && (
+        <button
+          style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            gap: 10, width: '100%', textAlign: 'left',
+            border: 0, borderRadius: 18,
+            background: 'var(--esbg)', color: 'var(--ink)',
+            padding: '10px 14px', cursor: 'pointer',
+          }}
+          onClick={() => {}}
+        >
+          <span style={{ display: 'flex', flexDirection: 'column' }}>
+            <small style={{ fontSize: 12, fontWeight: 600, color: 'var(--mute)' }}>
+              Estimated saving{isShort ? ' · Shortfall' : ''}
+            </small>
+            {approvedES !== null ? (
+              <strong style={{
+                display: 'block', fontSize: 30, fontWeight: 800,
+                letterSpacing: '-0.025em', color: isShort ? 'var(--neg)' : 'var(--brandink)',
+                fontVariantNumeric: 'tabular-nums', lineHeight: 1.15,
+              }}>
+                {short(approvedES)}
+              </strong>
+            ) : (
+              <strong style={{
+                display: 'block', fontSize: 20, fontWeight: 800,
+                letterSpacing: '-0.025em', color: 'var(--brandink)', lineHeight: 1.15,
+              }}>
+                Not set up yet
+              </strong>
+            )}
+          </span>
+
+          {pendingCount > 0 ? (
+            <span style={{
+              flexShrink: 0, borderRadius: 12, padding: '6px 11px',
+              textAlign: 'right', fontWeight: 700, fontSize: 13,
+              background: '#F4B740', color: '#18232B',
+              display: 'flex', flexDirection: 'column',
+            }}>
+              <small style={{ color: 'inherit', fontWeight: 600 }}>{pendingCount} pending</small>
+              <b>±₹0</b>
+            </span>
+          ) : (
+            <span style={{
+              flexShrink: 0, borderRadius: 12, padding: '6px 11px',
+              textAlign: 'right', fontWeight: 700, fontSize: 13,
+              background: '#B9F0D8', color: '#18232B',
+            }}>
+              Up to date
+            </span>
+          )}
+        </button>
+      )}
     </header>
   );
 }

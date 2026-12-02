@@ -14,7 +14,7 @@ function progressColor(status: PlanItem['status']): string {
     case 'Watch': return 'progress-fill-watch';
     case 'Critical': return 'progress-fill-critical';
     case 'Exceeded': return 'progress-fill-exceeded';
-    case 'Completed': return 'bg-[#1A56DB]';
+    case 'Completed': return 'bg-[#6F93DB]';
     default: return 'progress-fill-safe';
   }
 }
