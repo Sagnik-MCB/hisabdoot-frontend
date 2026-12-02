@@ -1,4 +1,3 @@
-import clsx from 'clsx';
 import { Pill } from '../ui';
 import { fmt, short } from '../../lib/format';
 import { useUIStore } from '../../store';
@@ -63,44 +62,32 @@ function bottomLine(item: PlanItem): { left: string; right: string; rightNeg: bo
 export default function ItemCard({ item }: ItemCardProps) {
   const { setSheet } = useUIStore();
   const pct = progressPct(item);
-  const { left, right, rightNeg } = bottomLine(item);
+  const { left, right } = bottomLine(item);
 
   return (
     <button
       onClick={() => setSheet({ type: 'item-detail', data: { itemId: item.id } })}
-      className="w-full text-left bg-[var(--card)] rounded-2xl px-4 py-3.5 card-shadow border border-[var(--line)] active:scale-[0.99] transition-transform"
+      className="item"
     >
-      {/* Top row: name + pill */}
-      <div className="flex items-center justify-between gap-2 mb-2.5">
-        <div className="flex items-center gap-2 min-w-0">
-          {item.category_icon && (
-            <span className="text-[18px] leading-none flex-shrink-0">{item.category_icon}</span>
-          )}
-          <span className="text-[15px] font-semibold text-[var(--ink)] truncate">{item.name}</span>
-        </div>
+      <span className="top">
+        <b>
+          {item.category_icon && <span style={{ marginRight: 4 }}>{item.category_icon}</span>}
+          {item.name}
+        </b>
         <Pill status={item.status} />
-      </div>
+      </span>
 
-      {/* Progress bar */}
-      <div className="progress-track h-2 mb-2.5">
-        <div
-          className={clsx('progress-fill', progressColor(item.status))}
+      <span className="bar">
+        <i
+          className={progressColor(item.status)}
           style={{ width: `${pct}%` }}
         />
-      </div>
+      </span>
 
-      {/* Bottom row */}
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[12px] text-[var(--mute)] leading-snug">{left}</span>
-        <span
-          className={clsx(
-            'text-[13px] font-semibold num flex-shrink-0',
-            rightNeg ? 'text-[var(--neg)]' : 'text-[var(--pos)]',
-          )}
-        >
-          {right}
-        </span>
-      </div>
+      <span className="bot">
+        <span>{left}</span>
+        <span>{right}</span>
+      </span>
     </button>
   );
 }

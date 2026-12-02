@@ -44,41 +44,36 @@ export default function More() {
   const pendingChanges = plan?.pending_changes?.length ?? 0;
 
   return (
-    <div className="flex-1 overflow-y-auto overscroll-contain pb-6">
-      <div className="px-4 pt-4 pb-2">
-        <h1 className="text-[22px] font-bold text-[var(--ink)]">More</h1>
+    <div className="flex-1 overflow-y-auto overscroll-contain" style={{ padding: '14px 16px 28px' }}>
+      <div className="ph" style={{ marginBottom: 12 }}>
+        <h2>More</h2>
       </div>
 
-      <div className="bg-[var(--card)] border-y border-[var(--line)] divide-y divide-[var(--line)]">
+      <div className="list">
         {MENU_ITEMS.map((item) => {
           const badge = item.id === 'alerts' ? pendingChanges : item.badge;
           return (
             <button
               key={item.id}
               onClick={() => setSub(item.id)}
-              className="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-[var(--page)] active:bg-[var(--page)] transition-colors text-left"
+              className="row"
             >
-              <span className="text-[22px] flex-shrink-0 w-8 text-center leading-none">
-                {item.icon}
+              <span className="av">{item.icon}</span>
+              <span className="mid">
+                <b>{item.title}</b>
+                <small>{item.subtitle}</small>
               </span>
-              <div className="flex-1 min-w-0">
-                <p className="text-[15px] font-medium text-[var(--ink)]">{item.title}</p>
-                <p className="text-[12px] text-[var(--mute)]">{item.subtitle}</p>
-              </div>
               {badge !== undefined && badge > 0 && (
-                <span className="min-w-[20px] h-5 bg-[var(--coral)] text-white text-[11px] font-bold rounded-full flex items-center justify-center px-1 mr-1">
+                <span style={{
+                  minWidth: 20, height: 20, background: 'var(--coral)', color: '#fff',
+                  fontSize: 11, fontWeight: 700, borderRadius: 10,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  padding: '0 4px', marginRight: 4,
+                }}>
                   {badge > 99 ? '99+' : badge}
                 </span>
               )}
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="flex-shrink-0 text-[var(--mute)]">
-                <path
-                  d="M6 4l4 4-4 4"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              <span className="chev">›</span>
             </button>
           );
         })}

@@ -50,44 +50,43 @@ export default function Sheet({ open, onClose, children, title }: SheetProps) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={clsx(
-          'fixed bottom-0 left-1/2 -translate-x-1/2 z-50',
-          'w-full max-w-[430px]',
-          'bg-[var(--card)] rounded-t-2xl',
-          'shadow-[0_-4px_24px_rgba(0,0,0,0.12)]',
-          'transition-transform duration-300 ease-out',
-          'max-h-[92dvh] flex flex-col',
-          open ? 'translate-y-0' : 'translate-y-full',
-        )}
+        style={{
+          position: 'fixed', bottom: 0, left: '50%', transform: open ? 'translateX(-50%)' : 'translateX(-50%) translateY(100%)',
+          width: '100%', maxWidth: 430,
+          background: 'var(--bg)',
+          borderRadius: '24px 24px 0 0',
+          boxShadow: '0 -4px 32px rgba(0,0,0,0.18)',
+          transition: 'transform 0.22s ease-out',
+          maxHeight: '92dvh',
+          display: 'flex', flexDirection: 'column',
+          zIndex: 50,
+        }}
       >
         {/* Drag handle */}
-        <div className="flex justify-center pt-3 pb-1 flex-shrink-0">
-          <div className="w-10 h-1 rounded-full bg-[var(--line)]" />
+        <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 12, paddingBottom: 4, flexShrink: 0 }}>
+          <div style={{ width: 40, height: 4, borderRadius: 2, background: 'var(--line)' }} />
         </div>
 
-        {/* Title */}
+        {/* Title / shead */}
         {title && (
-          <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)] flex-shrink-0">
-            <h2 className="text-[17px] font-semibold text-[var(--ink)]">{title}</h2>
+          <div
+            className="shead"
+            style={{ padding: '12px 16px 8px', flexShrink: 0 }}
+          >
+            <h2>{title}</h2>
             <button
               onClick={onClose}
-              className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[var(--page)] text-[var(--mute)] transition-colors"
+              className="ico"
               aria-label="Close"
+              style={{ fontSize: 22, fontWeight: 700, color: 'var(--mute)' }}
             >
-              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-                <path
-                  d="M14 4L4 14M4 4l10 10"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-              </svg>
+              ✕
             </button>
           </div>
         )}
 
         {/* Content */}
-        <div className="overflow-y-auto flex-1 overscroll-contain">
+        <div style={{ overflowY: 'auto', flex: 1, overscrollBehavior: 'contain', padding: '0 16px 18px' }}>
           {children}
         </div>
       </div>
