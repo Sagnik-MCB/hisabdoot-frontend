@@ -1,0 +1,8 @@
+{
+  "appId": "dev.sagnikstudio.hisabdoot",
+  "appName": "Hisabdoot",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
