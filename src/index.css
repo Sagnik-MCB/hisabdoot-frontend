@@ -503,3 +503,15 @@ td, th { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line
 #toast { position: absolute; left: 12px; right: 12px; bottom: 82px; z-index: 20; display: flex; align-items: center; gap: 12px; background: #18232B; color: #fff; border: 1px solid #3B4E57; border-radius: 14px; padding: 11px 14px; font-size: 13px; font-weight: 550; box-shadow: 0 12px 28px rgba(0,0,0,.35); pointer-events: none; }
 #toast span { flex: 1; }
 #toast button { pointer-events: auto; border: 0; background: #B9F0D8; color: #18232B; border-radius: 9px; font-weight: 750; padding: 6px 12px; cursor: pointer; font-family: inherit; }
+
+.bar i.s-Overspend-Risk { background: #E8A36B; }
+.pill.s-Overspend-Risk { background: #FFD5AA; }
+.item-with-info { position: relative; }
+.item-main { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.item-status { position: absolute; right: 14px; top: 8px; }
+.item-status-space { min-height: 30px; width: 150px; flex-shrink: 0; }
+.status-info { display: inline-flex; align-items: center; gap: 4px; }
+.status-info-button { background: none; border: 0; color: var(--brandink); font-size: 20px; min-width: 30px; min-height: 30px; cursor: pointer; }
+.status-dialog { position: fixed; inset: 0; margin: auto; width: min(90vw, 390px); max-height: 85dvh; overflow: auto; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; padding: 20px; }
+.status-dialog::backdrop { background: #0009; }
+.status-dialog p { margin: 12px 0; line-height: 1.5; }

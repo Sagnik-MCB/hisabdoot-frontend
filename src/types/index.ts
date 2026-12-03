@@ -85,7 +85,7 @@ export interface TransactionFilters {
 // ─── Plans ──────────────────────────────────────────────────────────────────
 
 export type PlanItemKind = 'daily' | 'reserve' | 'fixed';
-export type PlanItemStatus = 'Safe' | 'Watch' | 'Critical' | 'Exceeded' | 'Completed';
+export type PlanItemStatus = 'Safe' | 'Overspend Risk' | 'Watch' | 'Critical' | 'Exceeded' | 'Completed';
 
 export interface PlanItem {
   id: string;

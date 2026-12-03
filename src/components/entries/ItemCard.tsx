@@ -1,4 +1,4 @@
-import { Pill } from '../ui';
+import StatusInfo from './StatusInfo';
 import { fmt, short } from '../../lib/format';
 import { useUIStore } from '../../store';
 import type { PlanItem } from '../../types';
@@ -24,7 +24,7 @@ function bottomLine(item: PlanItem): { left: string; right: string; rightNeg: bo
         : `Today you are ${fmt(-item.today_can_paise)} over`,
       right: over
         ? `${short(item.spent_paise - item.budget_paise)} over`
-        : `${short(item.can_paise)} left`,
+        : `${fmt(item.budget_paise - item.spent_paise)} total left`,
       rightNeg: over,
     };
   }
@@ -34,7 +34,7 @@ function bottomLine(item: PlanItem): { left: string; right: string; rightNeg: bo
       left: `Reserved ${fmt(item.reserved_paise)}`,
       right: over
         ? `${short(item.spent_paise - item.budget_paise)} over`
-        : `${short(item.can_paise)} left`,
+        : `${fmt(item.budget_paise - item.spent_paise)} total left`,
       rightNeg: over,
     };
   }
@@ -44,7 +44,7 @@ function bottomLine(item: PlanItem): { left: string; right: string; rightNeg: bo
     left: `Can spend ${fmt(item.can_paise)}`,
     right: over
       ? `${short(item.spent_paise - item.budget_paise)} over`
-      : `${short(item.can_paise)} left`,
+      : `${fmt(item.budget_paise - item.spent_paise)} total left`,
     rightNeg: over,
   };
 }
@@ -55,24 +55,23 @@ export default function ItemCard({ item, onPress }: ItemCardProps) {
   const { left, right, rightNeg } = bottomLine(item);
 
   return (
-    <button
-      type="button"
-      onClick={onPress ?? (() => setSheet({ type: 'item-detail', data: { itemId: item.id } }))}
-      className="item"
-    >
+    <div className="item item-with-info">
+      <button type="button" className="item-main" onClick={onPress ?? (() => setSheet({ type: 'item-detail', data: { itemId: item.id } }))}>
       <span className="top">
         <b>{item.name}</b>
-        <Pill status={item.status} />
+        <span className="item-status-space" />
       </span>
 
       <span className="bar">
-        <i className={'s-' + item.status} style={{ width: `${pct}%` }} />
+        <i className={'s-' + item.status.replaceAll(' ', '-')} style={{ width: `${pct}%` }} />
       </span>
 
       <span className="bot">
         <span>{left}</span>
         <span style={{ color: rightNeg ? 'var(--neg)' : undefined }}>{right}</span>
       </span>
-    </button>
+      </button>
+      <div className="item-status"><StatusInfo item={item} /></div>
+    </div>
   );
 }

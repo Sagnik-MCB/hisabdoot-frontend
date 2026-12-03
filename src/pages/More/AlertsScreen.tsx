@@ -58,7 +58,7 @@ export default function AlertsScreen() {
         </div>
       )}
 
-      <p className="note">Each item alerts once at Watch (75% or forecast above estimate), once at Critical (90%) and once when Exceeded.</p>
+      <p className="note">Each item alerts once at Overspend Risk (forecast above estimate), once at Watch (75%), once at Critical (90%) and once when Exceeded.</p>
     </div>
   );
 }

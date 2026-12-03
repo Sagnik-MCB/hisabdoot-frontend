@@ -6,6 +6,7 @@ interface PillProps {
 
 const LABEL: Record<PlanItemStatus, string> = {
   Safe: 'Safe',
+  'Overspend Risk': 'Overspend Risk',
   Watch: 'Watch',
   Critical: 'Critical',
   Exceeded: '! Exceeded',
@@ -14,6 +15,6 @@ const LABEL: Record<PlanItemStatus, string> = {
 
 export default function Pill({ status }: PillProps) {
   return (
-    <span className={'pill s-' + status}>{LABEL[status] ?? status}</span>
+    <span className={'pill s-' + status.replaceAll(' ', '-')}>{LABEL[status] ?? status}</span>
   );
 }

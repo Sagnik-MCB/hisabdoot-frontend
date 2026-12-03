@@ -3,7 +3,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { transactions, plans } from '../../lib/api';
 import { fmt, daysIn } from '../../lib/format';
 import { useUIStore } from '../../store';
-import { Sheet, Pill } from '../../components/ui';
+import StatusInfo from '../../components/entries/StatusInfo';
+import { Sheet } from '../../components/ui';
 import TransactionRow from '../../components/entries/TransactionRow';
 import ItemFormSheet from './ItemFormSheet';
 import type { PlanItem, MonthlyPlan, Transaction } from '../../types';
@@ -59,7 +60,7 @@ export default function ItemDetailSheet({
 
   return (
     <>
-      <Sheet open={open} onClose={onClose} title={<>{item.name} <Pill status={item.status} /></>}>
+      <Sheet open={open} onClose={onClose} title={<>{item.name} <StatusInfo item={item} /></>}>
         <div className="card">
           <div className="kv"><span>Estimate</span><b>{fmt(item.budget_paise)}</b></div>
           <div className="kv"><span>Spent</span><b>{fmt(item.spent_paise)} ({(item.spent_ratio * 100).toFixed(2)}%)</b></div>
