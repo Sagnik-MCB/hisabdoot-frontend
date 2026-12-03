@@ -9,6 +9,7 @@ import { Sheet, Toast } from './components/ui';
 import Home from './pages/Home';
 import Entries from './pages/Entries';
 import PlanScreen from './pages/Plan';
+import { SavingApprovalsScreen } from './pages/Plan/ApprovalsView';
 import Reports from './pages/Reports';
 import More from './pages/More';
 import AddTransactionSheet from './pages/Entries/AddTransactionSheet';
@@ -48,6 +49,7 @@ const queryClient = new QueryClient({
 
 function SubScreen({ sub }: { sub: string }) {
   switch (sub) {
+    case 'saving-approvals': return <SavingApprovalsScreen />;
     case 'accounts': return <AccountsScreen />;
     case 'categories': return <CategoriesScreen />;
     case 'recurring': return <RecurringScreen />;

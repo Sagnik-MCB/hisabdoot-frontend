@@ -134,13 +134,13 @@ export const transactions = {
 // ─── Plans ───────────────────────────────────────────────────────────────────
 
 const itemBody = (d: Wire) => ({name:d.name,E:d.budget_paise,type:d.kind==='reserve'?'occasional':d.kind,done:d.is_done});
-const itemOut = (i: Wire): PlanItem => ({...i,kind:i.type==='occasional'?'reserve':i.type,budget_paise:i.E,spent_paise:i.spent,reserved_paise:i.remaining,can_paise:i.can,today_can_paise:i.can,is_done:i.done,transactions_count:0} as PlanItem);
+const itemOut = (i: Wire): PlanItem => ({...i,kind:i.type==='occasional'?'reserve':i.type,budget_paise:i.E,spent_paise:i.spent,reserved_paise:i.remaining,can_paise:i.can,today_can_paise:i.can,daily_limit_paise:i.limit,today_spent_paise:i.today_spent,forecast_paise:i.forecast,spent_ratio:i.pct,is_done:i.done,transactions_count:0} as PlanItem);
 async function planOut(p: Wire): Promise<MonthlyPlan> {
   const items: PlanItem[] = p.items.map(itemOut);
   const pending = await get<Wire[]>(`/plans/${p.month_key}/pending`);
   const days = new Date(Number(p.month_key.slice(0,4)),Number(p.month_key.slice(5)),0).getDate();
   const today = new Date(); const elapsed = p.month_key === today.toISOString().slice(0,7) ? today.getDate() : p.month_key < today.toISOString().slice(0,7) ? days : 0;
-  return {...p,items,income_paise:p.M,total_budget_paise:items.reduce((n,i)=>n+i.budget_paise,0),total_spent_paise:items.reduce((n,i)=>n+i.spent_paise,0),estimated_saving_paise:p.formula_es,approved_es_paise:p.approved_es,actual_saving_paise:p.closed_actual,is_closed:!!p.closed_date,closed_at:p.closed_date,pending_changes:pending.map(c=>({...c,id:c.key,item_name:c.item,field:'estimated_saving',old_value:'0',new_value:String(c.amt),changed_at:c.date})),exceeded:p.exceeded.map((e:Wire)=>({...e,item_name:e.name,over_paise:e.over,budget_paise:e.before,spent_paise:e.after})),days_in_month:days,days_elapsed:elapsed,days_remaining:days-elapsed} as MonthlyPlan;
+  return {...p,items,income_paise:p.M,total_budget_paise:items.reduce((n,i)=>n+i.budget_paise,0),total_spent_paise:items.reduce((n,i)=>n+i.spent_paise,0),estimated_saving_paise:p.formula_es,forecast_saving_paise:p.forecast_es,approved_es_paise:p.approved_es,actual_saving_paise:p.closed_actual,is_closed:!!p.closed_date,closed_at:p.closed_date,pending_changes:pending.map(c=>({...c,id:c.key,plan_id:p.id,item_id:null,item_name:c.item,field:'estimated_saving',old_value:'0',new_value:String(c.amt),changed_at:c.date})),exceeded:p.exceeded.map((e:Wire)=>({...e,item_name:e.name,over_paise:e.over,budget_paise:e.before,spent_paise:e.after})),days_in_month:days,days_elapsed:elapsed,days_remaining:days-elapsed} as MonthlyPlan;
 }
 export const plans = {
   list: async () => Promise.all((await get<Wire[]>('/plans')).map(planOut)),
@@ -152,7 +152,7 @@ export const plans = {
   toggleDone: (mk:string,id:string) => post(`/plans/${mk}/items/${id}/toggle-done`),
   removeItem: (mk:string,id:string) => del(`/plans/${mk}/items/${id}`),
   getPending: (mk:string) => get<Wire[]>(`/plans/${mk}/pending`),
-  approve: async (mk:string) => post(`/plans/${mk}/approve`,{month_key:mk,keys:(await get<Wire[]>(`/plans/${mk}/pending`)).map(c=>c.key)}),
+  approve: async (mk:string, keys?: string[]) => post(`/plans/${mk}/approve`,{month_key:mk,keys:keys ?? (await get<Wire[]>(`/plans/${mk}/pending`)).map(c=>c.key)}),
   closeMonth: async (mk:string) => planOut(await post<Wire>(`/plans/${mk}/close`)),
 };
 const recBody = (d:Wire) => ({name:d.name,type:d.type,amt:d.amount_paise,freq:d.frequency,start:d.start_date,acc:d.account_id,cat:d.category_id,active:d.is_active});

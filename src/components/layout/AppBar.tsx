@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Shield } from '../ui';
 import { useUIStore } from '../../store';
-import { short, mLabel, today, mkOf } from '../../lib/format';
+import { fmt, short, mLabel, today, mkOf } from '../../lib/format';
 import type { MonthlyPlan } from '../../types';
 
 interface AppBarProps {
@@ -45,6 +45,8 @@ export default function AppBar({ plan, unreadAlerts = 0, onBellClick }: AppBarPr
   const mk = mkOf(today());
   const approvedESVal = plan ? (plan.approved_es_paise ?? plan.estimated_saving_paise) : null;
   const pendingCount = plan?.pending_changes?.length ?? 0;
+  const pendingDelta = plan?.pending_changes.reduce((sum, c) => sum + Number(c.new_value ?? 0), 0) ?? 0;
+  const openApprovals = () => useUIStore.getState().setSub('saving-approvals');
   const isShort = approvedESVal !== null && approvedESVal < 0;
   const hasPlan = !!plan;
 
@@ -89,7 +91,7 @@ export default function AppBar({ plan, unreadAlerts = 0, onBellClick }: AppBarPr
       </div>
 
       {hasPlan && (
-        <button className={'es' + (isShort ? ' short' : '')} onClick={() => {}}>
+        <button className={'es' + (isShort ? ' short' : '')} onClick={openApprovals} aria-label="Open saving approvals">
           <span>
             <small>Estimated saving{isShort ? ' · Shortfall' : ''} · {mLabel(mk)}</small>
             {approvedESVal !== null ? (
@@ -101,7 +103,7 @@ export default function AppBar({ plan, unreadAlerts = 0, onBellClick }: AppBarPr
           {pendingCount > 0 ? (
             <span className="chipb pend">
               <small>{pendingCount} pending</small>
-              <b>±₹0</b>
+              <b>{fmt(pendingDelta, true)}</b>
             </span>
           ) : (
             <span className="chipb ok">Up to date</span>

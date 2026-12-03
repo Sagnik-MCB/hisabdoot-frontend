@@ -7,7 +7,7 @@ import TransactionRow from '../../components/entries/TransactionRow';
 import type { MonthlyPlan, Transaction } from '../../types';
 
 export default function Home() {
-  const { setTab, setSheet } = useUIStore();
+  const { setTab, setSheet, setSub } = useUIStore();
   const todayStr = today();
   const mk = mkOf(todayStr);
 
@@ -28,7 +28,7 @@ export default function Home() {
 
   const dailyItems = plan?.items.filter((i) => i.kind === 'daily') ?? [];
   const safeToSpend = dailyItems.reduce((s, i) => s + Math.max(0, i.today_can_paise), 0);
-  const forecastSaving = plan ? plan.estimated_saving_paise : 0;
+  const forecastSaving = plan ? plan.forecast_saving_paise : 0;
   const forecastNeg = forecastSaving < 0;
   const pendingCount = plan?.pending_changes?.length ?? 0;
   const noPlan = planQuery.isSuccess && !plan;
@@ -40,7 +40,7 @@ export default function Home() {
       {pendingCount > 0 && (
         <div className="banner warn">
           <span>{pendingCount} pending day{pendingCount !== 1 ? 's' : ''}: saving changes waiting.</span>
-          <button className="btn sm" onClick={() => setTab('plan')}>Review</button>
+          <button className="btn sm" onClick={() => setSub('saving-approvals')}>Review</button>
         </div>
       )}
 

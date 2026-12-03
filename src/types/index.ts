@@ -97,6 +97,10 @@ export interface PlanItem {
   reserved_paise: number;
   can_paise: number;
   today_can_paise: number;
+  daily_limit_paise: number;
+  today_spent_paise: number;
+  forecast_paise: number;
+  spent_ratio: number;
   status: PlanItemStatus;
   is_done: boolean;
   category_id: string | null;
@@ -109,6 +113,7 @@ export interface PlanItem {
 }
 
 export interface PlanChange {
+  cause?: string;
   id: string;
   plan_id: string;
   item_id: string | null;
@@ -141,6 +146,7 @@ export interface MonthlyPlan {
   total_budget_paise: number;
   total_spent_paise: number;
   estimated_saving_paise: number;
+  forecast_saving_paise: number;
   actual_saving_paise: number | null;
   approved_es_paise: number | null;
   is_closed: boolean;

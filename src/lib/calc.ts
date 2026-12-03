@@ -356,7 +356,7 @@ export function pendingList(
       }
       case 'estimated_saving':
         esDelta = Number(c.new_value ?? 0);
-        cause = c.item_name ?? "Estimated saving adjustment";
+        cause = c.cause ?? "Estimated saving adjustment";
         break;
       case 'income_changed': {
         const oldAmt = parseInt(c.old_value ?? '0', 10);

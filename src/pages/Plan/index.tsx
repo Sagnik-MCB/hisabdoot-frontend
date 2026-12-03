@@ -11,7 +11,6 @@ import {
 import {
   startES,
   approvedES,
-  forecastES,
   previewSaving,
   rupeeInputToPaise,
   paiseToRupeeStr,
@@ -200,7 +199,6 @@ function ExistingPlan({
   const [closeOpen, setCloseOpen] = useState(false);
   const [editInHand, setEditInHand] = useState(false);
   const [inHandExpr, setInHandExpr] = useState('');
-  const todayDate = today();
 
   // Check if mid-month
   const isMidMonth = (() => {
@@ -211,7 +209,7 @@ function ExistingPlan({
 
   const es = startES(plan);
   const appES = approvedES(plan);
-  const forecast = forecastES(plan, transactions, todayDate);
+  const forecast = plan.forecast_saving_paise;
 
   // Closed plans (previous months)
   const closedPlans = allPlans.filter((p) => p.is_closed && p.month_key !== mk);
