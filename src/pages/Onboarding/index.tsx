@@ -30,8 +30,7 @@ export default function Onboarding({ onComplete }: { onComplete: () => void }) {
   async function handleSetupNow() {
     setLoading(true);
     try {
-      const seg = () => Math.random().toString(36).slice(2, 6).toUpperCase();
-      setRecoveryKey(`HD-${seg()}-${seg()}-${seg()}-${seg()}`);
+      setRecoveryKey((await settings.newRecoveryKey()).recovery_key);
       setStep('password');
     } finally { setLoading(false); }
   }
@@ -57,11 +56,12 @@ export default function Onboarding({ onComplete }: { onComplete: () => void }) {
           await accounts.create({ name: acc.name.trim(), type: acc.type, balance_paise: Math.round(parseFloat(acc.balance || '0') * 100), icon: acc.type === 'cash' ? '💵' : acc.type === 'wallet' ? '📱' : '🏦', color: '#086B55' });
         }
       }
-      await settings.onboard({ income_paise: 0, account_name: accs[0]?.name || 'Cash', account_type: accs[0]?.type || 'cash' });
+      await settings.onboard({ password });
+      if (pattern) await settings.setPattern({ pattern });
       qc.invalidateQueries({ queryKey: ['accounts'] });
       showToast('Welcome to Hisabdoot!');
       onComplete();
-    } catch { onComplete(); } finally { setLoading(false); }
+    } catch (e) { setError(e instanceof Error ? e.message : "Setup failed"); } finally { setLoading(false); }
   }
 
   // ─── Welcome ────────────────────────────────────────────────────────────────

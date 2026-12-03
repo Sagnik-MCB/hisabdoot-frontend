@@ -28,7 +28,7 @@ export default function AccountFormSheet({ open, onClose, account }: AccountForm
   const [name, setName] = useState(account?.name ?? '');
   const [type, setType] = useState<AccountType>(account?.type ?? 'savings');
   const [openingBalance, setOpeningBalance] = useState(
-    account ? String(account.balance_paise / 100) : '0'
+    account ? String((account.opening_paise ?? account.balance_paise) / 100) : '0'
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -49,7 +49,7 @@ export default function AccountFormSheet({ open, onClose, account }: AccountForm
     setSaving(true);
     try {
       if (isEdit) {
-        await accounts.update(account.id, { name: name.trim(), type, balance_paise: paise });
+        await accounts.update(account.id, { name: name.trim(), type, opening_paise: paise });
         showToast('Account updated.');
       } else {
         await accounts.create({
@@ -78,7 +78,7 @@ export default function AccountFormSheet({ open, onClose, account }: AccountForm
           {ACCOUNT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.icon} {t.label}</option>)}
         </select>
       </label>
-      <label className="f" htmlFor="afb">{isEdit ? 'Current balance (₹)' : 'Opening balance (₹)'}
+      <label className="f" htmlFor="afb">Opening balance (₹)
         <input id="afb" type="number" value={openingBalance} onChange={(e) => setOpeningBalance(e.target.value)} min="0" step="0.01" />
       </label>
       {error && <p className="err" style={{ padding: '0 16px' }}>{error}</p>}

@@ -82,7 +82,7 @@ function GlobalSheet() {
   }
 
   if (sheet.type === 'edit-transaction') {
-    const data = sheet.data as { txId: number } | undefined;
+    const data = sheet.data as { txId: string } | undefined;
     return (
       <AddTransactionSheet
         open

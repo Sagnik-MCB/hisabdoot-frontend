@@ -29,9 +29,9 @@ export default function RecurringFormSheet({ open, onClose, entry }: RecurringFo
   const [amount, setAmount] = useState(entry ? String(entry.amount_paise / 100) : '');
   const [freq, setFreq] = useState<RecurringEntry['frequency']>(entry?.frequency ?? 'monthly');
   const [nextDate, setNextDate] = useState(entry?.next_due_date ?? today());
-  const [accountId, setAccountId] = useState<number | ''>(entry?.account_id ?? '');
-  const [categoryId, setCategoryId] = useState<number | ''>(entry?.category_id ?? '');
-  const [planItemId, setPlanItemId] = useState<number | ''>(entry?.plan_item_id ?? '');
+  const [accountId, setAccountId] = useState<string>(entry?.account_id ?? '');
+  const [categoryId, setCategoryId] = useState<string>(entry?.category_id ?? '');
+  const [planItemId, setPlanItemId] = useState<string>(entry?.plan_item_id ?? '');
   const [isHidden, setIsHidden] = useState(entry?.is_active === false ? true : false);
   const [isActive, setIsActive] = useState(entry?.is_active ?? true);
   const [saving, setSaving] = useState(false);
@@ -77,7 +77,7 @@ export default function RecurringFormSheet({ open, onClose, entry }: RecurringFo
         amount_paise: paise,
         frequency: freq,
         start_date: nextDate,
-        account_id: accountId as number,
+        account_id: accountId,
         category_id: categoryId || undefined,
         plan_item_id: planItemId || undefined,
         is_active: isActive,
@@ -131,21 +131,21 @@ export default function RecurringFormSheet({ open, onClose, entry }: RecurringFo
         </label>
         <label className="f" htmlFor="rd">Next date<input id="rd" type="date" value={nextDate} onChange={(e) => setNextDate(e.target.value)} /></label>
         <label className="f" htmlFor="rc">Category
-          <select id="rc" value={categoryId} onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : '')}>
+          <select id="rc" value={categoryId} onChange={(e) => setCategoryId(e.target.value ? e.target.value : '')}>
             <option value="">None</option>
             {cats.filter((c) => c.type === type || type === 'transfer').map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
           </select>
         </label>
       </div>
       <label className="f" htmlFor="rac">Account
-        <select id="rac" value={accountId} onChange={(e) => setAccountId(e.target.value ? Number(e.target.value) : '')}>
+        <select id="rac" value={accountId} onChange={(e) => setAccountId(e.target.value ? e.target.value : '')}>
           <option value="">Select account…</option>
           {accs.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
       </label>
       {planItems.length > 0 && (
         <label className="f" htmlFor="rp">Estimate item
-          <select id="rp" value={planItemId} onChange={(e) => setPlanItemId(e.target.value ? Number(e.target.value) : '')}>
+          <select id="rp" value={planItemId} onChange={(e) => setPlanItemId(e.target.value ? e.target.value : '')}>
             <option value="">None</option>
             {planItems.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>

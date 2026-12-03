@@ -147,8 +147,8 @@ export default function Entries() {
       to: filters.to || defaultTo,
     };
     if (filters.type) f.type = filters.type as Transaction['type'];
-    if (filters.category_id) f.category_id = parseInt(filters.category_id, 10);
-    if (filters.account_id) f.account_id = parseInt(filters.account_id, 10);
+    if (filters.category_id) f.category_id = filters.category_id;
+    if (filters.account_id) f.account_id = filters.account_id;
     if (filters.search) f.search = filters.search;
     return f;
   }, [filters, defaultFrom, defaultTo]);

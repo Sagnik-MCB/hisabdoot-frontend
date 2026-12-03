@@ -27,7 +27,7 @@ interface FormState {
   isOneOff: boolean;
 }
 
-function defaultForm(defaultType: TxType, settings?: { last_choice_account_id?: number | null; last_choice_category_id?: number | null }): FormState {
+function defaultForm(defaultType: TxType, settings?: { last_choice_account_id?: string | null; last_choice_category_id?: string | null }): FormState {
   const now = new Date();
   const hh = String(now.getHours()).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
@@ -162,30 +162,30 @@ function PreviewLine({
   if (!plan || amountPaise === 0 || form.type !== 'expense') return null;
 
   const item = form.planItemId
-    ? plan.items.find((i) => i.id === parseInt(form.planItemId, 10))
+    ? plan.items.find((i) => i.id === form.planItemId)
     : null;
 
   const newES = forecastES(plan, [
     ...allTxs,
     {
-      id: -1,
+      id: "preview",
       date: form.date,
       time: form.time,
       type: 'expense',
       amount_paise: amountPaise,
-      account_id: parseInt(form.accountId, 10) || 0,
+      account_id: form.accountId || "",
       account_name: '',
       to_account_id: null,
       to_account_name: null,
-      category_id: form.categoryId ? parseInt(form.categoryId, 10) : null,
+      category_id: form.categoryId ? form.categoryId : null,
       category_name: null,
       category_icon: null,
-      subcategory_id: form.subcategoryId ? parseInt(form.subcategoryId, 10) : null,
+      subcategory_id: form.subcategoryId ? form.subcategoryId : null,
       subcategory_name: null,
       note: form.note || null,
       contact_id: null,
       contact_name: null,
-      plan_item_id: form.planItemId ? parseInt(form.planItemId, 10) : null,
+      plan_item_id: form.planItemId ? form.planItemId : null,
       recurring_id: null,
       is_hidden: form.isHidden,
       created_at: new Date().toISOString(),
@@ -220,7 +220,7 @@ function PreviewLine({
 interface AddTransactionSheetProps {
   open: boolean;
   onClose: () => void;
-  txId?: number; // if editing
+  txId?: string; // if editing
   defaultType?: TxType;
 }
 
@@ -324,7 +324,7 @@ export default function AddTransactionSheet({
   });
 
   const updateMut = useMutation({
-    mutationFn: ({ id, data }: { id: number; data: Partial<Transaction> }) =>
+    mutationFn: ({ id, data }: { id: string; data: Partial<Transaction> }) =>
       transactions.update(id, data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['transactions'] });
@@ -335,7 +335,7 @@ export default function AddTransactionSheet({
   });
 
   const deleteMut = useMutation({
-    mutationFn: (id: number) => transactions.delete(id),
+    mutationFn: (id: string) => transactions.delete(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['transactions'] });
       qc.invalidateQueries({ queryKey: ['plan', mk] });
@@ -386,12 +386,12 @@ export default function AddTransactionSheet({
       time: form.time || undefined,
       type: form.type,
       amount_paise: amountPaise,
-      account_id: parseInt(form.accountId, 10),
-      to_account_id: form.toAccountId ? parseInt(form.toAccountId, 10) : undefined,
-      category_id: form.categoryId ? parseInt(form.categoryId, 10) : undefined,
-      subcategory_id: form.subcategoryId ? parseInt(form.subcategoryId, 10) : undefined,
+      account_id: form.accountId,
+      to_account_id: form.toAccountId ? form.toAccountId : undefined,
+      category_id: form.categoryId ? form.categoryId : undefined,
+      subcategory_id: form.subcategoryId ? form.subcategoryId : undefined,
       note: form.note || undefined,
-      plan_item_id: form.planItemId ? parseInt(form.planItemId, 10) : undefined,
+      plan_item_id: form.planItemId ? form.planItemId : undefined,
       is_hidden: form.isHidden,
     };
 
@@ -555,12 +555,12 @@ export default function AddTransactionSheet({
               date: form.date,
               time: `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`,
               type: form.type, amount_paise: amountPaise,
-              account_id: parseInt(form.accountId, 10),
-              to_account_id: form.toAccountId ? parseInt(form.toAccountId, 10) : undefined,
-              category_id: form.categoryId ? parseInt(form.categoryId, 10) : undefined,
-              subcategory_id: form.subcategoryId ? parseInt(form.subcategoryId, 10) : undefined,
+              account_id: form.accountId,
+              to_account_id: form.toAccountId ? form.toAccountId : undefined,
+              category_id: form.categoryId ? form.categoryId : undefined,
+              subcategory_id: form.subcategoryId ? form.subcategoryId : undefined,
               note: form.note || undefined,
-              plan_item_id: form.planItemId ? parseInt(form.planItemId, 10) : undefined,
+              plan_item_id: form.planItemId ? form.planItemId : undefined,
               is_hidden: form.isHidden,
             });
           }}>Duplicate</button>

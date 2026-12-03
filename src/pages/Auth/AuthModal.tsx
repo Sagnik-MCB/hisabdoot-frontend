@@ -77,8 +77,7 @@ export default function AuthModal({ open, onClose, onSuccess, reason }: AuthModa
     if (!recoveryKey.trim() || !newPwd) { setError('Enter recovery key and new password.'); return; }
     setLoading(true);
     try {
-      await settings.unlock({ recovery_key: recoveryKey.trim() });
-      await settings.changePassword({ current_password: '', new_password: newPwd });
+      await settings.resetPassword({ recovery_key: recoveryKey.trim(), new_password: newPwd });
       showToast('Password reset successfully.');
       handleSuccess();
     } catch { setError('Invalid recovery key.'); } finally { setLoading(false); }

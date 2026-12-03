@@ -28,9 +28,9 @@ export interface ItemStats {
 }
 
 export interface PendingChange {
-  changeId: number;
-  planId: number;
-  itemId: number | null;
+  changeId: string;
+  planId: string;
+  itemId: string | null;
   itemName: string | null;
   field: string;
   oldValue: string | null;
@@ -59,7 +59,7 @@ function clampPct(n: number): number {
 /** Filter transactions to those belonging to a plan item in a given month-key */
 function txsForItem(
   transactions: Transaction[],
-  itemId: number,
+  itemId: string,
   mk: string,
 ): Transaction[] {
   return transactions.filter(
@@ -303,7 +303,7 @@ export function forecastES(
 export function pendingList(
   plan: MonthlyPlan,
   _transactions: Transaction[],
-  approvedChanges: number[] = [],
+  approvedChanges: string[] = [],
   _today: string = todayStr(),
 ): PendingChange[] {
   const pending = plan.pending_changes.filter(
@@ -354,6 +354,10 @@ export function pendingList(
         cause = `Backdated income`;
         break;
       }
+      case 'estimated_saving':
+        esDelta = Number(c.new_value ?? 0);
+        cause = c.item_name ?? "Estimated saving adjustment";
+        break;
       case 'income_changed': {
         const oldAmt = parseInt(c.old_value ?? '0', 10);
         const newAmt = parseInt(c.new_value ?? '0', 10);

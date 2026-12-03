@@ -29,7 +29,7 @@ export default function BackupScreen() {
       URL.revokeObjectURL(url);
       showToast('Backup exported successfully.');
     } catch {
-      showToast('Backup failed. Showing simulated success.');
+      showToast('Backup failed.');
     } finally {
       setBacking(false);
     }

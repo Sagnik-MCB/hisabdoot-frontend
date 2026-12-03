@@ -5,10 +5,11 @@
 // ─── Accounts ──────────────────────────────────────────────────────────────
 
 export interface Account {
-  id: number;
+  id: string;
   name: string;
   type: 'savings' | 'current' | 'wallet' | 'cash' | 'credit' | 'investment';
   balance_paise: number;
+  opening_paise?: number;
   icon: string;
   color: string;
   is_active: boolean;
@@ -20,8 +21,8 @@ export interface Account {
 // ─── Categories ────────────────────────────────────────────────────────────
 
 export interface Subcategory {
-  id: number;
-  category_id: number;
+  id: string;
+  category_id: string;
   name: string;
   icon: string;
   sort_order: number;
@@ -29,7 +30,7 @@ export interface Subcategory {
 }
 
 export interface Category {
-  id: number;
+  id: string;
   name: string;
   type: 'expense' | 'income' | 'transfer';
   icon: string;
@@ -42,25 +43,25 @@ export interface Category {
 // ─── Transactions ───────────────────────────────────────────────────────────
 
 export interface Transaction {
-  id: number;
+  id: string;
   date: string; // ISO date "2026-11-05"
   time: string | null; // "HH:MM"
   type: 'expense' | 'income' | 'transfer';
   amount_paise: number;
-  account_id: number;
+  account_id: string;
   account_name: string;
-  to_account_id: number | null;
+  to_account_id: string | null;
   to_account_name: string | null;
-  category_id: number | null;
+  category_id: string | null;
   category_name: string | null;
   category_icon: string | null;
-  subcategory_id: number | null;
+  subcategory_id: string | null;
   subcategory_name: string | null;
   note: string | null;
-  contact_id: number | null;
+  contact_id: string | null;
   contact_name: string | null;
-  plan_item_id: number | null;
-  recurring_id: number | null;
+  plan_item_id: string | null;
+  recurring_id: string | null;
   is_hidden: boolean;
   created_at: string;
   updated_at: string;
@@ -70,11 +71,11 @@ export interface TransactionFilters {
   from?: string;
   to?: string;
   type?: 'expense' | 'income' | 'transfer';
-  account_id?: number;
-  category_id?: number;
-  subcategory_id?: number;
-  contact_id?: number;
-  plan_item_id?: number;
+  account_id?: string;
+  category_id?: string;
+  subcategory_id?: string;
+  contact_id?: string;
+  plan_item_id?: string;
   is_hidden?: boolean;
   search?: string;
   limit?: number;
@@ -87,8 +88,8 @@ export type PlanItemKind = 'daily' | 'reserve' | 'fixed';
 export type PlanItemStatus = 'Safe' | 'Watch' | 'Critical' | 'Exceeded' | 'Completed';
 
 export interface PlanItem {
-  id: number;
-  plan_id: number;
+  id: string;
+  plan_id: string;
   name: string;
   kind: PlanItemKind;
   budget_paise: number;
@@ -98,19 +99,19 @@ export interface PlanItem {
   today_can_paise: number;
   status: PlanItemStatus;
   is_done: boolean;
-  category_id: number | null;
+  category_id: string | null;
   category_name: string | null;
   category_icon: string | null;
-  subcategory_id: number | null;
+  subcategory_id: string | null;
   note: string | null;
   sort_order: number;
   transactions_count: number;
 }
 
 export interface PlanChange {
-  id: number;
-  plan_id: number;
-  item_id: number | null;
+  id: string;
+  plan_id: string;
+  item_id: string | null;
   item_name: string | null;
   field: string;
   old_value: string | null;
@@ -119,7 +120,7 @@ export interface PlanChange {
 }
 
 export interface ExceededRecord {
-  item_id: number;
+  item_id: string;
   item_name: string;
   budget_paise: number;
   spent_paise: number;
@@ -129,12 +130,12 @@ export interface ExceededRecord {
 export interface Alert {
   type: 'warning' | 'info' | 'error';
   message: string;
-  item_id?: number;
+  item_id?: string;
   item_name?: string;
 }
 
 export interface MonthlyPlan {
-  id: number;
+  id: string;
   month_key: string; // "2026-11"
   income_paise: number;
   total_budget_paise: number;
@@ -160,7 +161,7 @@ export interface MonthlyPlan {
 export type RecurringFreq = 'daily' | 'weekly' | 'monthly' | 'yearly';
 
 export interface RecurringEntry {
-  id: number;
+  id: string;
   name: string;
   type: 'expense' | 'income' | 'transfer';
   amount_paise: number;
@@ -169,16 +170,16 @@ export interface RecurringEntry {
   day_of_week: number | null;
   start_date: string;
   end_date: string | null;
-  account_id: number;
+  account_id: string;
   account_name: string;
-  to_account_id: number | null;
+  to_account_id: string | null;
   to_account_name: string | null;
-  category_id: number | null;
+  category_id: string | null;
   category_name: string | null;
   category_icon: string | null;
-  subcategory_id: number | null;
+  subcategory_id: string | null;
   note: string | null;
-  plan_item_id: number | null;
+  plan_item_id: string | null;
   is_active: boolean;
   last_posted_date: string | null;
   next_due_date: string | null;
@@ -188,19 +189,19 @@ export interface RecurringEntry {
 // ─── Contacts ───────────────────────────────────────────────────────────────
 
 export interface ShareHistory {
-  id: number;
-  contact_id: number;
+  id: string;
+  contact_id: string;
   amount_paise: number;
   direction: 'lent' | 'borrowed';
   date: string;
   note: string | null;
-  transaction_id: number | null;
+  transaction_id: string | null;
   settled_at: string | null;
   created_at: string;
 }
 
 export interface Contact {
-  id: number;
+  id: string;
   name: string;
   phone: string | null;
   avatar_color: string;
@@ -228,14 +229,14 @@ export interface SecuritySettings {
 }
 
 export interface AppSettings {
-  id: number;
+  id: string;
   theme: 'light' | 'dark' | 'system';
   currency: string;
   reminder: ReminderSettings;
   security: SecuritySettings;
   onboarded: boolean;
-  last_choice_account_id: number | null;
-  last_choice_category_id: number | null;
+  last_choice_account_id: string | null;
+  last_choice_category_id: string | null;
   work_days: number[]; // 0=Sun..6=Sat
   updated_at: string;
 }

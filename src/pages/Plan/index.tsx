@@ -217,7 +217,7 @@ function ExistingPlan({
   const closedPlans = allPlans.filter((p) => p.is_closed && p.month_key !== mk);
 
   const toggleMut = useMutation({
-    mutationFn: (itemId: number) => plansApi.toggleDone(mk, itemId),
+    mutationFn: (itemId: string) => plansApi.toggleDone(mk, itemId),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['plan', mk] });
     },
