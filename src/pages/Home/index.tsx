@@ -34,11 +34,11 @@ export default function Home() {
   const noPlan = planQuery.isSuccess && !plan;
 
   return (
-    <div className="flex-1 overflow-y-auto overscroll-contain" style={{ padding: '14px 16px 28px' }}>
+    <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '14px 16px 28px' }}>
 
       {/* Warning banner: pending changes */}
       {pendingCount > 0 && (
-        <div className="banner warn" style={{ marginBottom: 12 }}>
+        <div className="banner warn">
           <span>{pendingCount} pending day{pendingCount !== 1 ? 's' : ''}: saving changes waiting.</span>
           <button className="btn sm" onClick={() => setTab('plan')}>Review</button>
         </div>
@@ -47,13 +47,13 @@ export default function Home() {
       {/* No plan state */}
       {noPlan && (
         <>
-          <div className="none" style={{ marginBottom: 12 }}>
+          <div className="none">
             <p>No plan for {mLabel(mk)} yet. Enter money in hand and your estimate list to create the estimated saving.</p>
-            <button className="btn wide" style={{ marginTop: 8 }} onClick={() => setTab('plan')}>
+            <button className="btn wide" onClick={() => setTab('plan')}>
               Create this month's plan
             </button>
           </div>
-          <div className="quick" style={{ marginBottom: 12 }}>
+          <div className="quick">
             <button className="btn" onClick={() => setSheet({ type: 'add-transaction', data: { defaultType: 'expense' } })}>+ Add expense</button>
             <button className="btn ghost" onClick={() => setSheet({ type: 'add-transaction', data: { defaultType: 'income' } })}>+ Add income</button>
             <button className="btn ghost" onClick={() => setSheet({ type: 'add-transaction', data: { defaultType: 'transfer' } })}>⇄ Transfer</button>
@@ -63,7 +63,7 @@ export default function Home() {
 
       {/* Stats duo */}
       {plan && (
-        <div className="duo" style={{ marginBottom: 12 }}>
+        <div className="duo">
           <div className="card tint">
             <small>Safe to spend today</small>
             <strong>{fmt(safeToSpend)}</strong>
@@ -79,7 +79,7 @@ export default function Home() {
 
       {/* Quick actions */}
       {plan && (
-        <div className="quick" style={{ marginBottom: 12 }}>
+        <div className="quick">
           <button className="btn" onClick={() => setSheet({ type: 'add-transaction', data: { defaultType: 'expense' } })}>+ Add expense</button>
           <button className="btn ghost" onClick={() => setSheet({ type: 'add-transaction', data: { defaultType: 'income' } })}>+ Add income</button>
           <button className="btn ghost" onClick={() => setSheet({ type: 'add-transaction', data: { defaultType: 'transfer' } })}>⇄ Transfer</button>
@@ -89,11 +89,11 @@ export default function Home() {
       {/* Estimate items */}
       {plan && plan.items.length > 0 && (
         <>
-          <div className="sh" style={{ marginBottom: 8 }}>
+          <div className="sh">
             <h3>Estimate items</h3>
             <button className="link" onClick={() => setTab('plan')}>Manage</button>
           </div>
-          <div className="list gap" style={{ marginBottom: 12 }}>
+          <div className="list gap">
             {plan.items.map((item) => (
               <ItemCard key={item.id} item={item} />
             ))}
@@ -102,7 +102,7 @@ export default function Home() {
       )}
 
       {/* Today's transactions */}
-      <div className="sh" style={{ marginBottom: 6 }}>
+      <div className="sh">
         <h3>Today</h3>
         <span className="muted" />
       </div>

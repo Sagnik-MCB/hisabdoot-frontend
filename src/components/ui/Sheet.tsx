@@ -5,10 +5,11 @@ interface SheetProps {
   open: boolean;
   onClose: () => void;
   children: ReactNode;
-  title?: string;
+  title?: ReactNode;
+  noPad?: boolean;
 }
 
-export default function Sheet({ open, onClose, children, title }: SheetProps) {
+export default function Sheet({ open, onClose, children, title, noPad }: SheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null);
 
   // Lock body scroll when open
@@ -49,7 +50,7 @@ export default function Sheet({ open, onClose, children, title }: SheetProps) {
         ref={sheetRef}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-label={typeof title === 'string' ? title : undefined}
         style={{
           position: 'fixed', bottom: 0, left: '50%', transform: open ? 'translateX(-50%)' : 'translateX(-50%) translateY(100%)',
           width: '100%', maxWidth: 430,
@@ -86,7 +87,7 @@ export default function Sheet({ open, onClose, children, title }: SheetProps) {
         )}
 
         {/* Content */}
-        <div style={{ overflowY: 'auto', flex: 1, overscrollBehavior: 'contain', padding: '0 16px 18px' }}>
+        <div className="sheet" style={{ overflowY: 'auto', flex: 1, overscrollBehavior: 'contain', padding: noPad ? '0 0 18px' : '0 16px 18px' }}>
           {children}
         </div>
       </div>

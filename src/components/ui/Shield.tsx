@@ -3,60 +3,22 @@ interface ShieldProps {
   className?: string;
 }
 
-/**
- * HisabDoot shield SVG logo component.
- * Renders the brand shield with ledger lines and ₹ symbol.
- */
-export default function Shield({ size = 44, className = '' }: ShieldProps) {
-  // Maintain aspect ratio: original viewBox 100 × 116
-  const width = Math.round((size * 100) / 116);
+const SH = {
+  o: "M606 86 Q627 74 648 86 C760 142 880 196 1000 244 Q1078 280 1078 372 L1078 570 C1078 820 900 1010 648 1156 Q627 1170 606 1156 C354 1010 176 820 176 570 L176 372 Q176 280 254 244 C374 196 494 142 606 86 Z",
+  m: "M612 224 Q627 215 642 224 C730 268 840 315 928 348 Q959 360 959 394 L959 560 C959 750 840 880 646 1003 Q627 1016 608 1003 C414 880 295 750 295 560 L295 394 Q295 360 326 348 C414 315 524 268 612 224 Z",
+  i: "M612 307 Q627 298 642 307 C710 340 800 378 868 401 Q891 410 891 436 L891 570 C891 718 800 830 644 928 Q627 940 610 928 C454 830 363 718 363 570 L363 436 Q363 410 386 401 C454 378 544 340 612 307 Z",
+};
 
+export default function Shield({ size = 44, className = '' }: ShieldProps) {
+  const width = Math.round(size * 906 / 1096);
   return (
-    <svg
-      width={width}
-      height={size}
-      viewBox="0 0 100 116"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      aria-label="HisabDoot shield"
-      role="img"
-    >
-      {/* Outer shield */}
-      <path
-        d="M50 2L6 18V54C6 79.4 25.2 103 50 110C74.8 103 94 79.4 94 54V18L50 2Z"
-        fill="#08765D"
-      />
-      {/* Middle shield layer */}
-      <path
-        d="M50 10L13 24V54C13 75.8 29.4 96.2 50 103C70.6 96.2 87 75.8 87 54V24L50 10Z"
-        fill="#B9F0D8"
-      />
-      {/* Inner white shield */}
-      <path
-        d="M50 18L20 30V54C20 72.4 33.2 89.4 50 96C66.8 89.4 80 72.4 80 54V30L50 18Z"
-        fill="#FBFBFB"
-      />
-      {/* Horizontal ledger lines */}
-      <line x1="30" y1="45" x2="70" y2="45" stroke="#08765D" strokeWidth="3" strokeLinecap="round" />
-      <line x1="30" y1="55" x2="70" y2="55" stroke="#08765D" strokeWidth="3" strokeLinecap="round" />
-      <line x1="30" y1="65" x2="70" y2="65" stroke="#08765D" strokeWidth="3" strokeLinecap="round" />
-      {/* ₹ curve — stylized top arc */}
-      <path
-        d="M36 38 Q36 32 50 32 Q64 32 64 38 Q64 44 50 44"
-        stroke="#08765D"
-        strokeWidth="3"
-        strokeLinecap="round"
-        fill="none"
-      />
-      {/* Diagonal slash through the ₹ stem */}
-      <path
-        d="M38 72L58 36"
-        stroke="#08765D"
-        strokeWidth="3.5"
-        strokeLinecap="round"
-        fill="none"
-      />
+    <svg width={width} height={size} viewBox="174 74 906 1096" aria-hidden="true" className={className}>
+      <path d={SH.o} fill="#08765D" />
+      <path d={SH.m} fill="#B9F0D8" />
+      <path d={SH.i} fill="#FBFBFB" />
+      <path d="M496 451H771M496 540H771" stroke="#08765D" strokeWidth="52" strokeLinecap="round" fill="none" />
+      <path d="M596 451C662 451 696 492 696 540C696 598 648 628 580 628H497" stroke="#08765D" strokeWidth="50" strokeLinecap="round" fill="none" />
+      <path fill="#08765D" d="M474 618C480 606 490 603 504 603H530L732 808C746 822 736 838 718 838H684Q672 838 664 830L478 645Q466 632 474 618Z" />
     </svg>
   );
 }

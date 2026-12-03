@@ -194,6 +194,9 @@ export const plans = {
     }>;
   }) => post<MonthlyPlan>('/plans', data),
 
+  update: (monthKey: string, data: { income_paise?: number }) =>
+    patch<MonthlyPlan>(`/plans/${monthKey}`, data),
+
   addItem: (monthKey: string, data: {
     name: string;
     kind: PlanItem['kind'];

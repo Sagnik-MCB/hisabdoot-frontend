@@ -114,11 +114,16 @@ function GlobalSheet() {
   // Fallback
   return (
     <Sheet open={!!sheet} onClose={closeSheet} title="Details">
-      <div className="px-4 py-6">
-        <p className="text-[14px] text-[var(--mute)] text-center">{sheet.type}</p>
+      <div style={{ padding: '24px 16px' }}>
+        <p className="muted" style={{ textAlign: 'center' }}>{sheet.type}</p>
       </div>
     </Sheet>
   );
+}
+
+// ─── Dev debug hook — expose store for Playwright capture ─────────────────
+if (typeof window !== 'undefined' && import.meta.env.DEV) {
+  (window as unknown as Record<string, unknown>).__uiStore = () => useUIStore.getState();
 }
 
 // ─── App shell ────────────────────────────────────────────────────────────
@@ -161,9 +166,9 @@ function AppShell() {
 
   return (
     <>
-      <div className="flex flex-col h-full">
+      <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
         <AppBar plan={plan} unreadAlerts={alertCount} onBellClick={handleBellClick} />
-        <main className="flex-1 overflow-hidden flex flex-col">
+        <main style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
           {/* Sub-screens overlay the main tab content */}
           {isSubScreen ? (
             <SubScreen sub={sub} />

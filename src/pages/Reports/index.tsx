@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import clsx from 'clsx';
 import { reports } from '../../lib/api';
-import { short, dLabel, today } from '../../lib/format';
+import { fmt, dLabel, today } from '../../lib/format';
 import type { ReportData } from '../../types';
 import BarChart from '../../components/charts/BarChart';
 import DonutChart from '../../components/charts/DonutChart';
@@ -78,26 +77,19 @@ function getPeriodLabel(state: PeriodState): string {
 function StatCard({
   label,
   value,
-  color,
-  sub,
+  cls,
+  note,
 }: {
   label: string;
   value: string;
-  color?: string;
-  sub?: string;
+  cls?: string;
+  note?: string;
 }) {
   return (
-    <div className="flex-1 bg-[var(--card)] border border-[var(--line)] rounded-2xl px-3 py-3 card-shadow min-w-0">
-      <p className="text-[10px] font-medium text-[var(--mute)] uppercase tracking-wide mb-1 leading-tight">
-        {label}
-      </p>
-      <p
-        className="text-[17px] font-bold num leading-tight truncate"
-        style={{ color: color ?? 'var(--ink)' }}
-      >
-        {value}
-      </p>
-      {sub && <p className="text-[10px] text-[var(--mute)] mt-0.5">{sub}</p>}
+    <div className="card">
+      <small>{label}</small>
+      <strong className={cls ?? ''}>{value}</strong>
+      {note && <small>{note}</small>}
     </div>
   );
 }
@@ -106,8 +98,8 @@ function StatCard({
 
 function ChartCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl p-4 card-shadow mb-3">
-      <p className="text-[13px] font-semibold text-[var(--ink)] mb-3">{title}</p>
+    <div className="card">
+      <h3>{title}</h3>
       {children}
     </div>
   );
@@ -229,143 +221,84 @@ export default function Reports() {
 
   return (
     <>
-      <div className="flex-1 overflow-y-auto overscroll-contain pb-6">
-        {/* Period selector */}
-        <div className="bg-[var(--card)] border-b border-[var(--line)] px-4 pt-3 pb-3">
-          <div className="flex gap-1 bg-[var(--page)] rounded-xl p-1 mb-3">
-            {PERIOD_OPTS.map((opt) => (
-              <button
-                key={opt.id}
-                onClick={() => handleKindChange(opt.id)}
-                className={clsx(
-                  'flex-1 text-[11px] font-medium py-1.5 rounded-lg transition-colors',
-                  period.kind === opt.id
-                    ? 'bg-[var(--brand)] text-white shadow-sm'
-                    : 'text-[var(--mute)] hover:text-[var(--ink)]'
-                )}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+      <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '14px 16px 28px' }}>
+        {/* Heading */}
+        <div className="ph"><h2>Reports</h2></div>
 
-          {/* Date input */}
+        {/* Period selector */}
+        <div className="seg" role="group" aria-label="Period">
+          {PERIOD_OPTS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              className={period.kind === opt.id ? 'on' : ''}
+              onClick={() => handleKindChange(opt.id)}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Date card */}
+        <div className="card grid2">
           {period.kind === 'custom' ? (
-            <div className="flex gap-2 mb-2">
-              <div className="flex-1">
-                <label className="block text-[11px] text-[var(--mute)] mb-0.5">From</label>
-                <input
-                  type="date"
-                  value={period.from}
-                  onChange={(e) =>
-                    setPeriod((p) => ({ ...p, from: e.target.value }))
-                  }
-                />
-              </div>
-              <div className="flex-1">
-                <label className="block text-[11px] text-[var(--mute)] mb-0.5">To</label>
-                <input
-                  type="date"
-                  value={period.to}
-                  onChange={(e) =>
-                    setPeriod((p) => ({ ...p, to: e.target.value }))
-                  }
-                />
-              </div>
-            </div>
+            <>
+              <label className="f">
+                From
+                <input type="date" value={period.from} onChange={(e) => setPeriod((p) => ({ ...p, from: e.target.value }))} />
+              </label>
+              <label className="f">
+                To
+                <input type="date" value={period.to} onChange={(e) => setPeriod((p) => ({ ...p, to: e.target.value }))} />
+              </label>
+            </>
           ) : (
-            <div className="mb-2">
+            <label className="f">
+              {period.kind === 'month' ? 'Any date in the month' : period.kind === 'fy' ? 'Any date in the year' : 'Date'}
               <input
                 type={period.kind === 'month' || period.kind === 'fy' ? 'month' : 'date'}
                 value={period.kind === 'month' ? period.from.slice(0, 7) : period.date}
-                onChange={(e) => handleDateChange(
-                  period.kind === 'month' ? e.target.value + '-01' : e.target.value
-                )}
+                onChange={(e) => handleDateChange(period.kind === 'month' ? e.target.value + '-01' : e.target.value)}
               />
-            </div>
+            </label>
           )}
-
-          <p className="text-[12px] text-[var(--mute)]">
-            Period:{' '}
-            <span className="font-semibold text-[var(--ink)]">{periodLabel}</span>
-          </p>
+          <div className="span2"><b>{periodLabel}</b></div>
         </div>
 
         {/* Action buttons */}
-        <div className="flex gap-2 px-4 pt-3 pb-2">
-          <button
-            onClick={() => setWaOpen(true)}
-            className="flex-1 flex items-center justify-center gap-2 bg-[#E8FDF3] border border-[#25D366] text-[13px] font-medium text-[#1A6E35] rounded-xl py-2.5 active:scale-95 transition-transform"
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-              <path
-                d="M8 1C4.14 1 1 4.14 1 8c0 1.21.32 2.36.88 3.35L1 15l3.72-.88A7 7 0 1 0 8 1Z"
-                fill="#25D366"
-              />
-              <path
-                d="M5.8 6.4c.14-.44.52-.7.9-.7.14 0 .36.07.44.21l.88 1.75c.07.15 0 .36-.14.5l-.44.44c.36.73.95 1.32 1.68 1.68l.44-.44c.14-.14.36-.21.5-.14l1.75.88c.14.07.21.3.21.44 0 .36-.29.73-.73.87-1.9.65-5.33-2.78-4.6-4.69Z"
-                fill="white"
-              />
-            </svg>
-            Share on WhatsApp
-          </button>
-          <button
-            onClick={() => setOptionsOpen(true)}
-            className="flex-1 flex items-center justify-center gap-2 bg-[var(--card)] border border-[var(--line)] text-[13px] font-medium text-[var(--brand)] rounded-xl py-2.5 active:scale-95 transition-transform"
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-              <rect x="2" y="4" width="12" height="8" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
-              <line x1="5" y1="7" x2="11" y2="7" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-              <line x1="5" y1="9" x2="9" y2="9" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-            </svg>
-            Options &amp; preview
-          </button>
+        <button className="btn wide wa" onClick={() => setWaOpen(true)}>Share on WhatsApp</button>
+        <div className="acts center">
+          <button className="btn sm ghost" onClick={() => setOptionsOpen(true)}>Report options and preview</button>
+          <button className="btn sm ghost" onClick={() => {}}>Contacts</button>
         </div>
 
         {/* Loading / error */}
         {isLoading && (
-          <div className="flex justify-center py-8">
-            <div className="w-6 h-6 border-2 border-[var(--brand)] border-t-transparent rounded-full animate-spin" />
+          <div style={{ display: 'flex', justifyContent: 'center', padding: '32px 0' }}>
+            <div style={{ width: 24, height: 24, border: '2px solid var(--brand)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.7s linear infinite' }} />
           </div>
         )}
 
         {isError && (
-          <div className="mx-4 my-3 bg-[var(--amtint)] border border-[var(--amber)] rounded-xl px-4 py-3">
-            <p className="text-[13px] text-[var(--ink)]">
-              Could not load report data. Showing sample charts.
-            </p>
+          <div className="banner" style={{ borderLeftColor: 'var(--amber)' }}>
+            <p>Could not load report data. Showing sample charts.</p>
           </div>
         )}
 
         {/* Summary cards */}
-        <div className="px-4 mt-1 mb-3">
-          <div className="grid grid-cols-2 gap-2">
-            <StatCard
-              label="Income"
-              value={data ? short(totalIncome) : '₹1,40,000'}
-              color="var(--pos)"
-            />
-            <StatCard
-              label="Expense"
-              value={data ? short(totalExpense) : '₹88,500'}
-              color="var(--neg)"
-            />
-            <StatCard
-              label="Balance"
-              value={data ? short(Math.abs(balance)) : '₹51,500'}
-              sub={balance >= 0 ? 'surplus' : 'deficit'}
-              color={balance >= 0 ? 'var(--pos)' : 'var(--neg)'}
-            />
-            <StatCard
-              label="Savings rate"
-              value={data ? `${savingsRate}%` : '37%'}
-              color={savingsRate >= 20 ? 'var(--pos)' : 'var(--amber)'}
-            />
-          </div>
+        <div className="duo">
+          <StatCard label="Income" value={fmt(totalIncome)} cls="pos" />
+          <StatCard label="Expense" value={fmt(totalExpense)} />
+          <StatCard label="Balance" value={fmt(balance)} cls={balance < 0 ? 'neg' : ''} />
+          <StatCard
+            label="Savings rate"
+            value={totalIncome > 0 ? `${savingsRate}%` : '—'}
+            note={totalIncome === 0 ? 'No income in period' : undefined}
+          />
         </div>
 
         {/* Charts */}
-        <div className="px-4">
+        <>
           <ChartCard title="Income vs expense">
             <BarChart
               rows={incExpRows}
@@ -409,11 +342,9 @@ export default function Reports() {
               label="Actual (bar) vs budget (marker)"
               seriesColors={['#086B55']}
             />
-            <p className="text-[11px] text-[var(--mute)] mt-1">
-              Red marker = budget limit
-            </p>
+            <p style={{ fontSize: 11, color: 'var(--mute)', marginTop: 4 }}>Red marker = budget limit</p>
           </ChartCard>
-        </div>
+        </>
       </div>
 
       <WhatsAppSheet open={waOpen} onClose={() => setWaOpen(false)} />

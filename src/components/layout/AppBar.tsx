@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Shield } from '../ui';
 import { useUIStore } from '../../store';
-import { short } from '../../lib/format';
+import { short, mLabel, today, mkOf } from '../../lib/format';
 import type { MonthlyPlan } from '../../types';
 
 interface AppBarProps {
@@ -42,171 +42,69 @@ export default function AppBar({ plan, unreadAlerts = 0, onBellClick }: AppBarPr
     return () => clearInterval(interval);
   }, [unlocked, tickStart, setUnlocked, setAppLocked]);
 
-  const approvedES = plan?.approved_es_paise ?? null;
+  const mk = mkOf(today());
+  const approvedESVal = plan ? (plan.approved_es_paise ?? plan.estimated_saving_paise) : null;
   const pendingCount = plan?.pending_changes?.length ?? 0;
-  const totalBudget = plan?.total_budget_paise ?? 0;
-  const totalSpent = plan?.total_spent_paise ?? 0;
-  const isShort = totalSpent > totalBudget;
+  const isShort = approvedESVal !== null && approvedESVal < 0;
   const hasPlan = !!plan;
 
-  // Lock button styles
-  const lockStyle: React.CSSProperties = {
-    position: 'relative',
-    display: 'flex',
-    alignItems: 'center',
-    gap: 4,
-    minWidth: 42,
-    height: 42,
-    justifyContent: 'center',
-    border: 0,
-    borderRadius: 14,
-    background: unlocked ? '#F4B740' : 'rgba(255,255,255,.12)',
-    color: unlocked ? '#18232B' : '#fff',
-    padding: '0 9px',
-    fontSize: 12,
-    fontWeight: 700,
-    cursor: 'pointer',
-  };
-
-  const bellStyle: React.CSSProperties = {
-    position: 'relative',
-    display: 'flex',
-    alignItems: 'center',
-    gap: 4,
-    minWidth: 42,
-    height: 42,
-    justifyContent: 'center',
-    border: 0,
-    borderRadius: 14,
-    background: 'rgba(255,255,255,.12)',
-    color: '#fff',
-    padding: '0 9px',
-    cursor: 'pointer',
-  };
-
   return (
-    <header
-      style={{
-        background: 'linear-gradient(150deg,#08765D,#086B55 55%,#064F40)',
-        color: '#fff',
-        padding: '10px 16px 14px',
-        borderRadius: '0 0 24px 24px',
-        flexShrink: 0,
-        position: 'relative',
-        zIndex: 20,
-      }}
-    >
-      {/* App bar row */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: hasPlan ? 10 : 0 }}>
+    <header className="hdr" style={{ position: 'relative', zIndex: 20 }}>
+      <div className="appbar">
         <Shield size={30} />
-        <h1 style={{ flex: 1, fontSize: 19, fontWeight: 700, letterSpacing: '-0.01em', margin: 0, color: '#fff' }}>
-          Hisabdoot
-        </h1>
+        <h1>Hisabdoot</h1>
 
-        {/* Lock button */}
         <button
-          style={lockStyle}
+          className={'hbtn' + (unlocked ? ' on' : '')}
           onClick={() => {
             if (unlocked) { setUnlocked(false); setAppLocked(true); }
             else { setUnlocked(true); setAppLocked(false); }
           }}
           aria-label={unlocked ? 'Lock hidden entries' : 'Show hidden entries'}
         >
-          {unlocked ? (
-            <>
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                <rect x="2" y="6" width="10" height="7" rx="1.5" fill="currentColor" />
-                <path d="M4.5 6V4.5a2.5 2.5 0 0 1 5 0" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none" />
-              </svg>
-              <span style={{ fontVariantNumeric: 'tabular-nums' }}>{Math.max(0, countdown)}s</span>
-            </>
-          ) : (
-            <>
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                <rect x="2" y="6" width="10" height="7" rx="1.5" fill="currentColor" />
-                <path d="M4.5 6V4.5a2.5 2.5 0 0 1 5 0V6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none" />
-              </svg>
-            </>
-          )}
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            {unlocked ? (
+              <path d="M5 11V8a7 7 0 0 1 13.5-2M5 11h14v10H5z"/>
+            ) : (
+              <>
+                <rect x="5" y="11" width="14" height="10" rx="2"/>
+                <path d="M8 11V8a4 4 0 0 1 8 0v3"/>
+              </>
+            )}
+          </svg>
+          {unlocked && <span style={{ fontVariantNumeric: 'tabular-nums', fontSize: 12, fontWeight: 700 }}>{Math.max(0, countdown)}s</span>}
         </button>
 
-        {/* Bell button */}
         <button
-          style={bellStyle}
+          className="hbtn"
           onClick={onBellClick}
           aria-label={`Alerts${unreadAlerts > 0 ? `, ${unreadAlerts} new` : ''}`}
         >
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-            <path d="M9 2a5.5 5.5 0 0 1 5.5 5.5v2.75l1.25 2H2.25l1.25-2V7.5A5.5 5.5 0 0 1 9 2Z" fill="white" />
-            <path d="M7 14.5a2 2 0 0 0 4 0" stroke="white" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/>
+            <path d="M10 21h4"/>
           </svg>
-          {unreadAlerts > 0 && (
-            <em style={{
-              position: 'absolute', top: -3, right: -3,
-              minWidth: 18, height: 18, borderRadius: 9,
-              background: '#E45D50', color: '#18232B',
-              font: '700 11px/18px Inter,sans-serif',
-              fontStyle: 'normal', padding: '0 4px',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              {unreadAlerts > 9 ? '9+' : unreadAlerts}
-            </em>
-          )}
+          {unreadAlerts > 0 && <em>{unreadAlerts > 9 ? '9+' : unreadAlerts}</em>}
         </button>
       </div>
 
-      {/* Estimated saving banner */}
       {hasPlan && (
-        <button
-          style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            gap: 10, width: '100%', textAlign: 'left',
-            border: 0, borderRadius: 18,
-            background: 'var(--esbg)', color: 'var(--ink)',
-            padding: '10px 14px', cursor: 'pointer',
-          }}
-          onClick={() => {}}
-        >
-          <span style={{ display: 'flex', flexDirection: 'column' }}>
-            <small style={{ fontSize: 12, fontWeight: 600, color: 'var(--mute)' }}>
-              Estimated saving{isShort ? ' · Shortfall' : ''}
-            </small>
-            {approvedES !== null ? (
-              <strong style={{
-                display: 'block', fontSize: 30, fontWeight: 800,
-                letterSpacing: '-0.025em', color: isShort ? 'var(--neg)' : 'var(--brandink)',
-                fontVariantNumeric: 'tabular-nums', lineHeight: 1.15,
-              }}>
-                {short(approvedES)}
-              </strong>
+        <button className={'es' + (isShort ? ' short' : '')} onClick={() => {}}>
+          <span>
+            <small>Estimated saving{isShort ? ' · Shortfall' : ''} · {mLabel(mk)}</small>
+            {approvedESVal !== null ? (
+              <strong id="esval">{short(approvedESVal)}</strong>
             ) : (
-              <strong style={{
-                display: 'block', fontSize: 20, fontWeight: 800,
-                letterSpacing: '-0.025em', color: 'var(--brandink)', lineHeight: 1.15,
-              }}>
-                Not set up yet
-              </strong>
+              <strong className="nyet">Not set up yet</strong>
             )}
           </span>
-
           {pendingCount > 0 ? (
-            <span style={{
-              flexShrink: 0, borderRadius: 12, padding: '6px 11px',
-              textAlign: 'right', fontWeight: 700, fontSize: 13,
-              background: '#F4B740', color: '#18232B',
-              display: 'flex', flexDirection: 'column',
-            }}>
-              <small style={{ color: 'inherit', fontWeight: 600 }}>{pendingCount} pending</small>
+            <span className="chipb pend">
+              <small>{pendingCount} pending</small>
               <b>±₹0</b>
             </span>
           ) : (
-            <span style={{
-              flexShrink: 0, borderRadius: 12, padding: '6px 11px',
-              textAlign: 'right', fontWeight: 700, fontSize: 13,
-              background: '#B9F0D8', color: '#18232B',
-            }}>
-              Up to date
-            </span>
+            <span className="chipb ok">Up to date</span>
           )}
         </button>
       )}

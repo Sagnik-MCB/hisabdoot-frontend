@@ -6,7 +6,6 @@ import { dLabel } from '../../lib/format';
 import type { Contact } from '../../types';
 import ContactDetailSheet from './ContactDetailSheet';
 import Sheet from '../../components/ui/Sheet';
-import Button from '../../components/ui/Button';
 
 // Simulated phone contacts
 const PHONE_CONTACTS = [
@@ -55,31 +54,15 @@ function ContactFormSheet({
 
   return (
     <Sheet open={open} onClose={onClose} title={contact ? 'Edit contact' : 'New contact'}>
-      <div className="px-4 py-4 flex flex-col gap-4 pb-8">
-        <div>
-          <label className="block text-[12px] font-medium text-[var(--mute)] mb-1">Name *</label>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Contact name"
-            autoFocus
-          />
-        </div>
-        <div>
-          <label className="block text-[12px] font-medium text-[var(--mute)] mb-1">Phone number</label>
-          <input
-            type="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="+91 98765 43210"
-          />
-        </div>
-        {error && <p className="text-[13px] text-[var(--neg)]">{error}</p>}
-        <Button wide onClick={handleSave} disabled={saving}>
-          {saving ? 'Saving…' : contact ? 'Save changes' : 'Add contact'}
-        </Button>
+      <div className="card">
+        <label className="f">Name *<input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Contact name" autoFocus /></label>
+        <label className="f">Phone number<input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" /></label>
       </div>
+      {error && <p className="err">{error}</p>}
+      <button className="btn wide" onClick={handleSave} disabled={saving}>
+        {saving ? 'Saving…' : contact ? 'Save changes' : 'Add contact'}
+      </button>
+      <div style={{ height: 32 }} />
     </Sheet>
   );
 }
@@ -109,138 +92,54 @@ export default function ContactsScreen() {
 
   return (
     <>
-      <div className="flex-1 overflow-y-auto overscroll-contain pb-6">
+      <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '14px 16px 28px' }}>
         {/* Header */}
-        <div className="flex items-center justify-between px-4 pt-4 pb-3">
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setSub(null)}
-              className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[var(--page)] transition-colors text-[var(--mute)]"
-            >
-              <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                <path d="M13 4l-6 6 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-            <h1 className="text-[20px] font-bold text-[var(--ink)]">Contacts</h1>
-          </div>
-          <button
-            onClick={() => { setEditContact(undefined); setFormOpen(true); }}
-            className="text-[13px] font-semibold text-[var(--brand)] bg-[var(--tint)] px-3 py-1.5 rounded-lg"
-          >
-            + Add contact
-          </button>
+        <div className="shead">
+          <button className="hbtn" onClick={() => setSub(null)} aria-label="Back">‹</button>
+          <h2 style={{ flex: 1, fontSize: 20, fontWeight: 800, margin: 0 }}>Contacts</h2>
         </div>
 
-        {/* Search */}
-        <div className="px-4 mb-3">
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search contacts…"
-          />
+        <input id="cq" className="search" type="search" placeholder="Search name or number" value={search} aria-label="Search contacts" onChange={(e) => setSearch(e.target.value)} />
+
+        <div className="acts">
+          <button className="btn sm" onClick={() => { setEditContact(undefined); setFormOpen(true); }}>+ Add contact</button>
+          <button className="btn sm ghost" onClick={() => setPhoneContactsOpen(true)}>Pick from phone contacts</button>
         </div>
 
-        {/* Pick from phone */}
-        <div className="px-4 mb-3">
-          <button
-            onClick={() => setPhoneContactsOpen(true)}
-            className="w-full flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[13px] text-[var(--brand)] font-medium rounded-xl py-2.5"
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-              <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.5" />
-              <path d="M5 8.5l2 2 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            Pick from phone contacts
-          </button>
-        </div>
-
-        {isLoading && (
-          <div className="flex justify-center py-6">
-            <div className="w-5 h-5 border-2 border-[var(--brand)] border-t-transparent rounded-full animate-spin" />
-          </div>
+        {!isLoading && contactList.length === 0 && (
+          <p className="none">{search ? 'No contact found.' : 'No contact yet.'}</p>
         )}
 
-        {/* Contact list */}
         {contactList.length > 0 && (
-          <div className="bg-[var(--card)] border-y border-[var(--line)] divide-y divide-[var(--line)]">
+          <div className="list">
             {contactList.map((c) => {
               const lastShare = c.history?.[c.history.length - 1];
               return (
-                <button
-                  key={c.id}
-                  onClick={() => setDetailContact(c)}
-                  className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-[var(--page)] transition-colors"
-                >
-                  <div
-                    className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
-                    style={{ background: c.avatar_color || 'var(--tint)' }}
-                  >
-                    <span className="text-[16px] font-bold text-white">
-                      {c.name.charAt(0).toUpperCase()}
-                    </span>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[14px] font-medium text-[var(--ink)]">{c.name}</p>
-                    <p className="text-[12px] text-[var(--mute)]">{c.phone ?? 'No phone'}</p>
-                  </div>
-                  {lastShare && (
-                    <div className="text-right flex-shrink-0">
-                      <p className="text-[11px] text-[var(--mute)]">
-                        Last: {dLabel(lastShare.date)}
-                      </p>
-                    </div>
-                  )}
-                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" className="text-[var(--mute)] flex-shrink-0">
-                    <path d="M5 3l4 4-4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
+                <button className="row" key={c.id} onClick={() => setDetailContact(c)}>
+                  <span className="av">{c.name.charAt(0)}</span>
+                  <span className="mid">
+                    <b>{c.name}</b>
+                    <small>{c.phone ?? 'No phone'}{lastShare ? ` · last share started ${dLabel(lastShare.date)}` : ''}</small>
+                  </span>
+                  <span className="chev">›</span>
                 </button>
               );
             })}
           </div>
         )}
 
-        {!isLoading && contactList.length === 0 && (
-          <div className="mx-4 bg-[var(--card)] border border-[var(--line)] rounded-2xl px-4 py-8 flex flex-col items-center text-center">
-            <span className="text-[40px] mb-3">👥</span>
-            <p className="text-[15px] font-semibold text-[var(--ink)] mb-1">No contacts yet</p>
-            <p className="text-[13px] text-[var(--mute)]">
-              {search ? 'No contacts match your search.' : 'Add contacts to share reports with them.'}
-            </p>
-          </div>
-        )}
-
-        {/* Phone contacts sheet */}
         <Sheet open={phoneContactsOpen} onClose={() => setPhoneContactsOpen(false)} title="Phone contacts">
-          <div className="pb-6">
-            <p className="px-4 pt-3 pb-2 text-[12px] text-[var(--mute)]">
-              Simulated phone contacts. Tap to add to your saved contacts.
-            </p>
-            <div className="bg-[var(--card)] border-y border-[var(--line)] divide-y divide-[var(--line)]">
+          <div style={{ paddingBottom: 24 }}>
+            <p className="muted" style={{ padding: '8px 16px' }}>Sample list standing in for the phone's contacts.</p>
+            <div className="list">
               {PHONE_CONTACTS.map((c) => {
                 const alreadySaved = contactList.some((s) => s.phone === c.phone);
                 return (
-                  <div key={c.phone} className="flex items-center gap-3 px-4 py-3">
-                    <div className="w-10 h-10 rounded-full bg-[var(--page)] flex items-center justify-center">
-                      <span className="text-[16px] font-bold text-[var(--mute)]">
-                        {c.name.charAt(0)}
-                      </span>
-                    </div>
-                    <div className="flex-1">
-                      <p className="text-[14px] font-medium text-[var(--ink)]">{c.name}</p>
-                      <p className="text-[12px] text-[var(--mute)]">{c.phone}</p>
-                    </div>
-                    {alreadySaved ? (
-                      <span className="text-[11px] text-[var(--pos)] font-medium">Added</span>
-                    ) : (
-                      <button
-                        onClick={() => addFromPhone.mutate(c)}
-                        className="text-[12px] font-semibold text-[var(--brand)] bg-[var(--tint)] px-3 py-1 rounded-lg"
-                      >
-                        Add
-                      </button>
-                    )}
-                  </div>
+                  <button className="row" key={c.phone} onClick={() => !alreadySaved && addFromPhone.mutate(c)}>
+                    <span className="av">{c.name.charAt(0)}</span>
+                    <span className="mid"><b>{c.name}</b><small>{c.phone}</small></span>
+                    <span className="chev">{alreadySaved ? 'Saved' : 'Add'}</span>
+                  </button>
                 );
               })}
             </div>

@@ -52,9 +52,9 @@ export default function DonutChart({ rows, hideAmounts = false, label }: DonutCh
   const total = rows.reduce((s, r) => s + (r.v[0] ?? 0), 0);
   if (total === 0) {
     return (
-      <div className="w-full">
-        {label && <p className="text-[12px] font-medium text-[var(--mute)] mb-1 px-1">{label}</p>}
-        <p className="text-[12px] text-[var(--mute)] px-1">No data</p>
+      <div style={{ width: '100%' }}>
+        {label && <p className="muted" style={{ fontSize: 12, fontWeight: 500, marginBottom: 4, padding: '0 4px' }}>{label}</p>}
+        <p className="muted" style={{ fontSize: 12, padding: '0 4px' }}>No data</p>
       </div>
     );
   }
@@ -83,9 +83,9 @@ export default function DonutChart({ rows, hideAmounts = false, label }: DonutCh
   }
 
   return (
-    <div className="w-full">
+    <div style={{ width: '100%' }}>
       {label && (
-        <p className="text-[12px] font-medium text-[var(--mute)] mb-1 px-1">{label}</p>
+        <p className="muted" style={{ fontSize: 12, fontWeight: 500, marginBottom: 4, padding: '0 4px' }}>{label}</p>
       )}
       <svg
         viewBox={`0 0 ${W} ${H}`}

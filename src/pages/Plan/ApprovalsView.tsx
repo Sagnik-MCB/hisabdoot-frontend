@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import clsx from 'clsx';
 import { plans } from '../../lib/api';
 import { fmt, mLabel } from '../../lib/format';
 import { pendingList, approvedES } from '../../lib/calc';
@@ -30,35 +29,14 @@ function ChangeRow({
   const dateStr = `${date.getDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][date.getMonth()]}`;
 
   return (
-    <div className="bg-[var(--card)] border border-[var(--line)] rounded-xl px-4 py-3 flex items-center gap-3">
-      <div className="flex-1 min-w-0">
-        <p className="text-[13px] font-medium text-[var(--ink)] leading-snug">{cause}</p>
-        {itemName && (
-          <p className="text-[12px] text-[var(--mute)] mt-0.5 truncate">{itemName}</p>
-        )}
-        <p className="text-[11px] text-[var(--mute)] mt-0.5">{dateStr}</p>
+    <div className="card chg">
+      <div className="kv">
+        <span>{cause}{itemName ? <small>{itemName}</small> : null}<small>{dateStr}</small></span>
+        <b className={neg ? 'neg' : 'pos'}>{neg ? '−' : '+'}{fmt(Math.abs(esDelta))}</b>
       </div>
-      <span
-        className={clsx(
-          'text-[14px] font-semibold num flex-shrink-0',
-          neg ? 'text-[var(--neg)]' : 'text-[var(--pos)]',
-        )}
-      >
-        {neg ? '−' : '+'}
-        {fmt(Math.abs(esDelta))}
-      </span>
-      <button
-        onClick={onApprove}
-        disabled={approving}
-        className={clsx(
-          'flex-shrink-0 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors',
-          approving
-            ? 'bg-[var(--line)] text-[var(--mute)] cursor-not-allowed'
-            : 'bg-[var(--tint)] text-[var(--brand)] active:bg-[var(--mint)]',
-        )}
-      >
-        {approving ? '…' : 'Approve'}
-      </button>
+      <div className="acts">
+        <button className={'btn sm' + (approving ? ' off' : '')} onClick={onApprove} disabled={approving}>{approving ? '…' : 'Approve'}</button>
+      </div>
     </div>
   );
 }
@@ -93,60 +71,20 @@ function MonthSection({ plan, transactions }: MonthSectionProps) {
 
   return (
     <div>
-      {/* Month heading */}
-      <div className="flex items-center justify-between mb-3">
-        <h2 className="text-[15px] font-bold text-[var(--ink)]">{mLabel(mk)}</h2>
-        <button
-          onClick={() => approveMut.mutate()}
-          disabled={approveMut.isPending}
-          className={clsx(
-            'px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors',
-            approveMut.isPending
-              ? 'bg-[var(--line)] text-[var(--mute)] cursor-not-allowed'
-              : 'bg-[var(--brand)] text-white active:scale-[0.98]',
-          )}
-        >
+      <div className="sh" style={{ padding: '0 0 8px' }}>
+        <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>{mLabel(mk)}</h2>
+        <button className={'btn sm' + (approveMut.isPending ? ' off' : '')} onClick={() => approveMut.mutate()} disabled={approveMut.isPending}>
           {approveMut.isPending ? 'Approving…' : 'Approve all'}
         </button>
       </div>
-
-      {/* Change rows */}
-      <div className="flex flex-col gap-2 mb-3">
+      <div className="list gap">
         {pending.map((c) => (
-          <ChangeRow
-            key={c.changeId}
-            cause={c.cause}
-            itemName={c.itemName}
-            esDelta={c.esDelta}
-            changedAt={c.changedAt}
-            onApprove={() => approveMut.mutate()} // server approves all at once
-            approving={approveMut.isPending}
-          />
+          <ChangeRow key={c.changeId} cause={c.cause} itemName={c.itemName} esDelta={c.esDelta} changedAt={c.changedAt} onApprove={() => approveMut.mutate()} approving={approveMut.isPending} />
         ))}
       </div>
-
-      {/* Summary line */}
-      <div className="bg-[var(--page)] rounded-xl px-4 py-3 flex items-center justify-between">
-        <div>
-          <p className="text-[12px] text-[var(--mute)]">Current ES</p>
-          <p className="text-[14px] font-semibold num text-[var(--ink)]">
-            {fmt(currentES)}
-          </p>
-        </div>
-        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" className="text-[var(--mute)]">
-          <path d="M4 10h12M12 6l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        <div className="text-right">
-          <p className="text-[12px] text-[var(--mute)]">After approval</p>
-          <p
-            className={clsx(
-              'text-[14px] font-semibold num',
-              afterES >= 0 ? 'text-[var(--pos)]' : 'text-[var(--neg)]',
-            )}
-          >
-            {fmt(afterES)}
-          </p>
-        </div>
+      <div className="card">
+        <div className="kv"><span>Current ES</span><b>{fmt(currentES)}</b></div>
+        <div className="kv"><span>After approval</span><b className={afterES >= 0 ? 'pos' : 'neg'}>{fmt(afterES)}</b></div>
       </div>
     </div>
   );
@@ -155,18 +93,12 @@ function MonthSection({ plan, transactions }: MonthSectionProps) {
 // ─── Approved section ─────────────────────────────────────────────────────────
 
 function ApprovedSection({ plan }: { plan: MonthlyPlan }) {
-  // No server endpoint to list approved changes — show placeholder note
   const es = approvedES(plan);
   return (
-    <div className="bg-[var(--card)] border border-[var(--line)] rounded-2xl px-4 py-4">
-      <p className="text-[13px] font-semibold text-[var(--ink)] mb-1">
-        Approved ES for {mLabel(plan.month_key)}
-      </p>
-      <p className="text-[22px] font-bold num text-[var(--pos)]">{fmt(es)}</p>
-      <p className="text-[12px] text-[var(--mute)] mt-2 leading-snug">
-        To reverse a wrong approval, edit or delete the transaction that caused the
-        change, then re-approve.
-      </p>
+    <div className="card">
+      <b>Approved ES for {mLabel(plan.month_key)}</b>
+      <p className={'amt ' + (es >= 0 ? 'income' : 'expense')} style={{ fontSize: 22 }}>{fmt(es)}</p>
+      <p className="muted">To reverse a wrong approval, edit or delete the transaction that caused the change, then re-approve.</p>
     </div>
   );
 }
@@ -189,63 +121,26 @@ export default function ApprovalsView({
   const currentMonthPlan = allPlans[0] ?? null;
 
   return (
-    <div className="flex-1 overflow-y-auto overscroll-contain pb-6">
-      {/* Header */}
-      <div className="flex items-center gap-3 px-4 py-4 border-b border-[var(--line)] bg-[var(--card)]">
-        <button
-          onClick={onBack}
-          className="w-8 h-8 flex items-center justify-center rounded-full text-[var(--mute)] active:bg-[var(--page)] transition-colors"
-          aria-label="Back"
-        >
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-            <path
-              d="M13 4L7 10l6 6"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
-        <h1 className="text-[17px] font-bold text-[var(--ink)]">Saving approvals</h1>
+    <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '14px 16px 28px' }}>
+      <div className="shead">
+        <button className="hbtn" onClick={onBack} aria-label="Back">‹</button>
+        <h1 style={{ flex: 1, fontSize: 20, fontWeight: 800, margin: 0 }}>Saving approvals</h1>
       </div>
 
-      <div className="px-4 pt-5 flex flex-col gap-6">
-        {/* Pending months */}
-        {plansWithPending.length === 0 && (
-          <div className="bg-[var(--tint)] border border-[var(--brand)]/20 rounded-2xl px-5 py-6 text-center">
-            <p className="text-[15px] font-semibold text-[var(--ink)] mb-1">
-              All caught up
-            </p>
-            <p className="text-[13px] text-[var(--mute)] leading-snug">
-              No pending changes need approval right now.
-            </p>
-          </div>
-        )}
+      {plansWithPending.length === 0 && (
+        <p className="none">No pending changes right now.</p>
+      )}
 
-        {plansWithPending.map((plan) => (
-          <MonthSection key={plan.id} plan={plan} transactions={transactions} />
-        ))}
-
-        {/* Approved section — show for current month if it exists */}
-        {currentMonthPlan && (
-          <>
-            <div className="border-t border-[var(--line)] -mx-4" />
-            <div>
-              <h2 className="text-[14px] font-semibold text-[var(--mute)] uppercase tracking-wide mb-3">
-                Approved this month
-              </h2>
-              <ApprovedSection plan={currentMonthPlan} />
-            </div>
-          </>
-        )}
-
-        {/* Help note */}
-        <div className="bg-[var(--page)] rounded-xl px-4 py-3 text-[12px] text-[var(--mute)] leading-snug">
-          Approvals update your Estimated Saving. To remove a wrong change, edit or
-          delete the transaction, then re-approve the resulting change.
-        </div>
-      </div>
+      {plansWithPending.map((plan) => (
+        <MonthSection key={plan.id} plan={plan} transactions={transactions} />
+      ))}
+      {currentMonthPlan && (
+        <>
+          <div className="sh"><h3>Approved this month</h3></div>
+          <ApprovedSection plan={currentMonthPlan} />
+        </>
+      )}
+      <p className="note">Approvals update your Estimated Saving. To undo, edit or delete the transaction and re-approve.</p>
     </div>
   );
 }

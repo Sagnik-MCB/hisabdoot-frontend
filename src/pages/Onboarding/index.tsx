@@ -3,15 +3,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { settings, accounts } from '../../lib/api';
 import { useUIStore } from '../../store';
 import Shield from '../../components/ui/Shield';
-import Button from '../../components/ui/Button';
 
 type Step = 'welcome' | 'password' | 'recovery' | 'accounts';
 
-interface AccountInput {
-  name: string;
-  type: 'cash' | 'savings' | 'wallet';
-  balance: string;
-}
+interface AccountInput { name: string; type: 'cash' | 'savings' | 'wallet'; balance: string; }
 
 const DEFAULT_ACCOUNTS: AccountInput[] = [
   { name: 'Cash', type: 'cash', balance: '' },
@@ -25,55 +20,31 @@ export default function Onboarding({ onComplete }: { onComplete: () => void }) {
   const [step, setStep] = useState<Step>('welcome');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  // Password step
   const [password, setPassword] = useState('');
   const [confirmPwd, setConfirmPwd] = useState('');
   const [pattern, setPattern] = useState('');
-
-  // Recovery step
   const [recoveryKey, setRecoveryKey] = useState('HD-XXXX-XXXX-XXXX-XXXX');
   const [keySaved, setKeySaved] = useState(false);
-
-  // Accounts step
   const [accs, setAccs] = useState<AccountInput[]>(DEFAULT_ACCOUNTS);
 
   async function handleSetupNow() {
     setLoading(true);
     try {
-      // Generate a recovery key
-      const key = `HD-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-      setRecoveryKey(key);
+      const seg = () => Math.random().toString(36).slice(2, 6).toUpperCase();
+      setRecoveryKey(`HD-${seg()}-${seg()}-${seg()}-${seg()}`);
       setStep('password');
-    } finally {
-      setLoading(false);
-    }
+    } finally { setLoading(false); }
   }
 
-  function handleUseSampleData() {
-    showToast('Sample data loaded (simulated).');
-    onComplete();
-  }
-
-  function handleRestoreFromDrive() {
-    showToast('Google Drive restore simulated. Use "Set up" for now.');
-  }
-
-  async function handlePasswordNext() {
+  function handlePasswordNext() {
     setError('');
-    if (password && password !== confirmPwd) {
-      setError('Passwords do not match.');
-      return;
-    }
+    if (password && password !== confirmPwd) { setError('Passwords do not match.'); return; }
     setStep('recovery');
   }
 
-  async function handleRecoveryNext() {
+  function handleRecoveryNext() {
     setError('');
-    if (!keySaved) {
-      setError('Please confirm you have saved the recovery key.');
-      return;
-    }
+    if (!keySaved) { setError('Please confirm you have saved the recovery key.'); return; }
     setStep('accounts');
   }
 
@@ -81,285 +52,109 @@ export default function Onboarding({ onComplete }: { onComplete: () => void }) {
     setError('');
     setLoading(true);
     try {
-      // Create accounts that have a name
       for (const acc of accs) {
         if (acc.name.trim()) {
-          const paise = Math.round(parseFloat(acc.balance || '0') * 100);
-          await accounts.create({
-            name: acc.name.trim(),
-            type: acc.type,
-            balance_paise: paise,
-            icon: acc.type === 'cash' ? '💵' : acc.type === 'wallet' ? '📱' : '🏦',
-            color: '#086B55',
-          });
+          await accounts.create({ name: acc.name.trim(), type: acc.type, balance_paise: Math.round(parseFloat(acc.balance || '0') * 100), icon: acc.type === 'cash' ? '💵' : acc.type === 'wallet' ? '📱' : '🏦', color: '#086B55' });
         }
       }
-      await settings.onboard({
-        income_paise: 0,
-        account_name: accs[0]?.name || 'Cash',
-        account_type: accs[0]?.type || 'cash',
-      });
+      await settings.onboard({ income_paise: 0, account_name: accs[0]?.name || 'Cash', account_type: accs[0]?.type || 'cash' });
       qc.invalidateQueries({ queryKey: ['accounts'] });
-      qc.invalidateQueries({ queryKey: ['settings'] });
       showToast('Welcome to Hisabdoot!');
       onComplete();
-    } catch {
-      // Proceed anyway in prototype
-      onComplete();
-    } finally {
-      setLoading(false);
-    }
+    } catch { onComplete(); } finally { setLoading(false); }
   }
 
-  // ─── Welcome step ───────────────────────────────────────────────────────
+  // ─── Welcome ────────────────────────────────────────────────────────────────
 
-  if (step === 'welcome') {
-    return (
-      <div className="flex-1 flex flex-col items-center justify-center px-6 py-12 bg-[var(--bg)]">
-        <Shield size={80} />
-        <h1 className="text-[32px] font-bold text-[var(--ink)] mt-6 mb-2">Hisabdoot</h1>
-        <p className="text-[15px] text-[var(--mute)] text-center mb-2">
-          Your personal finance ledger — offline, private, and simple.
-        </p>
-        <p className="text-[13px] text-[var(--brand)] font-medium mb-10">हिसाबदूत</p>
-
-        <div className="w-full flex flex-col gap-3">
-          <Button wide onClick={handleSetupNow} disabled={loading}>
-            {loading ? 'Setting up…' : 'Set up my app'}
-          </Button>
-          <Button variant="ghost" wide onClick={handleRestoreFromDrive}>
-            Restore from Google Drive
-          </Button>
-          <button
-            onClick={handleUseSampleData}
-            className="text-[14px] text-[var(--mute)] font-medium py-2 hover:text-[var(--ink)] transition-colors"
-          >
-            Use sample data
-          </button>
-        </div>
-
-        <div className="mt-10 flex flex-wrap gap-4 justify-center">
-          {['Offline', 'No ads', 'No sign-up', 'No tracking'].map((f) => (
-            <div key={f} className="flex items-center gap-1.5">
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                <circle cx="7" cy="7" r="6" fill="var(--tint)" />
-                <path d="M4 7l2 2 4-3" stroke="var(--brand)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              <span className="text-[12px] text-[var(--mute)]">{f}</span>
-            </div>
-          ))}
-        </div>
+  if (step === 'welcome') return (
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '48px 24px' }}>
+      <Shield size={72} />
+      <h1 style={{ fontSize: 30, fontWeight: 800, margin: '20px 0 6px', textAlign: 'center' }}>Hisabdoot</h1>
+      <p className="muted" style={{ textAlign: 'center', marginBottom: 4 }}>Your personal finance ledger — offline, private, and simple.</p>
+      <p style={{ color: 'var(--brand)', fontWeight: 600, fontSize: 14, marginBottom: 36 }}>हिसाबदूत</p>
+      <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <button className="btn wide" onClick={handleSetupNow} disabled={loading}>{loading ? 'Setting up…' : 'Set up my app'}</button>
+        <button className="btn ghost wide" onClick={() => showToast('Google Drive restore simulated.')}>Restore from Google Drive</button>
+        <button className="btn ghost wide" onClick={() => { showToast('Sample data loaded.'); onComplete(); }}>Use sample data</button>
       </div>
-    );
-  }
-
-  // ─── Password step ──────────────────────────────────────────────────────
-
-  if (step === 'password') {
-    return (
-      <div className="flex-1 flex flex-col px-6 py-10 bg-[var(--bg)]">
-        <div className="flex items-center gap-3 mb-8">
-          <button onClick={() => setStep('welcome')} className="text-[var(--mute)]">
-            <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
-              <path d="M14 5l-7 6 7 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-          <h2 className="text-[22px] font-bold text-[var(--ink)]">Secure your app</h2>
-        </div>
-
-        <p className="text-[14px] text-[var(--mute)] mb-6">
-          Set a password and optional pattern to protect your entries.
-          You can skip this and set it later in Security settings.
-        </p>
-
-        <div className="flex flex-col gap-4">
-          <div>
-            <label className="block text-[12px] font-medium text-[var(--mute)] mb-1">
-              Password (optional)
-            </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter a password"
-              autoComplete="new-password"
-            />
-          </div>
-          <div>
-            <label className="block text-[12px] font-medium text-[var(--mute)] mb-1">
-              Confirm password
-            </label>
-            <input
-              type="password"
-              value={confirmPwd}
-              onChange={(e) => setConfirmPwd(e.target.value)}
-              placeholder="Confirm password"
-              autoComplete="new-password"
-            />
-          </div>
-          <div>
-            <label className="block text-[12px] font-medium text-[var(--mute)] mb-1">
-              Pattern (optional — e.g. "12369")
-            </label>
-            <input
-              type="text"
-              value={pattern}
-              onChange={(e) => setPattern(e.target.value)}
-              placeholder="e.g. 12369"
-            />
-          </div>
-        </div>
-
-        {error && <p className="text-[13px] text-[var(--neg)] mt-3">{error}</p>}
-
-        <div className="mt-auto pt-6">
-          <Button wide onClick={handlePasswordNext}>
-            Next: Recovery key
-          </Button>
-          <button
-            onClick={() => setStep('recovery')}
-            className="w-full text-[13px] text-[var(--mute)] mt-3 py-2"
-          >
-            Skip (not recommended)
-          </button>
-        </div>
+      <div className="chips" style={{ marginTop: 28, justifyContent: 'center' }}>
+        {['Offline', 'No ads', 'No sign-up', 'No tracking'].map((f) => <span key={f} className="chip">{f}</span>)}
       </div>
-    );
-  }
+    </div>
+  );
 
-  // ─── Recovery step ──────────────────────────────────────────────────────
+  // ─── Password ───────────────────────────────────────────────────────────────
 
-  if (step === 'recovery') {
-    return (
-      <div className="flex-1 flex flex-col px-6 py-10 bg-[var(--bg)]">
-        <div className="flex items-center gap-3 mb-8">
-          <button onClick={() => setStep('password')} className="text-[var(--mute)]">
-            <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
-              <path d="M14 5l-7 6 7 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-          <h2 className="text-[22px] font-bold text-[var(--ink)]">Recovery key</h2>
-        </div>
-
-        <p className="text-[14px] text-[var(--mute)] mb-6">
-          If you forget your password, you'll need this key to recover your data.
-          Save it somewhere safe — we don't store it.
-        </p>
-
-        {/* Key display */}
-        <div className="bg-[var(--amtint)] border-2 border-[var(--amber)] rounded-2xl px-6 py-5 mb-6 text-center">
-          <p className="text-[11px] font-semibold text-[var(--mute)] uppercase tracking-widest mb-2">
-            Your recovery key
-          </p>
-          <p className="text-[20px] font-bold text-[var(--ink)] num tracking-widest">{recoveryKey}</p>
-          <button
-            onClick={() => {
-              navigator.clipboard?.writeText(recoveryKey);
-              showToast('Key copied to clipboard.');
-            }}
-            className="mt-3 text-[12px] text-[var(--brand)] font-medium"
-          >
-            Copy to clipboard
-          </button>
-        </div>
-
-        <label className="flex items-start gap-3 cursor-pointer mb-6">
-          <div
-            onClick={() => setKeySaved(!keySaved)}
-            className={`w-5 h-5 rounded border-2 flex-shrink-0 mt-0.5 flex items-center justify-center transition-colors ${
-              keySaved ? 'bg-[var(--brand)] border-[var(--brand)]' : 'border-[var(--line)]'
-            }`}
-          >
-            {keySaved && (
-              <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-                <path d="M2 5l2 2 4-4" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            )}
-          </div>
-          <span className="text-[14px] text-[var(--ink)]">
-            I have saved my recovery key in a safe place.
-          </span>
-        </label>
-
-        {error && <p className="text-[13px] text-[var(--neg)] mb-3">{error}</p>}
-
-        <div className="mt-auto">
-          <Button wide onClick={handleRecoveryNext}>
-            Next: Set up accounts
-          </Button>
-        </div>
+  if (step === 'password') return (
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflowY: 'auto', paddingBottom: 32 }}>
+      <div className="shead" style={{ padding: '0 16px' }}>
+        <button className="hbtn" onClick={() => setStep('welcome')}>‹</button>
+        <h2 style={{ flex: 1, fontSize: 20, fontWeight: 800, margin: 0 }}>Secure your app</h2>
       </div>
-    );
-  }
+      <p className="note" style={{ padding: '0 16px 8px' }}>Set a password and optional pattern. You can skip and set it later in Security settings.</p>
+      <div className="card">
+        <label className="f" htmlFor="op">Password (optional)<input id="op" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter a password" autoComplete="new-password" /></label>
+        <label className="f" htmlFor="ocp">Confirm password<input id="ocp" type="password" value={confirmPwd} onChange={(e) => setConfirmPwd(e.target.value)} placeholder="Confirm password" autoComplete="new-password" /></label>
+        <label className="f" htmlFor="opt">Pattern (optional)<input id="opt" type="text" value={pattern} onChange={(e) => setPattern(e.target.value)} placeholder="e.g. 12369" /></label>
+      </div>
+      {error && <p className="err" style={{ padding: '0 16px' }}>{error}</p>}
+      <div style={{ padding: '8px 16px 0', display: 'flex', flexDirection: 'column', gap: 8, marginTop: 'auto' }}>
+        <button className="btn wide" onClick={handlePasswordNext}>Next: Recovery key</button>
+        <button className="btn ghost wide" onClick={() => setStep('recovery')}>Skip (not recommended)</button>
+      </div>
+    </div>
+  );
 
-  // ─── Accounts step ──────────────────────────────────────────────────────
+  // ─── Recovery key ───────────────────────────────────────────────────────────
+
+  if (step === 'recovery') return (
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflowY: 'auto', paddingBottom: 32 }}>
+      <div className="shead" style={{ padding: '0 16px' }}>
+        <button className="hbtn" onClick={() => setStep('password')}>‹</button>
+        <h2 style={{ flex: 1, fontSize: 20, fontWeight: 800, margin: 0 }}>Recovery key</h2>
+      </div>
+      <p className="note" style={{ padding: '0 16px 8px' }}>If you forget your password, use this key. Save it somewhere safe — we don't store it.</p>
+      <div className="card" style={{ background: 'var(--amtint)', border: '2px solid var(--amber)', textAlign: 'center' }}>
+        <p className="muted" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em' }}>Your recovery key</p>
+        <b style={{ display: 'block', fontSize: 18, letterSpacing: '0.1em', margin: '8px 0' }}>{recoveryKey}</b>
+        <button className="btn sm ghost" onClick={() => { navigator.clipboard?.writeText(recoveryKey); showToast('Key copied.'); }}>Copy to clipboard</button>
+      </div>
+      <div style={{ padding: '0 16px' }}>
+        <label className="chk"><input type="checkbox" checked={keySaved} onChange={(e) => setKeySaved(e.target.checked)} /><span>I have saved my recovery key in a safe place.</span></label>
+      </div>
+      {error && <p className="err" style={{ padding: '0 16px' }}>{error}</p>}
+      <div style={{ padding: '16px 16px 0', marginTop: 'auto' }}>
+        <button className="btn wide" onClick={handleRecoveryNext}>Next: Set up accounts</button>
+      </div>
+    </div>
+  );
+
+  // ─── Accounts / Opening balances ─────────────────────────────────────────────
 
   return (
-    <div className="flex-1 flex flex-col px-6 py-10 bg-[var(--bg)]">
-      <div className="flex items-center gap-3 mb-6">
-        <button onClick={() => setStep('recovery')} className="text-[var(--mute)]">
-          <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
-            <path d="M14 5l-7 6 7 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-        <h2 className="text-[22px] font-bold text-[var(--ink)]">Opening balances</h2>
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflowY: 'auto', paddingBottom: 32 }}>
+      <div className="shead" style={{ padding: '0 16px' }}>
+        <button className="hbtn" onClick={() => setStep('recovery')}>‹</button>
+        <h2 style={{ flex: 1, fontSize: 20, fontWeight: 800, margin: 0 }}>Opening balances</h2>
       </div>
-
-      <p className="text-[14px] text-[var(--mute)] mb-6">
-        Enter the current balance for each account. You can add more accounts later.
-      </p>
-
-      <div className="flex flex-col gap-4 mb-6">
+      <p className="note" style={{ padding: '0 16px 8px' }}>Enter current balance for each account. You can add more accounts later.</p>
+      <div className="list gap">
         {accs.map((acc, i) => (
-          <div key={i} className="bg-[var(--card)] border border-[var(--line)] rounded-2xl px-4 py-3">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-[20px]">
-                {acc.type === 'cash' ? '💵' : acc.type === 'wallet' ? '📱' : '🏦'}
-              </span>
-              <input
-                type="text"
-                value={acc.name}
-                onChange={(e) =>
-                  setAccs((prev) =>
-                    prev.map((a, j) => (j === i ? { ...a, name: e.target.value } : a))
-                  )
-                }
-                className="flex-1 bg-transparent border-0 border-b border-[var(--line)] rounded-none px-0 text-[14px] font-medium focus:border-[var(--brand)]"
-              />
+          <div className="card" key={i}>
+            <div className="sh">
+              <span style={{ fontSize: 20 }}>{acc.type === 'cash' ? '💵' : acc.type === 'wallet' ? '📱' : '🏦'}</span>
             </div>
-            <div>
-              <label className="block text-[11px] text-[var(--mute)] mb-0.5">
-                Opening balance (₹)
-              </label>
-              <input
-                type="number"
-                value={acc.balance}
-                onChange={(e) =>
-                  setAccs((prev) =>
-                    prev.map((a, j) => (j === i ? { ...a, balance: e.target.value } : a))
-                  )
-                }
-                placeholder="0"
-                min="0"
-                step="0.01"
-              />
+            <div className="grid2">
+              <label className="f">Name<input type="text" value={acc.name} onChange={(e) => setAccs((p) => p.map((a, j) => j === i ? { ...a, name: e.target.value } : a))} /></label>
+              <label className="f">Balance (₹)<input type="number" value={acc.balance} onChange={(e) => setAccs((p) => p.map((a, j) => j === i ? { ...a, balance: e.target.value } : a))} placeholder="0" min="0" step="0.01" /></label>
             </div>
           </div>
         ))}
       </div>
-
-      {error && <p className="text-[13px] text-[var(--neg)] mb-3">{error}</p>}
-
-      <div className="mt-auto">
-        <Button wide onClick={handleFinish} disabled={loading}>
-          {loading ? 'Setting up…' : "Let's go!"}
-        </Button>
-        <button
-          onClick={handleFinish}
-          className="w-full text-[13px] text-[var(--mute)] mt-3 py-2"
-        >
-          Skip for now
-        </button>
+      {error && <p className="err" style={{ padding: '0 16px' }}>{error}</p>}
+      <div style={{ padding: '16px 16px 0', display: 'flex', flexDirection: 'column', gap: 8, marginTop: 'auto' }}>
+        <button className="btn wide" onClick={handleFinish} disabled={loading}>{loading ? 'Setting up…' : "Let's go!"}</button>
+        <button className="btn ghost wide" onClick={handleFinish}>Skip for now</button>
       </div>
     </div>
   );

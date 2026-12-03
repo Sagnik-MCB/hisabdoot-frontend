@@ -46,76 +46,32 @@ export default function ContactDetailSheet({
 
   return (
     <Sheet open={open} onClose={onClose} title={contact.name}>
-      <div className="pb-6">
-        {/* Avatar + info */}
-        <div className="flex flex-col items-center pt-4 pb-5">
-          <div
-            className="w-16 h-16 rounded-full flex items-center justify-center mb-3"
-            style={{ background: contact.avatar_color || 'var(--tint)' }}
-          >
-            <span className="text-[28px] font-bold text-white">
-              {contact.name.charAt(0).toUpperCase()}
-            </span>
-          </div>
-          <p className="text-[18px] font-bold text-[var(--ink)]">{contact.name}</p>
-          {contact.phone && (
-            <p className="text-[14px] text-[var(--mute)] mt-0.5">{contact.phone}</p>
-          )}
-        </div>
-
-        {/* Action buttons */}
-        <div className="px-4 flex gap-2 mb-4">
-          <Button variant="wa" onClick={handleShareReport} className="flex-1">
-            Share report
-          </Button>
-          <Button variant="ghost" onClick={() => { onClose(); onEdit(contact); }} className="flex-1">
-            Edit
-          </Button>
-          <Button
-            variant="danger"
-            onClick={handleDelete}
-            disabled={deleting}
-          >
-            {deleting ? '…' : 'Delete'}
-          </Button>
-        </div>
-
-        {/* Share history */}
-        {contact.history && contact.history.length > 0 && (
-          <div>
-            <p className="px-4 py-2 text-[11px] font-semibold text-[var(--mute)] uppercase tracking-wide">
-              Share history
-            </p>
-            <div className="bg-[var(--card)] border-y border-[var(--line)] divide-y divide-[var(--line)]">
-              {contact.history.map((h) => (
-                <div key={h.id} className="px-4 py-3 flex items-center justify-between">
-                  <div>
-                    <p className="text-[13px] text-[var(--ink)]">
-                      Report shared
-                    </p>
-                    <p className="text-[11px] text-[var(--mute)]">{dFull(h.date)}</p>
-                  </div>
-                  <span
-                    className={`text-[12px] font-medium px-2 py-0.5 rounded-full ${
-                      h.direction === 'lent'
-                        ? 'bg-[var(--tint)] text-[var(--pos)]'
-                        : 'bg-red-50 text-[var(--neg)]'
-                    }`}
-                  >
-                    {h.direction}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {(!contact.history || contact.history.length === 0) && (
-          <div className="px-4 py-6 text-center text-[13px] text-[var(--mute)]">
-            No share history yet.
-          </div>
-        )}
+      <div className="mid" style={{ textAlign: 'center', padding: '12px 0' }}>
+        <span className="av" style={{ display: 'inline-flex', width: 56, height: 56, fontSize: 24, marginBottom: 6 }}>{contact.name.charAt(0)}</span>
+        {contact.phone && <p className="muted">{contact.phone}</p>}
       </div>
+      <div className="acts">
+        <button className="btn sm wa" onClick={handleShareReport}>Share report</button>
+        <button className="btn sm ghost" onClick={() => { onClose(); onEdit(contact); }}>Edit</button>
+        <button className="btn sm danger ghost" onClick={handleDelete} disabled={deleting}>{deleting ? '…' : 'Delete'}</button>
+      </div>
+      <h3 style={{ padding: '12px 16px 4px', margin: 0 }}>Share history</h3>
+      {(!contact.history || contact.history.length === 0) ? (
+        <p className="none" style={{ margin: '0 16px' }}>No share history yet.</p>
+      ) : (
+        <div className="list">
+          {contact.history.map((h) => (
+            <div className="row" key={h.id} style={{ pointerEvents: 'none' }}>
+              <span className="mid">
+                <b>Report shared</b>
+                <small>{dFull(h.date)}</small>
+              </span>
+              <span className="chev" style={{ fontSize: 12 }}>{h.direction}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <div style={{ height: 24 }} />
     </Sheet>
   );
 }

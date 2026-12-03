@@ -5,17 +5,7 @@ import type { PlanItem } from '../../types';
 
 interface ItemCardProps {
   item: PlanItem;
-}
-
-function progressColor(status: PlanItem['status']): string {
-  switch (status) {
-    case 'Safe': return 'progress-fill-safe';
-    case 'Watch': return 'progress-fill-watch';
-    case 'Critical': return 'progress-fill-critical';
-    case 'Exceeded': return 'progress-fill-exceeded';
-    case 'Completed': return 'bg-[#6F93DB]';
-    default: return 'progress-fill-safe';
-  }
+  onPress?: () => void;
 }
 
 function progressPct(item: PlanItem): number {
@@ -59,34 +49,29 @@ function bottomLine(item: PlanItem): { left: string; right: string; rightNeg: bo
   };
 }
 
-export default function ItemCard({ item }: ItemCardProps) {
+export default function ItemCard({ item, onPress }: ItemCardProps) {
   const { setSheet } = useUIStore();
   const pct = progressPct(item);
-  const { left, right } = bottomLine(item);
+  const { left, right, rightNeg } = bottomLine(item);
 
   return (
     <button
-      onClick={() => setSheet({ type: 'item-detail', data: { itemId: item.id } })}
+      type="button"
+      onClick={onPress ?? (() => setSheet({ type: 'item-detail', data: { itemId: item.id } }))}
       className="item"
     >
       <span className="top">
-        <b>
-          {item.category_icon && <span style={{ marginRight: 4 }}>{item.category_icon}</span>}
-          {item.name}
-        </b>
+        <b>{item.name}</b>
         <Pill status={item.status} />
       </span>
 
       <span className="bar">
-        <i
-          className={progressColor(item.status)}
-          style={{ width: `${pct}%` }}
-        />
+        <i className={'s-' + item.status} style={{ width: `${pct}%` }} />
       </span>
 
       <span className="bot">
         <span>{left}</span>
-        <span>{right}</span>
+        <span style={{ color: rightNeg ? 'var(--neg)' : undefined }}>{right}</span>
       </span>
     </button>
   );

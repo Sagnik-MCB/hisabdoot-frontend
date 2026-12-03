@@ -74,209 +74,88 @@ export default function SecurityScreen() {
   const sec = appSettings?.security;
 
   return (
-    <div className="flex-1 overflow-y-auto overscroll-contain pb-6">
-      {/* Header */}
-      <div className="flex items-center gap-2 px-4 pt-4 pb-3">
-        <button
-          onClick={() => setSub(null)}
-          className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[var(--page)] transition-colors text-[var(--mute)]"
-        >
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-            <path d="M13 4l-6 6 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-        <h1 className="text-[20px] font-bold text-[var(--ink)]">Security and privacy</h1>
+    <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '14px 16px 28px' }}>
+      <div className="shead">
+        <button className="hbtn" onClick={() => setSub(null)} aria-label="Back">‹</button>
+        <h2 style={{ flex: 1, fontSize: 20, fontWeight: 800, margin: 0 }}>Security and privacy</h2>
       </div>
-
-      {/* Lock status card */}
-      <div
-        className="mx-4 mb-4 rounded-2xl px-5 py-4 flex items-center justify-between"
-        style={{
-          background: unlocked
-            ? 'linear-gradient(135deg, var(--brand) 0%, var(--brand-light) 100%)'
-            : 'var(--card)',
-          border: unlocked ? 'none' : '1px solid var(--line)',
-        }}
-      >
-        <div className="flex items-center gap-3">
-          <Shield size={40} />
-          <div>
-            <p className={`text-[16px] font-bold ${unlocked ? 'text-white' : 'text-[var(--ink)]'}`}>
-              {unlocked ? 'Unlocked' : 'Locked'}
-            </p>
-            <p className={`text-[12px] ${unlocked ? 'text-white/70' : 'text-[var(--mute)]'}`}>
-              {unlocked ? 'Hidden entries are visible' : 'Hidden entries are protected'}
-            </p>
-          </div>
-        </div>
-        <button
-          onClick={handleLockToggle}
-          className={`px-4 py-2 rounded-xl text-[13px] font-semibold transition-colors ${
-            unlocked
-              ? 'bg-white/20 text-white hover:bg-white/30'
-              : 'bg-[var(--brand)] text-white hover:bg-[var(--brand-light)]'
-          }`}
-        >
-          {unlocked ? 'Lock' : 'Unlock'}
+      <div className="card tint">
+        <b>{unlocked ? 'Hidden entries are visible' : 'Hidden entries are locked'}</b>
+        <button className="btn sm" onClick={handleLockToggle}>
+          {unlocked ? 'Lock now' : 'Unlock to view'}
         </button>
       </div>
-
-      {/* Unlock methods */}
-      <div className="bg-[var(--card)] border-y border-[var(--line)] mb-4">
-        <div className="px-4 py-3 border-b border-[var(--line)]">
-          <p className="text-[11px] font-semibold text-[var(--mute)] uppercase tracking-wide">
-            Unlock methods
-          </p>
+      <div className="card">
+        <h3>Unlock methods</h3>
+        <div className="kv">
+          <span>App password (separate from phone lock)</span>
+          <button className="btn sm ghost" onClick={() => setChangingPwd(!changingPwd)}>Change</button>
         </div>
-
-        {/* App password */}
-        <div className="px-4 py-3 border-b border-[var(--line)]">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-[14px] text-[var(--ink)]">App password</p>
-              <p className="text-[12px] text-[var(--mute)]">Set</p>
+        {changingPwd && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+            <input type="password" placeholder="Current password" value={currentPwd} onChange={(e) => setCurrentPwd(e.target.value)} />
+            <input type="password" placeholder="New password" value={newPwd} onChange={(e) => setNewPwd(e.target.value)} />
+            <input type="password" placeholder="Confirm new password" value={confirmPwd} onChange={(e) => setConfirmPwd(e.target.value)} />
+            {pwdError && <p className="err">{pwdError}</p>}
+            <div className="acts">
+              <button className="btn sm ghost" onClick={() => setChangingPwd(false)}>Cancel</button>
+              <button className="btn sm" onClick={handleChangePassword}>Change</button>
             </div>
-            <button
-              onClick={() => setChangingPwd(!changingPwd)}
-              className="text-[12px] font-medium text-[var(--brand)]"
-            >
-              Change
-            </button>
           </div>
-          {changingPwd && (
-            <div className="mt-3 flex flex-col gap-2">
-              <input type="password" placeholder="Current password" value={currentPwd} onChange={(e) => setCurrentPwd(e.target.value)} />
-              <input type="password" placeholder="New password" value={newPwd} onChange={(e) => setNewPwd(e.target.value)} />
-              <input type="password" placeholder="Confirm new password" value={confirmPwd} onChange={(e) => setConfirmPwd(e.target.value)} />
-              {pwdError && <p className="text-[12px] text-[var(--neg)]">{pwdError}</p>}
-              <div className="flex gap-2">
-                <button onClick={() => setChangingPwd(false)} className="flex-1 border border-[var(--line)] rounded-xl py-2 text-[13px] text-[var(--mute)]">Cancel</button>
-                <button onClick={handleChangePassword} className="flex-1 bg-[var(--brand)] text-white rounded-xl py-2 text-[13px] font-medium">Change</button>
-              </div>
-            </div>
-          )}
+        )}
+        <div className="kv">
+          <span>Pattern {sec?.pattern_set ? 'set' : 'not set'}</span>
+          <button className="btn sm ghost">Set pattern</button>
         </div>
-
-        {/* Pattern */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)]">
-          <div>
-            <p className="text-[14px] text-[var(--ink)]">Pattern</p>
-            <p className="text-[12px] text-[var(--mute)]">
-              {sec?.pattern_set ? 'Set' : 'Not set'}
-            </p>
-          </div>
-          <button className="text-[12px] font-medium text-[var(--brand)]">Set pattern</button>
+        <div className="kv">
+          <span>Fingerprint</span>
+          <button className="btn sm ghost" onClick={() => showToast('Fingerprint not available in prototype.')}>Off</button>
         </div>
-
-        {/* Fingerprint */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)]">
-          <div>
-            <p className="text-[14px] text-[var(--ink)]">Fingerprint</p>
-          </div>
-          <button
-            className={`w-11 h-6 rounded-full relative transition-colors ${false ? 'bg-[var(--brand)]' : 'bg-[var(--line)]'}`}
-            onClick={() => showToast('Fingerprint not available in prototype.')}
-          >
-            <span className="absolute top-0.5 w-5 h-5 bg-white rounded-full shadow" style={{ transform: 'translateX(2px)' }} />
+        <div className="kv">
+          <span>Face unlock</span>
+          <small>Not supported on this phone</small>
+        </div>
+        <div className="kv">
+          <span>Lock the whole app</span>
+          <button className={'btn sm' + (sec?.lock_enabled ? '' : ' ghost')} onClick={() => handleUpdateSecurity({ lock_enabled: !sec?.lock_enabled })}>
+            {sec?.lock_enabled ? 'On' : 'Off'}
           </button>
         </div>
-
-        {/* Face unlock */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)]">
-          <div>
-            <p className="text-[14px] text-[var(--ink)]">Face unlock</p>
-          </div>
-          <button
-            className="w-11 h-6 rounded-full bg-[var(--line)] relative"
-            onClick={() => showToast('Face unlock not available in prototype.')}
-          >
-            <span className="absolute top-0.5 w-5 h-5 bg-white rounded-full shadow" style={{ transform: 'translateX(2px)' }} />
-          </button>
+        <div className="kv">
+          <span>Recovery key</span>
+          <button className="btn sm ghost" onClick={handleNewRecoveryKey}>Create new key</button>
         </div>
-
-        {/* Lock whole app */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)]">
-          <div>
-            <p className="text-[14px] text-[var(--ink)]">Lock whole app</p>
-            <p className="text-[12px] text-[var(--mute)]">Require unlock to open app</p>
-          </div>
-          <button
-            onClick={() => handleUpdateSecurity({ lock_enabled: !sec?.lock_enabled })}
-            className={`w-11 h-6 rounded-full relative transition-colors ${
-              sec?.lock_enabled ? 'bg-[var(--brand)]' : 'bg-[var(--line)]'
-            }`}
-          >
-            <span
-              className="absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform"
-              style={{ transform: sec?.lock_enabled ? 'translateX(22px)' : 'translateX(2px)' }}
-            />
-          </button>
-        </div>
-
-        {/* Recovery key */}
-        <div className="flex items-center justify-between px-4 py-3">
-          <div>
-            <p className="text-[14px] text-[var(--ink)]">Recovery key</p>
-            <p className="text-[12px] text-[var(--mute)]">
-              {sec?.recovery_key_set ? 'Key is set' : 'Not set'}
-            </p>
-          </div>
-          <button onClick={handleNewRecoveryKey} className="text-[12px] font-medium text-[var(--brand)]">
-            Create new key
-          </button>
-        </div>
+        <p className="muted">Your password is needed to change any of these or to unhide an entry.</p>
       </div>
-
-      {/* Protection bullets */}
-      <div className="mx-4 mb-4 bg-[var(--tint)] border border-[var(--brand)] rounded-xl px-4 py-3">
-        <p className="text-[12px] font-semibold text-[var(--brand)] mb-2">What's protected</p>
-        {[
-          'Transactions marked as hidden',
-          'Your app password and pattern',
-          'Recovery key',
-          'Backup file encryption',
-        ].map((item) => (
-          <div key={item} className="flex items-start gap-2 mb-1">
-            <span className="text-[var(--brand)] mt-0.5">•</span>
-            <span className="text-[12px] text-[var(--ink)]">{item}</span>
-          </div>
-        ))}
+      <div className="card">
+        <h3>Protection</h3>
+        <ul>
+          <li>Locks on leaving the app, screen off, or 1 minute idle.</li>
+          <li>After 3 wrong attempts a delay starts at 30 seconds and doubles.</li>
+          <li>Backups are encrypted with your password (AES-256).</li>
+          <li>If both password and recovery key are lost, hidden details cannot be recovered.</li>
+        </ul>
       </div>
-
-      {/* Hidden entries (shown when unlocked) */}
       {unlocked && (
-        <div>
-          <p className="px-4 pb-2 text-[11px] font-semibold text-[var(--mute)] uppercase tracking-wide">
-            Hidden transactions ({hiddenTxs.length})
-          </p>
-          {hiddenTxs.length === 0 && (
-            <div className="mx-4 bg-[var(--card)] border border-[var(--line)] rounded-xl px-4 py-4 text-center text-[13px] text-[var(--mute)]">
-              No hidden transactions.
-            </div>
-          )}
-          {hiddenTxs.length > 0 && (
-            <div className="bg-[var(--card)] border-y border-[var(--line)] divide-y divide-[var(--line)]">
+        <>
+          <div className="sh"><h3>Hidden entries</h3></div>
+          {hiddenTxs.length === 0 ? (
+            <div className="none"><p>No hidden entry.</p></div>
+          ) : (
+            <div className="list">
               {hiddenTxs.map((tx) => (
-                <div key={tx.id} className="flex items-center gap-3 px-4 py-3">
-                  <span className="text-[20px]">{tx.category_icon ?? '🔒'}</span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[13px] font-medium text-[var(--ink)]">
-                      {tx.category_name ?? tx.type}
-                    </p>
-                    <p className="text-[11px] text-[var(--mute)]">{dLabel(tx.date)}</p>
-                  </div>
-                  <p
-                    className={`text-[14px] font-semibold num ${
-                      tx.type === 'income' ? 'text-[var(--pos)]' : 'text-[var(--neg)]'
-                    }`}
-                  >
-                    {fmt(tx.amount_paise)}
-                  </p>
+                <div className="row static" key={tx.id}>
+                  <span className="av">{tx.category_icon ?? '🔒'}</span>
+                  <span className="mid">
+                    <b>{tx.category_name ?? tx.type}</b>
+                    <small>{dLabel(tx.date)}</small>
+                  </span>
+                  <span className={'amt ' + tx.type}>{fmt(tx.amount_paise)}</span>
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </>
       )}
     </div>
   );

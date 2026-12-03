@@ -1,19 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import clsx from 'clsx';
 import { plans } from '../../lib/api';
-import { rupeeInputToPaise, paiseToRupeeStr } from '../../lib/calc';
+import { evalExpr, paiseToRupeeStr } from '../../lib/calc';
+import { fmt } from '../../lib/format';
 import { useUIStore } from '../../store';
-import { Sheet } from '../../components/ui';
+import { Sheet, Numpad } from '../../components/ui';
 import type { PlanItem } from '../../types';
-
-// ─── Types ───────────────────────────────────────────────────────────────────
 
 type ItemKind = PlanItem['kind'];
 
 interface ItemFormState {
   name: string;
-  budgetRupees: string;
+  expr: string; // rupee expression for estimate
   kind: ItemKind;
   dueDay: string;
   isHidden: boolean;
@@ -22,14 +20,19 @@ interface ItemFormState {
 function defaultForm(item?: PlanItem): ItemFormState {
   return {
     name: item?.name ?? '',
-    budgetRupees: item ? paiseToRupeeStr(item.budget_paise) : '',
+    expr: item ? paiseToRupeeStr(item.budget_paise) : '',
     kind: item?.kind ?? 'reserve',
     dueDay: '',
     isHidden: false,
   };
 }
 
-// ─── Main sheet ───────────────────────────────────────────────────────────────
+function exprToPaise(expr: string): number {
+  if (!expr) return 0;
+  const raw = expr.replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/');
+  const v = evalExpr(raw);
+  return isNaN(v) ? 0 : Math.round(Math.abs(v) * 100);
+}
 
 interface ItemFormSheetProps {
   open: boolean;
@@ -62,12 +65,10 @@ export default function ItemFormSheet({
   const setF = <K extends keyof ItemFormState>(key: K, val: ItemFormState[K]) =>
     setForm((f) => ({ ...f, [key]: val }));
 
-  // ── Validation ──
+  const budgetPaise = exprToPaise(form.expr);
   const nameErr = submitted && !form.name.trim() ? 'Name is required.' : '';
-  const budgetPaise = rupeeInputToPaise(form.budgetRupees);
-  const budgetErr = submitted && budgetPaise === 0 ? 'Enter a budget amount.' : '';
+  const budgetErr = submitted && budgetPaise === 0 ? 'Enter an estimate amount.' : '';
 
-  // ── Mutations ──
   const addMut = useMutation({
     mutationFn: (data: Parameters<typeof plans.addItem>[1]) =>
       plans.addItem(monthKey, data),
@@ -91,150 +92,102 @@ export default function ItemFormSheet({
   const handleSave = () => {
     setSubmitted(true);
     if (!form.name.trim() || budgetPaise === 0) return;
-
-    const data = {
-      name: form.name.trim(),
-      kind: form.kind,
-      budget_paise: budgetPaise,
-      note: undefined as string | undefined,
-    };
-
-    if (isEdit) {
-      editMut.mutate(data);
-    } else {
-      addMut.mutate(data);
-    }
+    const data = { name: form.name.trim(), kind: form.kind, budget_paise: budgetPaise };
+    if (isEdit) { editMut.mutate(data); } else { addMut.mutate(data); }
   };
 
   const isBusy = addMut.isPending || editMut.isPending;
   const apiError = addMut.error || editMut.error;
 
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (open) {
+      const t = setTimeout(() => nameRef.current?.focus(), 80);
+      return () => clearTimeout(t);
+    }
+  }, [open]);
+
+  // Keyboard handler for physical keyboard
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (!open) return;
+      const target = e.target as HTMLElement;
+      // Only intercept keys when the name input is NOT focused
+      if (target.id === 'ifn') return;
+      const key = e.key;
+      if (/^[0-9]$/.test(key) || key === '.') {
+        setF('expr', form.expr + key);
+      } else if (key === '+') {
+        setF('expr', form.expr + '+');
+      } else if (key === '-') {
+        setF('expr', form.expr + '−');
+      } else if (key === 'Backspace' && target.tagName !== 'INPUT') {
+        setF('expr', form.expr.slice(0, -1));
+      } else if (key === 'Enter') {
+        handleSave();
+      }
+    };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, form.expr]);
+
   return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title={isEdit ? 'Edit Item' : 'Add Estimate Item'}
-    >
-      <div className="px-4 pb-8 flex flex-col gap-5">
-        {/* Mid-month note */}
-        {!isEdit && isMidMonth && (
-          <div className="bg-[var(--amtint)] border border-[var(--amber)] rounded-xl px-4 py-3 text-[13px] text-[var(--ink)] leading-snug">
-            Adding a new item mid-month will lower your Estimated Saving. The change will
-            appear as a pending approval.
-          </div>
-        )}
+    <Sheet open={open} onClose={onClose} title={isEdit ? 'Edit item' : 'Add item'}>
+      {/* Name */}
+      <label className="f" htmlFor="ifn">
+        Name
+        <input id="ifn" ref={nameRef} type="text" value={form.name} onChange={(e) => setF('name', e.target.value)} />
+      </label>
+      {nameErr && <p className="err">{nameErr}</p>}
 
-        {/* Name */}
-        <div>
-          <label className="text-[11px] font-medium text-[var(--mute)] uppercase tracking-wide mb-1 block">
-            Item name
-          </label>
-          <input
-            type="text"
-            placeholder="e.g. Groceries, Rent, Netflix…"
-            value={form.name}
-            onChange={(e) => setF('name', e.target.value)}
-            autoFocus
-            className={clsx(nameErr && 'border-[var(--neg)]')}
-          />
-          {nameErr && <p className="text-[12px] text-[var(--neg)] mt-1">{nameErr}</p>}
-        </div>
+      {/* Estimate — numpad */}
+      <small style={{ color: 'var(--mute)', fontSize: 12 }}>Estimate (₹)</small>
+      <Numpad
+        expr={form.expr}
+        txType="expense"
+        onChange={(e) => setF('expr', e)}
+        onConfirm={handleSave}
+      />
+      {budgetErr && <p className="err">{budgetErr}</p>}
 
-        {/* Budget */}
-        <div>
-          <label className="text-[11px] font-medium text-[var(--mute)] uppercase tracking-wide mb-1 block">
-            Estimate (₹)
-          </label>
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            placeholder="0.00"
-            value={form.budgetRupees}
-            onChange={(e) => setF('budgetRupees', e.target.value)}
-            className={clsx('num', budgetErr && 'border-[var(--neg)]')}
-          />
-          {budgetErr && <p className="text-[12px] text-[var(--neg)] mt-1">{budgetErr}</p>}
-        </div>
-
-        {/* Kind */}
-        <div>
-          <label className="text-[11px] font-medium text-[var(--mute)] uppercase tracking-wide mb-2 block">
-            Type
-          </label>
-          <div className="flex gap-2">
-            {(['daily', 'fixed', 'reserve'] as ItemKind[]).map((k) => (
-              <button
-                key={k}
-                onClick={() => setF('kind', k)}
-                className={clsx(
-                  'flex-1 py-2.5 rounded-xl text-[13px] font-semibold border capitalize transition-colors',
-                  form.kind === k
-                    ? 'bg-[var(--brand)] text-white border-[var(--brand)]'
-                    : 'bg-[var(--card)] text-[var(--mute)] border-[var(--line)]',
-                )}
-              >
-                {k === 'reserve' ? 'Occasional' : k.charAt(0).toUpperCase() + k.slice(1)}
-              </button>
-            ))}
-          </div>
-          <p className="text-[11px] text-[var(--mute)] mt-2 leading-snug">
-            {form.kind === 'daily' && 'Budget spreads across each day. Tracks daily limit.'}
-            {form.kind === 'fixed' && 'Single fixed payment (e.g. rent, EMI). Due on a specific day.'}
-            {form.kind === 'reserve' && 'Occasional spending (e.g. medical, travel). No daily tracking.'}
-          </p>
-        </div>
-
-        {/* Due day — fixed only */}
-        {form.kind === 'fixed' && (
-          <div>
-            <label className="text-[11px] font-medium text-[var(--mute)] uppercase tracking-wide mb-1 block">
-              Due day of month
-            </label>
-            <input
-              type="number"
-              min="1"
-              max="31"
-              placeholder="e.g. 5"
-              value={form.dueDay}
-              onChange={(e) => setF('dueDay', e.target.value)}
-            />
-          </div>
-        )}
-
-        {/* Hidden */}
-        <label className="flex items-start gap-3 cursor-pointer">
-          <input
-            type="checkbox"
-            className="w-auto mt-0.5"
-            checked={form.isHidden}
-            onChange={(e) => setF('isHidden', e.target.checked)}
-          />
-          <span className="text-[13px] text-[var(--mute)] leading-snug">
-            Hide this item from the main plan view. It will still count towards your
-            estimated saving.
-          </span>
+      {/* Type + Due day */}
+      <label className="f" htmlFor="ift">
+        Type
+        <select id="ift" value={form.kind} onChange={(e) => setF('kind', e.target.value as ItemKind)}>
+          <option value="daily">Daily, spread across days</option>
+          <option value="fixed">Fixed, paid once</option>
+          <option value="reserve">Occasional</option>
+        </select>
+      </label>
+      {form.kind === 'fixed' && (
+        <label className="f" htmlFor="ifdu">
+          Due day
+          <input id="ifdu" type="number" min="1" max="31" value={form.dueDay} onChange={(e) => setF('dueDay', e.target.value)} />
         </label>
+      )}
 
-        {/* API error */}
-        {apiError && (
-          <p className="text-[13px] text-[var(--neg)]">
-            {apiError instanceof Error ? apiError.message : 'Failed to save item.'}
-          </p>
-        )}
+      {/* Hidden */}
+      <label className="chk">
+        <input type="checkbox" checked={form.isHidden} onChange={(e) => setF('isHidden', e.target.checked)} />
+        <span>Hide this item and its linked expenses</span>
+      </label>
 
-        {/* Save */}
-        <button
-          onClick={handleSave}
-          disabled={isBusy}
-          className={clsx(
-            'w-full py-3.5 rounded-xl text-[15px] font-semibold transition-all mt-1',
-            isBusy
-              ? 'bg-[var(--line)] text-[var(--mute)] cursor-not-allowed'
-              : 'bg-[var(--brand)] text-white active:scale-[0.98]',
-          )}
-        >
-          {isBusy ? 'Saving…' : isEdit ? 'Update Item' : 'Add Item'}
+      {!isEdit && (
+        <p className="muted">
+          Adding an item mid-month lowers estimated saving by its estimate, after approval.
+        </p>
+      )}
+
+      {apiError && (
+        <p className="err">
+          {apiError instanceof Error ? apiError.message : 'Failed to save item.'}
+        </p>
+      )}
+
+      <div className="sfoot">
+        <button className="btn wide" onClick={handleSave} disabled={isBusy}>
+          {isBusy ? 'Saving…' : isEdit ? 'Update item' : 'Save item'}
         </button>
       </div>
     </Sheet>

@@ -53,9 +53,9 @@ export default function HBarChart({
   }
 
   return (
-    <div className="w-full">
+    <div style={{ width: '100%' }}>
       {label && (
-        <p className="text-[12px] font-medium text-[var(--mute)] mb-1 px-1">{label}</p>
+        <p className="muted" style={{ fontSize: 12, fontWeight: 500, marginBottom: 4, padding: '0 4px' }}>{label}</p>
       )}
       <svg
         viewBox={`0 0 ${W} ${H}`}

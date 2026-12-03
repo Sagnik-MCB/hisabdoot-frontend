@@ -41,100 +41,52 @@ export default function CategoriesScreen() {
 
   function CategorySection({ title, items }: { title: string; items: Category[] }) {
     return (
-      <div className="mb-4">
-        <div className="px-4 py-2">
-          <p className="text-[11px] font-semibold text-[var(--mute)] uppercase tracking-wide">
-            {title}
-          </p>
-        </div>
-        <div className="bg-[var(--card)] border-y border-[var(--line)] divide-y divide-[var(--line)]">
+      <>
+        <div className="sh"><h3>{title}</h3></div>
+        <div className="list gap">
           {items.map((cat) => (
-            <div key={cat.id} className="px-4 py-3">
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-[20px]">{cat.icon}</span>
-                  <span className="text-[14px] font-medium text-[var(--ink)]">{cat.name}</span>
-                </div>
-                <button
-                  onClick={() => openEditCategory(cat)}
-                  className="text-[12px] text-[var(--brand)] font-medium"
-                >
-                  Edit
-                </button>
+            <div className="card" key={cat.id}>
+              <div className="sh">
+                <b>{cat.icon} {cat.name}</b>
+                <span>
+                  <button className="btn sm ghost" onClick={() => openEditCategory(cat)}>Edit</button>
+                </span>
               </div>
-              {/* Subcategory chips */}
-              <div className="flex flex-wrap gap-1.5 pl-7">
+              <div className="chips">
                 {cat.subcategories?.map((sub) => (
-                  <button
-                    key={sub.id}
-                    onClick={() => openEditSub(cat, sub)}
-                    className="flex items-center gap-1 bg-[var(--page)] border border-[var(--line)] text-[12px] text-[var(--ink)] rounded-full px-2.5 py-1"
-                  >
-                    <span>{sub.icon}</span>
-                    <span>{sub.name}</span>
+                  <button className="chip" key={sub.id} onClick={() => openEditSub(cat, sub)}>
+                    {sub.icon} {sub.name}
                   </button>
                 ))}
-                <button
-                  onClick={() => openNewSub(cat)}
-                  className="flex items-center gap-0.5 bg-transparent border border-dashed border-[var(--brand)] text-[12px] text-[var(--brand)] rounded-full px-2.5 py-1"
-                >
-                  + Sub
-                </button>
+                <button className="chip add" onClick={() => openNewSub(cat)}>+ Subcategory</button>
               </div>
             </div>
           ))}
-          {items.length === 0 && (
-            <div className="px-4 py-4 text-center text-[13px] text-[var(--mute)]">
-              No categories yet.
-            </div>
-          )}
+          {items.length === 0 && <p className="muted" style={{ padding: '8px 0' }}>No categories yet.</p>}
         </div>
-      </div>
+      </>
     );
   }
 
   return (
     <>
-      <div className="flex-1 overflow-y-auto overscroll-contain pb-6">
+      <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '14px 16px 28px' }}>
         {/* Header */}
-        <div className="flex items-center justify-between px-4 pt-4 pb-3">
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setSub(null)}
-              className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[var(--page)] transition-colors text-[var(--mute)]"
-            >
-              <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                <path d="M13 4l-6 6 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-            <h1 className="text-[20px] font-bold text-[var(--ink)]">Categories</h1>
-          </div>
-          <button
-            onClick={openNewCategory}
-            className="text-[13px] font-semibold text-[var(--brand)] bg-[var(--tint)] px-3 py-1.5 rounded-lg"
-          >
-            + Category
-          </button>
+        <div className="shead">
+          <button className="hbtn" onClick={() => setSub(null)} aria-label="Back">‹</button>
+          <h2 style={{ flex: 1, fontSize: 20, fontWeight: 800, margin: 0 }}>Categories</h2>
+          <button className="btn sm" onClick={openNewCategory}>+ Category</button>
         </div>
 
-        {isLoading && (
-          <div className="flex justify-center py-8">
-            <div className="w-5 h-5 border-2 border-[var(--brand)] border-t-transparent rounded-full animate-spin" />
-          </div>
-        )}
+        {isLoading && <p className="none">Loading…</p>}
 
         {!isLoading && (
           <>
-            <CategorySection title="Expense categories" items={expenseCategories} />
-            <CategorySection title="Income categories" items={incomeCategories} />
+            <p className="note">A category can be deleted only when there is nothing in it.</p>
+            <CategorySection title="Expense" items={expenseCategories} />
+            <CategorySection title="Income" items={incomeCategories} />
           </>
         )}
-
-        <div className="mx-4 mt-2 bg-[var(--amtint)] border border-[var(--amber)] rounded-xl px-4 py-3">
-          <p className="text-[12px] text-[var(--ink)] leading-snug">
-            Categories used in transactions cannot be deleted. Remove all linked transactions first.
-          </p>
-        </div>
       </div>
 
       <CategoryFormSheet

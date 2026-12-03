@@ -72,68 +72,20 @@ export default function AccountFormSheet({ open, onClose, account }: AccountForm
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title={isEdit ? 'Edit account' : 'New account'}>
-      <div className="px-4 py-4 flex flex-col gap-4 pb-8">
-        {/* Name */}
-        <div>
-          <label className="block text-[12px] font-medium text-[var(--mute)] mb-1">
-            Account name *
-          </label>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. SBI Savings"
-            autoFocus
-          />
-        </div>
-
-        {/* Type */}
-        <div>
-          <label className="block text-[12px] font-medium text-[var(--mute)] mb-2">
-            Account type
-          </label>
-          <div className="grid grid-cols-2 gap-2">
-            {ACCOUNT_TYPES.map((t) => (
-              <button
-                key={t.value}
-                onClick={() => setType(t.value)}
-                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-left transition-colors ${
-                  type === t.value
-                    ? 'border-[var(--brand)] bg-[var(--tint)] text-[var(--brand)]'
-                    : 'border-[var(--line)] bg-[var(--card)] text-[var(--ink)]'
-                }`}
-              >
-                <span className="text-[16px]">{t.icon}</span>
-                <span className="text-[13px] font-medium">{t.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Opening balance */}
-        <div>
-          <label className="block text-[12px] font-medium text-[var(--mute)] mb-1">
-            {isEdit ? 'Current balance (₹)' : 'Opening balance (₹)'}
-          </label>
-          <input
-            type="number"
-            value={openingBalance}
-            onChange={(e) => setOpeningBalance(e.target.value)}
-            placeholder="0.00"
-            step="0.01"
-            min="0"
-          />
-        </div>
-
-        {error && (
-          <p className="text-[13px] text-[var(--neg)]">{error}</p>
-        )}
-
-        <Button wide onClick={handleSave} disabled={saving}>
-          {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Create account'}
-        </Button>
-      </div>
+    <Sheet open={open} onClose={onClose} title={isEdit ? 'Edit account' : 'New account'} noPad>
+      <label className="f" htmlFor="afn">Account name<input id="afn" type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. SBI Savings" autoFocus /></label>
+      <label className="f" htmlFor="aft">Type
+        <select id="aft" value={type} onChange={(e) => setType(e.target.value as AccountType)}>
+          {ACCOUNT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.icon} {t.label}</option>)}
+        </select>
+      </label>
+      <label className="f" htmlFor="afb">{isEdit ? 'Current balance (₹)' : 'Opening balance (₹)'}
+        <input id="afb" type="number" value={openingBalance} onChange={(e) => setOpeningBalance(e.target.value)} min="0" step="0.01" />
+      </label>
+      {error && <p className="err" style={{ padding: '0 16px' }}>{error}</p>}
+      <button className="btn wide" onClick={handleSave} disabled={saving} style={{ margin: '8px 16px 32px' }}>
+        {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Create account'}
+      </button>
     </Sheet>
   );
 }

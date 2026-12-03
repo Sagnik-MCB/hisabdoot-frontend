@@ -48,118 +48,41 @@ export default function BackupScreen() {
   }
 
   return (
-    <div className="flex-1 overflow-y-auto overscroll-contain pb-6">
-      {/* Header */}
-      <div className="flex items-center gap-2 px-4 pt-4 pb-3">
-        <button
-          onClick={() => setSub(null)}
-          className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[var(--page)] transition-colors text-[var(--mute)]"
-        >
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-            <path d="M13 4l-6 6 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-        <h1 className="text-[20px] font-bold text-[var(--ink)]">Backup and restore</h1>
+    <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '14px 16px 28px' }}>
+      <div className="shead">
+        <button className="hbtn" onClick={() => setSub(null)} aria-label="Back">‹</button>
+        <h2 style={{ flex: 1, fontSize: 20, fontWeight: 800, margin: 0 }}>Backup and restore</h2>
       </div>
-
-      {/* Auto backup toggle */}
-      <div className="bg-[var(--card)] border-y border-[var(--line)] px-4 py-4 mb-4">
-        <div className="flex items-center justify-between mb-3">
-          <div>
-            <p className="text-[15px] font-medium text-[var(--ink)]">Auto backup</p>
-            <p className="text-[12px] text-[var(--mute)]">Back up daily to Google Drive</p>
-          </div>
-          <button
-            onClick={() => setAutoBackup(!autoBackup)}
-            className={`w-11 h-6 rounded-full relative transition-colors ${
-              autoBackup ? 'bg-[var(--brand)]' : 'bg-[var(--line)]'
-            }`}
-          >
-            <span
-              className="absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform"
-              style={{ transform: autoBackup ? 'translateX(22px)' : 'translateX(2px)' }}
-            />
+      <div className="card">
+        <div className="kv">
+          <span>Automatic backup after changes</span>
+          <button className={'btn sm' + (autoBackup ? '' : ' ghost')} onClick={() => setAutoBackup(!autoBackup)}>
+            {autoBackup ? 'On' : 'Off'}
           </button>
         </div>
-
-        {autoBackup && (
-          <div className="bg-[var(--page)] rounded-xl px-3 py-2.5">
-            <p className="text-[12px] text-[var(--mute)]">Last backup</p>
-            <p className="text-[13px] font-medium text-[var(--ink)]">
-              {dFull('2026-11-30')} · 48 KB · 342 entries
-            </p>
-          </div>
-        )}
-      </div>
-
-      {/* Backup now button */}
-      <div className="px-4 mb-4">
-        <button
-          onClick={handleBackupNow}
-          disabled={backing}
-          className="w-full bg-[var(--brand)] text-white font-semibold text-[14px] rounded-xl py-3.5 disabled:opacity-70 active:scale-[0.98] transition-all"
-        >
-          {backing ? (
-            <span className="flex items-center justify-center gap-2">
-              <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              Backing up…
-            </span>
-          ) : (
-            'Back up now'
-          )}
-        </button>
-        <p className="text-[11px] text-[var(--mute)] text-center mt-1.5">
-          Encrypted with your recovery key
-        </p>
-      </div>
-
-      {/* Google Drive copies */}
-      <div>
-        <p className="px-4 pb-2 text-[11px] font-semibold text-[var(--mute)] uppercase tracking-wide">
-          Google Drive copies
-        </p>
-        <div className="bg-[var(--card)] border-y border-[var(--line)] divide-y divide-[var(--line)]">
-          {SIMULATED_BACKUPS.map((b) => (
-            <div key={b.id} className="flex items-center gap-3 px-4 py-3">
-              <div className="w-9 h-9 rounded-lg bg-[var(--tint)] flex items-center justify-center flex-shrink-0">
-                <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-                  <path d="M3 12.5L6 7.5h9l-3 5H3Z" fill="var(--brand)" opacity="0.6" />
-                  <path d="M6 7.5L9 2.5h6l-3 5H6Z" fill="var(--brand)" opacity="0.8" />
-                  <path d="M3 12.5H15l-3 2.5H6L3 12.5Z" fill="var(--brand)" />
-                </svg>
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-[13px] font-medium text-[var(--ink)]">
-                  {dFull(b.date)} · {b.kind}
-                </p>
-                <p className="text-[11px] text-[var(--mute)]">
-                  {b.entries} entries · {b.size}
-                </p>
-              </div>
-              <button
-                onClick={() => handleRestore(b.id)}
-                className="text-[12px] font-medium text-[var(--brand)] bg-[var(--tint)] px-2.5 py-1 rounded-lg flex-shrink-0"
-              >
-                Restore
-              </button>
-            </div>
-          ))}
+        <div className="kv">
+          <span>Last backup</span>
+          <b>{dFull('2026-11-30')} · Auto</b>
         </div>
-      </div>
-
-      {/* Simulate reinstall */}
-      <div className="px-4 mt-6">
-        <button
-          onClick={handleSimulateReinstall}
-          disabled={simulating}
-          className="w-full border border-[var(--neg)] text-[var(--neg)] text-[13px] font-medium rounded-xl py-3 hover:bg-red-50 disabled:opacity-70 transition-colors"
-        >
-          {simulating ? 'Simulating…' : 'Simulate reinstall (danger)'}
+        <button className="btn wide" onClick={handleBackupNow} disabled={backing}>
+          {backing ? 'Backing up…' : 'Back up now'}
         </button>
-        <p className="text-[11px] text-[var(--mute)] text-center mt-1">
-          Prototype only: simulates clearing all local data.
-        </p>
       </div>
+      <h3 style={{ padding: '12px 16px 4px', margin: 0 }}>Google Drive copies (simulated)</h3>
+      <div className="list gap">
+        {SIMULATED_BACKUPS.map((b) => (
+          <div className="card" key={b.id}>
+            <b>{b.kind} · {dFull(b.date)}</b>
+            <p className="muted">{b.entries} entries · {b.size} encrypted</p>
+            <div className="acts">
+              <button className="btn sm" onClick={() => handleRestore(b.id)}>Restore</button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <button className="btn ghost wide danger" onClick={handleSimulateReinstall} disabled={simulating} style={{ margin: '16px' }}>
+        {simulating ? 'Simulating…' : 'Simulate reinstall'}
+      </button>
     </div>
   );
 }

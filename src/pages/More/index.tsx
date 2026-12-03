@@ -44,8 +44,8 @@ export default function More() {
   const pendingChanges = plan?.pending_changes?.length ?? 0;
 
   return (
-    <div className="flex-1 overflow-y-auto overscroll-contain" style={{ padding: '14px 16px 28px' }}>
-      <div className="ph" style={{ marginBottom: 12 }}>
+    <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '14px 16px 28px' }}>
+      <div className="ph">
         <h2>More</h2>
       </div>
 

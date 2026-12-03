@@ -58,52 +58,17 @@ export default function AppearanceScreen() {
   }
 
   return (
-    <div className="flex-1 overflow-y-auto overscroll-contain pb-6">
-      {/* Header */}
-      <div className="flex items-center gap-2 px-4 pt-4 pb-3">
-        <button
-          onClick={() => setSub(null)}
-          className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[var(--page)] transition-colors text-[var(--mute)]"
-        >
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-            <path d="M13 4l-6 6 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-        <h1 className="text-[20px] font-bold text-[var(--ink)]">Appearance</h1>
+    <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '14px 16px 28px' }}>
+      <div className="shead">
+        <button className="hbtn" onClick={() => setSub(null)} aria-label="Back">‹</button>
+        <h2 style={{ flex: 1, fontSize: 20, fontWeight: 800, margin: 0 }}>Appearance</h2>
       </div>
-
-      {/* Theme segmented */}
-      <div className="bg-[var(--card)] border-y border-[var(--line)] px-4 py-5">
-        <p className="text-[13px] font-semibold text-[var(--mute)] mb-4">Theme</p>
-        <div className="flex flex-col gap-3">
+      <div className="card">
+        <h3>Theme</h3>
+        <div className="seg">
           {THEMES.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => handleThemeChange(t.id)}
-              className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-colors text-left ${
-                currentTheme === t.id
-                  ? 'border-[var(--brand)] bg-[var(--tint)]'
-                  : 'border-[var(--line)] bg-[var(--card)]'
-              }`}
-            >
-              <span className="text-[28px]">{t.icon}</span>
-              <div className="flex-1">
-                <p
-                  className={`text-[15px] font-semibold ${
-                    currentTheme === t.id ? 'text-[var(--brand)]' : 'text-[var(--ink)]'
-                  }`}
-                >
-                  {t.label}
-                </p>
-                <p className="text-[12px] text-[var(--mute)]">{t.desc}</p>
-              </div>
-              {currentTheme === t.id && (
-                <div className="w-6 h-6 rounded-full bg-[var(--brand)] flex items-center justify-center flex-shrink-0">
-                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-                    <path d="M2 6l3 3 5-5" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </div>
-              )}
+            <button key={t.id} className={currentTheme === t.id ? 'on' : ''} onClick={() => handleThemeChange(t.id)}>
+              {t.label}
             </button>
           ))}
         </div>

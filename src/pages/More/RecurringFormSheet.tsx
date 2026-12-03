@@ -116,163 +116,54 @@ export default function RecurringFormSheet({ open, onClose, entry }: RecurringFo
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title={isEdit ? 'Edit recurring entry' : 'New recurring entry'}>
-      <div className="px-4 py-4 flex flex-col gap-4 pb-8">
-        {/* Type */}
-        <div>
-          <label className="block text-[12px] font-medium text-[var(--mute)] mb-2">Type</label>
-          <div className="flex gap-1">
-            {(['expense', 'income', 'transfer'] as const).map((t) => (
-              <button
-                key={t}
-                onClick={() => setType(t)}
-                className={`flex-1 py-2 rounded-xl border text-[12px] font-medium capitalize transition-colors ${
-                  type === t
-                    ? 'border-[var(--brand)] bg-[var(--tint)] text-[var(--brand)]'
-                    : 'border-[var(--line)] text-[var(--mute)]'
-                }`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Name */}
-        <div>
-          <label className="block text-[12px] font-medium text-[var(--mute)] mb-1">Name *</label>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Monthly salary"
-          />
-        </div>
-
-        {/* Amount + Frequency grid */}
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-[12px] font-medium text-[var(--mute)] mb-1">Amount (₹) *</label>
-            <input
-              type="number"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="0"
-              min="0"
-              step="0.01"
-            />
-          </div>
-          <div>
-            <label className="block text-[12px] font-medium text-[var(--mute)] mb-1">Frequency</label>
-            <select value={freq} onChange={(e) => setFreq(e.target.value as RecurringEntry['frequency'])}>
-              {FREQ_OPTS.map((f) => (
-                <option key={f.value} value={f.value}>{f.label}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-[12px] font-medium text-[var(--mute)] mb-1">Next due date</label>
-            <input
-              type="date"
-              value={nextDate}
-              onChange={(e) => setNextDate(e.target.value)}
-            />
-          </div>
-          <div>
-            <label className="block text-[12px] font-medium text-[var(--mute)] mb-1">Category</label>
-            <select
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : '')}
-            >
-              <option value="">None</option>
-              {cats.filter((c) => c.type === type || type === 'transfer').map((c) => (
-                <option key={c.id} value={c.id}>{c.icon} {c.name}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {/* Account */}
-        <div>
-          <label className="block text-[12px] font-medium text-[var(--mute)] mb-1">Account *</label>
-          <select
-            value={accountId}
-            onChange={(e) => setAccountId(e.target.value ? Number(e.target.value) : '')}
-          >
-            <option value="">Select account…</option>
-            {accs.map((a) => (
-              <option key={a.id} value={a.id}>{a.name}</option>
-            ))}
+    <Sheet open={open} onClose={onClose} title={isEdit ? 'Edit recurring entry' : 'New recurring entry'} noPad>
+      <div className="seg" style={{ margin: '12px 16px 0' }}>
+        {(['expense', 'income', 'transfer'] as const).map((t) => (
+          <button key={t} className={type === t ? 'on' : ''} onClick={() => setType(t)} style={{ textTransform: 'capitalize' }}>{t}</button>
+        ))}
+      </div>
+      <label className="f" htmlFor="rn">Name<input id="rn" type="text" value={name} onChange={(e) => setName(e.target.value)} autoFocus /></label>
+      <div className="grid2" style={{ padding: '0 16px' }}>
+        <label className="f" htmlFor="ra">Amount (₹)<input id="ra" type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+        <label className="f" htmlFor="rf">Frequency
+          <select id="rf" value={freq} onChange={(e) => setFreq(e.target.value as RecurringEntry['frequency'])}>
+            {FREQ_OPTS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
           </select>
-        </div>
-
-        {/* Estimate item */}
-        {planItems.length > 0 && (
-          <div>
-            <label className="block text-[12px] font-medium text-[var(--mute)] mb-1">Estimate item</label>
-            <select
-              value={planItemId}
-              onChange={(e) => setPlanItemId(e.target.value ? Number(e.target.value) : '')}
-            >
-              <option value="">None</option>
-              {planItems.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        {/* Toggles */}
-        <div className="flex flex-col gap-3">
-          <label className="flex items-center justify-between cursor-pointer">
-            <span className="text-[14px] text-[var(--ink)]">Hidden entry</span>
-            <div
-              onClick={() => setIsHidden(!isHidden)}
-              className={`w-11 h-6 rounded-full relative transition-colors ${
-                isHidden ? 'bg-[var(--brand)]' : 'bg-[var(--line)]'
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
-                  isHidden ? 'translate-x-5.5' : 'translate-x-0.5'
-                }`}
-                style={{ transform: isHidden ? 'translateX(22px)' : 'translateX(2px)' }}
-              />
-            </div>
-          </label>
-          <label className="flex items-center justify-between cursor-pointer">
-            <span className="text-[14px] text-[var(--ink)]">Active</span>
-            <div
-              onClick={() => setIsActive(!isActive)}
-              className={`w-11 h-6 rounded-full relative transition-colors ${
-                isActive ? 'bg-[var(--brand)]' : 'bg-[var(--line)]'
-              }`}
-            >
-              <span
-                className="absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform"
-                style={{ transform: isActive ? 'translateX(22px)' : 'translateX(2px)' }}
-              />
-            </div>
-          </label>
-        </div>
-
-        {error && <p className="text-[13px] text-[var(--neg)]">{error}</p>}
-
-        <div className="flex gap-2">
-          {isEdit && (
-            <Button variant="danger" onClick={handleDelete} disabled={deleting} className="flex-1">
-              {deleting ? 'Deleting…' : 'Delete'}
-            </Button>
-          )}
-          <Button
-            onClick={handleSave}
-            disabled={saving}
-            className={isEdit ? 'flex-1' : ''}
-            wide={!isEdit}
-          >
-            {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Create'}
-          </Button>
-        </div>
+        </label>
+        <label className="f" htmlFor="rd">Next date<input id="rd" type="date" value={nextDate} onChange={(e) => setNextDate(e.target.value)} /></label>
+        <label className="f" htmlFor="rc">Category
+          <select id="rc" value={categoryId} onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : '')}>
+            <option value="">None</option>
+            {cats.filter((c) => c.type === type || type === 'transfer').map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+          </select>
+        </label>
+      </div>
+      <label className="f" htmlFor="rac">Account
+        <select id="rac" value={accountId} onChange={(e) => setAccountId(e.target.value ? Number(e.target.value) : '')}>
+          <option value="">Select account…</option>
+          {accs.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+      </label>
+      {planItems.length > 0 && (
+        <label className="f" htmlFor="rp">Estimate item
+          <select id="rp" value={planItemId} onChange={(e) => setPlanItemId(e.target.value ? Number(e.target.value) : '')}>
+            <option value="">None</option>
+            {planItems.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>
+      )}
+      <label className="chk" style={{ padding: '8px 16px' }}>
+        <input type="checkbox" checked={isHidden} onChange={(e) => setIsHidden(e.target.checked)} />
+        <span>Hidden entry</span>
+      </label>
+      <label className="chk" style={{ padding: '4px 16px' }}>
+        <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
+        <span>Active</span>
+      </label>
+      {error && <p className="err" style={{ padding: '0 16px' }}>{error}</p>}
+      <div className="acts" style={{ padding: '8px 16px 32px' }}>
+        {isEdit && <button className="btn danger ghost" onClick={handleDelete} disabled={deleting}>{deleting ? 'Deleting…' : 'Delete'}</button>}
+        <button className="btn" onClick={handleSave} disabled={saving} style={{ flex: 1 }}>{saving ? 'Saving…' : isEdit ? 'Save changes' : 'Create'}</button>
       </div>
     </Sheet>
   );

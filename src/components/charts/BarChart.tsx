@@ -58,20 +58,16 @@ export default function BarChart({
   }
 
   return (
-    <div className="w-full">
+    <div style={{ width: '100%' }}>
       {label && (
-        <p className="text-[12px] font-medium text-[var(--mute)] mb-1 px-1">{label}</p>
+        <p className="muted" style={{ fontSize: 12, fontWeight: 500, marginBottom: 4, padding: '0 4px' }}>{label}</p>
       )}
-      {/* Legend */}
       {seriesNames.length > 1 && (
-        <div className="flex gap-3 px-1 mb-1 flex-wrap">
+        <div style={{ display: 'flex', gap: 12, padding: '0 4px', marginBottom: 4, flexWrap: 'wrap' }}>
           {seriesNames.map((name, i) => (
-            <div key={i} className="flex items-center gap-1">
-              <span
-                className="inline-block w-2.5 h-2.5 rounded-sm flex-shrink-0"
-                style={{ background: seriesColors[i] ?? DEFAULT_COLORS[i] }}
-              />
-              <span className="text-[11px] text-[var(--mute)]">{name}</span>
+            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, flexShrink: 0, background: seriesColors[i] ?? DEFAULT_COLORS[i] }} />
+              <span className="muted" style={{ fontSize: 11 }}>{name}</span>
             </div>
           ))}
         </div>

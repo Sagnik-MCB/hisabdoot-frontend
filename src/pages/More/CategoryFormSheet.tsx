@@ -125,110 +125,26 @@ export default function CategoryFormSheet({
       : 'New category';
 
   return (
-    <Sheet open={open} onClose={onClose} title={title}>
-      <div className="px-4 py-4 flex flex-col gap-4 pb-8">
-        {/* Kind (new category only) */}
-        {mode === 'category' && !isEdit && (
-          <div>
-            <label className="block text-[12px] font-medium text-[var(--mute)] mb-2">
-              Kind
-            </label>
-            <div className="flex gap-2">
-              {(['expense', 'income'] as const).map((k) => (
-                <button
-                  key={k}
-                  onClick={() => setKind(k)}
-                  className={`flex-1 py-2.5 rounded-xl border text-[13px] font-medium capitalize transition-colors ${
-                    kind === k
-                      ? 'border-[var(--brand)] bg-[var(--tint)] text-[var(--brand)]'
-                      : 'border-[var(--line)] text-[var(--mute)]'
-                  }`}
-                >
-                  {k}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Name */}
-        <div>
-          <label className="block text-[12px] font-medium text-[var(--mute)] mb-1">
-            Name *
-          </label>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={mode === 'subcategory' ? 'e.g. Lunch' : 'e.g. Food & Dining'}
-            autoFocus
-          />
+    <Sheet open={open} onClose={onClose} title={title} noPad>
+      {mode === 'category' && !isEdit && (
+        <div className="seg" style={{ margin: '12px 16px 0' }}>
+          {(['expense', 'income'] as const).map((k) => (
+            <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)} style={{ textTransform: 'capitalize' }}>{k}</button>
+          ))}
         </div>
-
-        {/* Icon picker */}
-        <div>
-          <label className="block text-[12px] font-medium text-[var(--mute)] mb-2">
-            Icon
-          </label>
-          <div className="grid grid-cols-10 gap-1 mb-3">
-            {EMOJI_OPTIONS.map((e) => (
-              <button
-                key={e}
-                onClick={() => { setIcon(e); setCustomEmoji(''); }}
-                className={`w-8 h-8 rounded-lg flex items-center justify-center text-[18px] transition-colors ${
-                  icon === e && !customEmoji
-                    ? 'bg-[var(--brand)] shadow-sm'
-                    : 'hover:bg-[var(--page)]'
-                }`}
-              >
-                {e}
-              </button>
-            ))}
-          </div>
-          <div>
-            <label className="block text-[11px] text-[var(--mute)] mb-1">
-              Or type any emoji
-            </label>
-            <input
-              type="text"
-              value={customEmoji}
-              onChange={(e) => setCustomEmoji(e.target.value)}
-              placeholder="Paste any emoji…"
-              maxLength={2}
-            />
-          </div>
-        </div>
-
-        {/* Current icon preview */}
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-[var(--tint)] flex items-center justify-center text-[24px]">
-            {customEmoji.trim() || icon}
-          </div>
-          <div>
-            <p className="text-[13px] text-[var(--ink)] font-medium">{name || 'Preview'}</p>
-            {mode === 'category' && (
-              <p className="text-[11px] text-[var(--mute)] capitalize">{kind}</p>
-            )}
-          </div>
-        </div>
-
-        {error && <p className="text-[13px] text-[var(--neg)]">{error}</p>}
-
-        <div className="flex gap-2">
-          {isEdit && (
-            <Button
-              variant="danger"
-              onClick={handleDelete}
-              disabled={deleting}
-              className="flex-1"
-            >
-              {deleting ? 'Deleting…' : 'Delete'}
-            </Button>
-          )}
-          <Button wide={!isEdit} onClick={handleSave} disabled={saving} className={isEdit ? 'flex-1' : ''}>
-            {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Create'}
-          </Button>
-        </div>
+      )}
+      <label className="f" htmlFor="cfn">Name<input id="cfn" type="text" value={name} onChange={(e) => setName(e.target.value)} autoFocus placeholder={mode === 'subcategory' ? 'e.g. Lunch' : 'e.g. Food & Dining'} /></label>
+      <p style={{ padding: '0 16px 4px', fontSize: 12, color: 'var(--mute)', fontWeight: 600 }}>Icon</p>
+      <div className="icons" style={{ display: 'grid', gridTemplateColumns: 'repeat(10,1fr)', gap: 4, padding: '0 16px 8px' }}>
+        {EMOJI_OPTIONS.map((e) => (
+          <button key={e} onClick={() => { setIcon(e); setCustomEmoji(''); }} style={{ fontSize: 18, padding: 4, borderRadius: 8, border: 'none', background: icon === e && !customEmoji ? 'var(--tint)' : 'transparent', cursor: 'pointer' }}>{e}</button>
+        ))}
+      </div>
+      <label className="f" htmlFor="cfe">Or type any emoji<input id="cfe" type="text" value={customEmoji} onChange={(e) => setCustomEmoji(e.target.value)} placeholder="Paste emoji…" maxLength={2} /></label>
+      {error && <p className="err" style={{ padding: '0 16px' }}>{error}</p>}
+      <div className="acts" style={{ padding: '8px 16px 32px' }}>
+        {isEdit && <button className="btn danger ghost" onClick={handleDelete} disabled={deleting}>{deleting ? 'Deleting…' : 'Delete'}</button>}
+        <button className="btn" onClick={handleSave} disabled={saving} style={{ flex: 1 }}>{saving ? 'Saving…' : isEdit ? 'Save changes' : 'Create'}</button>
       </div>
     </Sheet>
   );
