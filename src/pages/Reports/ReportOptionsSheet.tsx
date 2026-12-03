@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import Sheet from '../../components/ui/Sheet';
 import WhatsAppSheet from './WhatsAppSheet';
+import { useQueryClient } from '@tanstack/react-query';
 import { useUIStore } from '../../store';
+import { requestUnlock } from '../../store/security';
 
 interface ReportOptionsSheetProps {
   open: boolean;
@@ -24,7 +26,31 @@ export default function ReportOptionsSheet({
   onClose,
   periodLabel,
 }: ReportOptionsSheetProps) {
-  const { unlocked, showToast } = useUIStore();
+  const { showToast } = useUIStore();
+  const qc = useQueryClient();
+  const incHidden = useUIStore((s) => s.reportIncHidden && s.unlocked);
+  const setReportIncHidden = useUIStore((s) => s.setReportIncHidden);
+  const [confirmHidden, setConfirmHidden] = useState(false);
+  const [hiddenBusy, setHiddenBusy] = useState(false);
+
+  // HD-07: including hidden entries needs a confirmation and an unlock every time it is turned on.
+  function toggleHidden(on: boolean) {
+    if (on) { setConfirmHidden(true); return; }
+    setReportIncHidden(false);
+    void qc.invalidateQueries({ queryKey: ['reports'] });
+  }
+
+  async function includeHidden() {
+    setHiddenBusy(true);
+    try {
+      await requestUnlock({ reason: 'Unlock to include hidden entries in this report.' });
+      setReportIncHidden(true);
+      setConfirmHidden(false);
+      await qc.invalidateQueries({ queryKey: ['reports'] });
+    } catch {
+      showToast('Hidden entries were not included.');
+    } finally { setHiddenBusy(false); }
+  }
   const [selectedPages, setSelectedPages] = useState<Set<string>>(
     new Set(['summary', 'expenses', 'trends'])
   );
@@ -44,11 +70,10 @@ export default function ReportOptionsSheet({
   const pageCount = selectedPages.size;
   const hasPages = pageCount > 0;
 
-  // Fake file info
-  const fileSizeKB = 48 + pageCount * 32;
+  // Only what is actually known about the file: its size is not known until
+  // the report is generated, so no (made-up) size is shown.
   const fileInfo = {
     name: `HisabDoot_${periodLabel.replace(/\s+/g, '_')}.pdf`,
-    size: `${fileSizeKB} KB`,
     pages: pageCount,
   };
 
@@ -80,9 +105,16 @@ export default function ReportOptionsSheet({
           <label className="chk"><input type="checkbox" checked={leaveAmounts} onChange={(e) => setLeaveAmounts(e.target.checked)} /><span>Leave amounts out</span></label>
           <label className="chk"><input type="checkbox" checked={leaveNotes} onChange={(e) => setLeaveNotes(e.target.checked)} /><span>Leave notes out</span></label>
           <label className="chk">
-            <input type="checkbox" disabled={!unlocked} />
-            <span>Include hidden entries{!unlocked ? ' (unlock first)' : ''}</span>
+            <input type="checkbox" checked={incHidden} onChange={(e) => toggleHidden(e.target.checked)} disabled={hiddenBusy} />
+            <span>Include hidden entries</span>
           </label>
+          {confirmHidden && (
+            <div className="banner warn" role="alertdialog" aria-label="Include hidden entries?">
+              <span>Hidden entries (amounts and notes) will appear in this report and in anything you share from it. You will need to unlock.</span>
+              <button className="btn sm ghost" onClick={() => setConfirmHidden(false)}>Cancel</button>
+              <button className="btn sm" onClick={includeHidden}>Unlock and include</button>
+            </div>
+          )}
         </fieldset>
         {hasPages && (
           <>
@@ -94,7 +126,7 @@ export default function ReportOptionsSheet({
                 <line x1="10" y1="14" x2="22" y2="14" stroke="var(--mute)" strokeWidth="1.5" strokeLinecap="round" />
                 <line x1="10" y1="18" x2="18" y2="18" stroke="var(--mute)" strokeWidth="1.5" strokeLinecap="round" />
               </svg>
-              <p className="muted">{pageCount} page{pageCount !== 1 ? 's' : ''} · {fileSizeKB} KB</p>
+              <p className="muted">{pageCount} page{pageCount !== 1 ? 's' : ''}</p>
             </div>
             <div className="acts">
               <button className="btn sm ghost" onClick={handleCopy}>Copy link</button>

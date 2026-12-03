@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { plans } from '../../lib/api';
+import { invalidatePlan } from '../../lib/queryKeys';
 import { evalExpr, paiseToRupeeStr } from '../../lib/calc';
 import { useUIStore } from '../../store';
 import { Sheet, Numpad } from '../../components/ui';
@@ -72,7 +73,7 @@ export default function ItemFormSheet({
     mutationFn: (data: Parameters<typeof plans.addItem>[1]) =>
       plans.addItem(monthKey, data),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['plan', monthKey] });
+      void invalidatePlan(qc, monthKey);
       showToast('Item added');
       onClose();
     },
@@ -82,7 +83,7 @@ export default function ItemFormSheet({
     mutationFn: (data: Partial<PlanItem>) =>
       plans.updateItem(monthKey, existingItem!.id, data),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['plan', monthKey] });
+      void invalidatePlan(qc, monthKey);
       showToast('Item updated');
       onClose();
     },

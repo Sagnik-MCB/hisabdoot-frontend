@@ -1,11 +1,14 @@
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import { useUIStore } from './store';
-import { plans } from './lib/api';
+import { useAuthStore } from './store/auth';
+import { queryClient } from './store/queryClient';
+import { isUnlocked, useSecurityStore, requestUnlock } from './store/security';
+import { plans, settings, auth, type SettingsWithSecurity } from './lib/api';
 import { today, mkOf } from './lib/format';
 import AppBar from './components/layout/AppBar';
 import BottomNav from './components/layout/BottomNav';
-import { Sheet, Toast } from './components/ui';
+import { Sheet, Toast, Shield } from './components/ui';
 import Home from './pages/Home';
 import Entries from './pages/Entries';
 import PlanScreen from './pages/Plan';
@@ -14,8 +17,11 @@ import Reports from './pages/Reports';
 import More from './pages/More';
 import AddTransactionSheet from './pages/Entries/AddTransactionSheet';
 import AuthModal from './pages/Auth/AuthModal';
+import LoginScreen from './pages/Auth/LoginScreen';
+import RegisterScreen from './pages/Auth/RegisterScreen';
 import LockScreen from './pages/LockScreen';
 import Onboarding from './pages/Onboarding';
+import { useAutoLock } from './components/security/useAutoLock';
 
 // More sub-screens
 import AccountsScreen from './pages/More/AccountsScreen';
@@ -32,18 +38,6 @@ import AlertsScreen from './pages/More/AlertsScreen';
 import WhatsAppSheet from './pages/Reports/WhatsAppSheet';
 
 import type { MonthlyPlan } from './types';
-
-// ─── Query client ──────────────────────────────────────────────────────────
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: 1,
-      staleTime: 30_000,
-      refetchOnWindowFocus: true,
-    },
-  },
-});
 
 // ─── Sub-screen router ────────────────────────────────────────────────────
 
@@ -94,16 +88,6 @@ function GlobalSheet() {
     );
   }
 
-  if (sheet.type === 'auth') {
-    return (
-      <AuthModal
-        open
-        onClose={closeSheet}
-        reason={(sheet.data as { reason?: string })?.reason}
-      />
-    );
-  }
-
   if (sheet.type === 'whatsapp') {
     return (
       <WhatsAppSheet
@@ -149,11 +133,6 @@ function AppShell() {
   const plan = planQuery.data ?? null;
   const alertCount = plan?.alerts?.length ?? 0;
 
-  // If app is locked, show lock screen
-  if (appLocked) {
-    return <LockScreen />;
-  }
-
   // Show sub-screen (from More tab only for now)
   const isSubScreen = sub !== null;
 
@@ -170,6 +149,7 @@ function AppShell() {
     <>
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
         <AppBar plan={plan} unreadAlerts={alertCount} onBellClick={handleBellClick} />
+        <HiddenNotesBanner />
         <main style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
           {/* Sub-screens overlay the main tab content */}
           {isSubScreen ? (
@@ -193,26 +173,85 @@ function AppShell() {
   );
 }
 
-// ─── Onboarding wrapper ────────────────────────────────────────────────
+// ─── Gate: login → onboarding → app lock → app ────────────────────────────
 
-function AppWithOnboarding() {
-  // For the prototype, show onboarding if ?onboard=1 param is in URL
-  const showOnboarding = new URLSearchParams(window.location.search).get('onboard') === '1';
+function Splash({ text }: { text?: string }) {
+  return (
+    <div className="lockscreen" style={{ flex: 1, minHeight: '100%' }}>
+      <Shield size={96} />
+      {text && <p className="muted">{text}</p>}
+    </div>
+  );
+}
 
-  if (showOnboarding) {
+function AuthScreens() {
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  return mode === 'login'
+    ? <LoginScreen onRegister={() => setMode('register')} />
+    : <RegisterScreen onLogin={() => setMode('login')} />;
+}
+
+function SignedIn() {
+  const appLocked = useUIStore((s) => s.appLocked);
+  const setAppLocked = useUIStore((s) => s.setAppLocked);
+  const { data: s, error, isLoading, refetch } = useQuery<SettingsWithSecurity>({
+    queryKey: ['settings'],
+    queryFn: () => settings.get(),
+  });
+  const [onboarding, setOnboarding] = useState<null | 'new' | 'resume'>(null);
+  const lockApplied = useRef(false);
+
+  // Onboarding starts automatically and stays mounted until it completes
+  // (settings.onboarded flips to true half-way, after the app password is saved).
+  const needOnboarding = !s ? null : s.onboarded === false ? 'new' : s.has_recovery === false ? 'resume' : null;
+  if (needOnboarding && !onboarding) setOnboarding(needOnboarding);
+
+  // App lock on at launch → start locked.
+  useEffect(() => {
+    if (!s || lockApplied.current) return;
+    lockApplied.current = true;
+    if (s.onboarded && s.app_lock && !isUnlocked()) setAppLocked(true);
+  }, [s, setAppLocked]);
+
+  useAutoLock(!!s?.app_lock && !onboarding);
+
+  if (isLoading) return <Splash />;
+  if (error || !s) {
     return (
-      <Onboarding
-        onComplete={() => {
-          const url = new URL(window.location.href);
-          url.searchParams.delete('onboard');
-          window.history.replaceState({}, '', url.toString());
-          window.location.reload();
-        }}
-      />
+      <div className="lockscreen" style={{ flex: 1, minHeight: '100%' }}>
+        <Shield size={80} />
+        <h2>Could not load your data</h2>
+        <p className="muted">{(error as { status?: number })?.status === 0 ? 'You are offline. Connect to the internet and try again.' : 'Please try again.'}</p>
+        <button className="btn wide" onClick={() => refetch()}>Try again</button>
+        <button className="link" onClick={() => void auth.logout()}>Log out</button>
+      </div>
     );
   }
 
-  return <AppShell />;
+  if (onboarding) {
+    return (
+      <>
+        <Onboarding resume={onboarding === 'resume'} onComplete={() => { setOnboarding(null); void refetch(); }} />
+        <Toast />
+      </>
+    );
+  }
+
+  return (
+    <>
+      {appLocked ? <LockScreen /> : <AppShell />}
+      <AuthModal />
+      {appLocked && <Toast />}
+    </>
+  );
+}
+
+function Gate() {
+  const hydrated = useAuthStore((s) => s.hydrated);
+  const loggedIn = useAuthStore((s) => !!s.refreshToken);
+  useEffect(() => { void useAuthStore.getState().hydrate(); }, []);
+  if (!hydrated) return <Splash />;
+  return loggedIn ? <SignedIn /> : <AuthScreens />;
 }
 
 // ─── Root ─────────────────────────────────────────────────────────────────
@@ -235,7 +274,21 @@ export default function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AppWithOnboarding />
+      <Gate />
     </QueryClientProvider>
+  );
+}
+
+/** After a pattern unlock, encrypted notes show "Hidden": offer the password (HIS-18). */
+function HiddenNotesBanner() {
+  const show = useSecurityStore((s) => s.lockedSeen && !!s.unlockToken && !s.dek);
+  if (!show) return null;
+  return (
+    <div className="banner" role="status" style={{ margin: '8px 16px 0' }}>
+      <span>Some hidden notes are encrypted.</span>
+      <button className="btn sm ghost" onClick={() => requestUnlock({ needDek: true, reason: 'Enter your app password to show hidden notes.' }).catch(() => {})}>
+        Enter password to show hidden notes
+      </button>
+    </div>
   );
 }

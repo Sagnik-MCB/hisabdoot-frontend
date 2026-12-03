@@ -32,6 +32,12 @@ jobs:
             npm install
           fi
 
+      - name: Check for trackers / ads / analytics (HIS-15)
+        run: npm run check:trackers
+
+      - name: Unit tests
+        run: npm test
+
       - name: Build Vite app
         env:
           VITE_API_URL: ${{ secrets.VITE_API_URL }}
@@ -97,11 +103,11 @@ jobs:
           sudo apt-get install -y librsvg2-bin
           mkdir -p resources
 
-          # Hisabdoot shield logo on white background — 1024×1024
+          # Hisabdoot shield logo, centred, on brand dark-green background — 1024×1024
           cat > /tmp/icon.svg << 'SVGEOF'
           <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-            <rect width="1024" height="1024" fill="#ffffff"/>
-            <g transform="translate(59 0) scale(0.834)">
+            <rect width="1024" height="1024" fill="#08765D"/>
+            <g transform="translate(10.4 20.4) scale(0.8)">
               <path d="M606 86 Q627 74 648 86 C760 142 880 196 1000 244 Q1078 280 1078 372 L1078 570 C1078 820 900 1010 648 1156 Q627 1170 606 1156 C354 1010 176 820 176 570 L176 372 Q176 280 254 244 C374 196 494 142 606 86 Z" fill="#08765D"/>
               <path d="M612 224 Q627 215 642 224 C730 268 840 315 928 348 Q959 360 959 394 L959 560 C959 750 840 880 646 1003 Q627 1016 608 1003 C414 880 295 750 295 560 L295 394 Q295 360 326 348 C414 315 524 268 612 224 Z" fill="#B9F0D8"/>
               <path d="M612 307 Q627 298 642 307 C710 340 800 378 868 401 Q891 410 891 436 L891 570 C891 718 800 830 644 928 Q627 940 610 928 C454 830 363 718 363 570 L363 436 Q363 410 386 401 C454 378 544 340 612 307 Z" fill="#FBFBFB"/>
@@ -115,7 +121,10 @@ jobs:
           rsvg-convert -w 1024 -h 1024 \
             /tmp/icon.svg -o resources/icon.png
 
-          npx @capacitor/assets generate --android
+          npx @capacitor/assets generate --android \
+            --iconBackgroundColor "#08765D" \
+            --splashBackgroundColor "#08765D" \
+            --splashBackgroundColorDark "#08765D"
 
       - name: Sync Capacitor
         run: |

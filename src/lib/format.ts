@@ -8,100 +8,47 @@ export const MON: string[] = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
+/** Indian digit grouping for a non-negative integer: 12345678 → "1,23,45,678" */
+function groupIN(n: number): string {
+  const str = Math.trunc(n).toString();
+  if (str.length <= 3) return str;
+  const last3 = str.slice(-3);
+  const rest = str.slice(0, -3);
+  return rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + last3;
+}
+
 /**
- * Format paise as Indian rupee string.
- * e.g. 10000000 paise → ₹1,00,000.00
- * @param paise  integer paise value (can be negative)
- * @param sign   if true, prefix positive values with + and negative with −
+ * Format paise as Indian rupee string. Paise are shown only when non-zero.
+ * e.g. 10000000 → ₹1,00,000 ; 10000050 → ₹1,00,000.50
+ * @param paise  integer paise value (can be negative; non-integers are rounded)
+ * @param sign   if true, prefix positive values with +
  */
 export function fmt(paise: number, sign = false): string {
-  const negative = paise < 0;
-  const abs = Math.abs(paise);
+  const p = Math.round(Number.isFinite(paise) ? paise : 0);
+  const abs = Math.abs(p);
   const rupees = Math.floor(abs / 100);
-  const paiseRem = abs % 100;
-
-  // Indian number system grouping: last 3 digits, then groups of 2
-  const str = rupees.toString();
-  let formatted: string;
-  if (str.length <= 3) {
-    formatted = str;
-  } else {
-    const last3 = str.slice(-3);
-    const rest = str.slice(0, -3);
-    const groups: string[] = [];
-    let i = rest.length;
-    while (i > 0) {
-      groups.unshift(rest.slice(Math.max(0, i - 2), i));
-      i -= 2;
-    }
-    formatted = groups.join(',') + ',' + last3;
-  }
-
-  const decimal = paiseRem.toString().padStart(2, '0');
-  const amount = `₹${formatted}.${decimal}`;
-
-  if (sign) {
-    if (negative) return `−${amount}`;
-    return `+${amount}`;
-  }
-  if (negative) return `−${amount}`;
+  const rem = abs % 100;
+  const amount = `₹${groupIN(rupees)}${rem ? '.' + rem.toString().padStart(2, '0') : ''}`;
+  if (p < 0) return `−${amount}`;
+  if (sign && p > 0) return `+${amount}`;
   return amount;
 }
 
 /**
- * Format paise rounded to nearest 100 paise (₹1).
- * No decimal places shown.
- */
-export function fmtR(paise: number): string {
-  const rounded = Math.round(paise / 100) * 100;
-  const negative = rounded < 0;
-  const abs = Math.abs(rounded);
-  const rupees = Math.floor(abs / 100);
-
-  const str = rupees.toString();
-  let formatted: string;
-  if (str.length <= 3) {
-    formatted = str;
-  } else {
-    const last3 = str.slice(-3);
-    const rest = str.slice(0, -3);
-    const groups: string[] = [];
-    let i = rest.length;
-    while (i > 0) {
-      groups.unshift(rest.slice(Math.max(0, i - 2), i));
-      i -= 2;
-    }
-    formatted = groups.join(',') + ',' + last3;
-  }
-
-  const amount = `₹${formatted}`;
-  if (negative) return `−${amount}`;
-  return amount;
-}
-
-/**
- * Short form: ₹10k, ₹2.5L, ₹1.2Cr
+ * Short form for chart axis ticks only: ₹950, ₹10k, ₹2.5L, ₹1.2Cr
  */
 export function short(paise: number): string {
-  const negative = paise < 0;
-  const abs = Math.abs(paise);
-  const rupees = abs / 100;
+  const p = Number.isFinite(paise) ? paise : 0;
+  const rupees = Math.abs(p) / 100;
+  const trim = (v: number, d: number) => String(+v.toFixed(d));
 
   let result: string;
-  if (rupees >= 1_00_00_000) {
-    const val = rupees / 1_00_00_000;
-    result = `₹${+val.toFixed(2)}Cr`;
-  } else if (rupees >= 1_00_000) {
-    const val = rupees / 1_00_000;
-    result = `₹${+val.toFixed(1)}L`;
-  } else if (rupees >= 1_000) {
-    const val = rupees / 1_000;
-    result = `₹${+val.toFixed(1)}k`;
-  } else {
-    result = `₹${Math.round(rupees)}`;
-  }
+  if (rupees >= 1_00_00_000) result = `₹${trim(rupees / 1_00_00_000, 2)}Cr`;
+  else if (rupees >= 1_00_000) result = `₹${trim(rupees / 1_00_000, 2)}L`;
+  else if (rupees >= 1_000) result = `₹${trim(rupees / 1_000, 1)}k`;
+  else result = `₹${Math.round(rupees)}`;
 
-  return negative ? `−${result}` : result;
+  return p < 0 && result !== '₹0' ? `−${result}` : result;
 }
 
 /**
@@ -154,9 +101,15 @@ export function daysIn(mk: string): number {
  * Add n days to an ISO date string, returns ISO date string.
  */
 export function addDays(d: string, n: number): string {
-  const date = new Date(d + 'T00:00:00');
-  date.setDate(date.getDate() + n);
-  return date.toISOString().slice(0, 10);
+  const [y, m, day] = d.split('-').map(Number);
+  return isoDate(new Date(y, m - 1, day + n));
+}
+
+/**
+ * Local calendar date of a Date object as "YYYY-MM-DD" (never UTC).
+ */
+export function isoDate(d: Date): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 /**
@@ -171,8 +124,8 @@ export function addMonth(mk: string, n: number): string {
 /**
  * Returns today's ISO date string "2026-12-01"
  */
-export function today(): string {
-  return new Date().toISOString().slice(0, 10);
+export function today(now: Date = new Date()): string {
+  return isoDate(now);
 }
 
 /**

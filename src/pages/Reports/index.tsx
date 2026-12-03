@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { reports } from '../../lib/api';
-import { fmt, dLabel, today } from '../../lib/format';
+import { fmt, dLabel, today, isoDate } from '../../lib/format';
 import type { ReportData } from '../../types';
 import BarChart from '../../components/charts/BarChart';
 import DonutChart from '../../components/charts/DonutChart';
 import LineChart from '../../components/charts/LineChart';
 import HBarChart from '../../components/charts/HBarChart';
 import ReportOptionsSheet from './ReportOptionsSheet';
+import { hasValues, reportCharts, savingsRate, type ReportWire } from './aggregate';
 import WhatsAppSheet from './WhatsAppSheet';
 
 // ─── Period types ─────────────────────────────────────────────────────────
@@ -33,15 +34,15 @@ function getPeriodDates(kind: PeriodKind, date: string): { from: string; to: str
     const sun = new Date(mon);
     sun.setDate(mon.getDate() + 6);
     return {
-      from: mon.toISOString().slice(0, 10),
-      to: sun.toISOString().slice(0, 10),
+      from: isoDate(mon),
+      to: isoDate(sun),
     };
   }
   if (kind === 'month') {
     const y = d.getFullYear();
     const m = d.getMonth();
-    const start = new Date(y, m, 1).toISOString().slice(0, 10);
-    const end = new Date(y, m + 1, 0).toISOString().slice(0, 10);
+    const start = isoDate(new Date(y, m, 1));
+    const end = isoDate(new Date(y, m + 1, 0));
     return { from: start, to: end };
   }
   if (kind === 'fy') {
@@ -105,6 +106,10 @@ function ChartCard({ title, children }: { title: string; children: React.ReactNo
   );
 }
 
+function Empty({ text = 'No entries in this period.' }: { text?: string }) {
+  return <p className="muted" style={{ fontSize: 12, padding: '0 4px' }}>{text}</p>;
+}
+
 // ─── Period segmented control ────────────────────────────────────────────
 
 const PERIOD_OPTS: { id: PeriodKind; label: string }[] = [
@@ -128,15 +133,13 @@ export default function Reports() {
 
   const periodLabel = getPeriodLabel(period);
 
-  const { data, isLoading, isError } = useQuery<ReportData | null>({
-    queryKey: ['reports', period.from, period.to],
-    queryFn: async () => {
-      try {
-        return await reports.getData({ period: 'custom', from: period.from, to: period.to });
-      } catch {
-        return null;
-      }
-    },
+  // Custom ranges may be entered backwards; the server swaps them too.
+  const [qFrom, qTo] = period.from <= period.to ? [period.from, period.to] : [period.to, period.from];
+
+  const { data, isLoading, isError } = useQuery<ReportData>({
+    queryKey: ['reports', qFrom, qTo],
+    queryFn: () => reports.getData({ period: 'custom', from: qFrom, to: qTo }),
+    enabled: Boolean(qFrom && qTo),
   });
 
   function handleKindChange(kind: PeriodKind) {
@@ -153,71 +156,18 @@ export default function Reports() {
     setPeriod((p) => ({ ...p, date: val, ...dates }));
   }
 
-  // Build chart data from report or use sample data
-  const totalIncome = data?.total_income_paise ?? 0;
-  const totalExpense = data?.total_expense_paise ?? 0;
+  // Every figure below comes from the server's /reports/data response for this
+  // period (hidden entries already left out by the server). No sample data.
+  const wire = data as (ReportData & ReportWire) | undefined;
+  const totalIncome = wire?.total_income_paise ?? 0;
+  const totalExpense = wire?.total_expense_paise ?? 0;
   const balance = totalIncome - totalExpense;
-  const savingsRate =
-    totalIncome > 0 ? Math.round((balance / totalIncome) * 100) : 0;
-
-  // Income vs Expense bar chart rows
-  const incExpRows = data?.by_month?.length
-    ? data.by_month.map((r) => ({ k: r.label, v: [r.value] }))
-    : [
-        { k: 'Aug', v: [120000, 85000] },
-        { k: 'Sep', v: [130000, 92000] },
-        { k: 'Oct', v: [125000, 78000] },
-        { k: 'Nov', v: [140000, 95000] },
-        { k: 'Dec', v: [135000, 88000] },
-      ];
-
-  // Category donut rows
-  const catRows = data?.by_category?.length
-    ? data.by_category.map((r) => ({ k: r.label, v: [r.value], c: r.color }))
-    : [
-        { k: 'Food', v: [45000] },
-        { k: 'Transport', v: [22000] },
-        { k: 'Shopping', v: [38000] },
-        { k: 'Utilities', v: [15000] },
-        { k: 'Entertainment', v: [12000] },
-      ];
-
-  // Daily spending bar rows (sample)
-  const dailyRows = Array.from({ length: 15 }, (_, i) => ({
-    k: `${i + 1}`,
-    v: [Math.floor(Math.random() * 25000 + 5000)],
-  }));
-
-  // Monthly trend line rows
-  const monthlyRows = data?.by_month?.length
-    ? data.by_month.map((r) => ({ k: r.label, v: [r.value] }))
-    : [
-        { k: 'Jul', v: [115000] },
-        { k: 'Aug', v: [120000] },
-        { k: 'Sep', v: [130000] },
-        { k: 'Oct', v: [125000] },
-        { k: 'Nov', v: [140000] },
-        { k: 'Dec', v: [135000] },
-      ];
-
-  // Account split horizontal bars
-  const accountRows = data?.by_account?.length
-    ? data.by_account.map((r) => ({ k: r.label, v: [r.value] }))
-    : [
-        { k: 'SBI Savings', v: [85000] },
-        { k: 'HDFC Card', v: [45000] },
-        { k: 'Cash', v: [12000] },
-        { k: 'Paytm', v: [8000] },
-      ];
-
-  // Budget vs actual horizontal bars with markers
-  const budgetRows = [
-    { k: 'Food', v: [45000], m: 50000 },
-    { k: 'Transport', v: [22000], m: 20000 },
-    { k: 'Shopping', v: [38000], m: 35000 },
-    { k: 'Utilities', v: [15000], m: 18000 },
-    { k: 'Entertainment', v: [12000], m: 10000 },
-  ];
+  const rate = savingsRate(totalIncome, totalExpense, wire?.rate);
+  // Like the shared report: with hidden entries left out, balance and savings
+  // rate would be misleading, so they are not shown.
+  const omitted = wire?.omitted === true;
+  const charts = reportCharts(wire, qFrom, qTo, todayStr);
+  const hasEntries = hasValues(charts.ive) || hasValues(charts.cats) || totalIncome > 0 || totalExpense > 0;
 
   return (
     <>
@@ -281,70 +231,97 @@ export default function Reports() {
 
         {isError && (
           <div className="banner" style={{ borderLeftColor: 'var(--amber)' }}>
-            <p>Could not load report data. Showing sample charts.</p>
+            <p>Could not load report data. Check your connection and try again.</p>
           </div>
         )}
 
-        {/* Summary cards */}
-        <div className="duo">
-          <StatCard label="Income" value={fmt(totalIncome)} cls="pos" />
-          <StatCard label="Expense" value={fmt(totalExpense)} />
-          <StatCard label="Balance" value={fmt(balance)} cls={balance < 0 ? 'neg' : ''} />
-          <StatCard
-            label="Savings rate"
-            value={totalIncome > 0 ? `${savingsRate}%` : '—'}
-            note={totalIncome === 0 ? 'No income in period' : undefined}
-          />
-        </div>
+        {data && (
+          <>
+            {/* Summary cards */}
+            <div className="duo">
+              <StatCard label="Income" value={fmt(totalIncome)} cls="pos" />
+              <StatCard label="Expense" value={fmt(totalExpense)} />
+              {!omitted && (
+                <>
+                  <StatCard label="Balance" value={fmt(balance)} cls={balance < 0 ? 'neg' : ''} />
+                  <StatCard
+                    label="Savings rate"
+                    value={rate === null ? '—' : `${rate}%`}
+                    note={rate === null ? 'No income in period' : undefined}
+                  />
+                </>
+              )}
+            </div>
 
-        {/* Charts */}
-        <>
-          <ChartCard title="Income vs expense">
-            <BarChart
-              rows={incExpRows}
-              seriesNames={['Income', 'Expense']}
-              seriesColors={['#086B55', '#E45D50']}
-            />
-          </ChartCard>
+            {!hasEntries ? (
+              <div className="none">
+                <p>No entries in this period.</p>
+              </div>
+            ) : (
+              <>
+                <ChartCard title="Income vs expense">
+                  {hasValues(charts.ive) ? (
+                    <BarChart
+                      rows={charts.ive}
+                      seriesNames={['Income', 'Expense']}
+                      seriesColors={['#086B55', '#E45D50']}
+                    />
+                  ) : <Empty />}
+                </ChartCard>
 
-          <ChartCard title="Category share">
-            <DonutChart rows={catRows} label="Expenses by category" />
-          </ChartCard>
+                <ChartCard title="Category share">
+                  {hasValues(charts.cats) ? (
+                    <DonutChart rows={charts.cats} label="Expenses by category" />
+                  ) : <Empty text="No expenses in this period." />}
+                </ChartCard>
 
-          <ChartCard title="Daily spending">
-            <BarChart
-              rows={dailyRows}
-              seriesColors={['#086B55']}
-              label="Spend per day"
-            />
-          </ChartCard>
+                <ChartCard title="Daily spending">
+                  {hasValues(charts.daily) ? (
+                    <BarChart
+                      rows={charts.daily}
+                      seriesColors={['#086B55']}
+                      label={/^\d+$/.test(charts.daily[0]?.k ?? '') ? 'Spend per day' : 'Spend per month'}
+                    />
+                  ) : <Empty text="No expenses in this period." />}
+                </ChartCard>
 
-          <ChartCard title="Monthly trend">
-            <LineChart
-              rows={monthlyRows}
-              seriesNames={['Expense']}
-              seriesColors={['#086B55']}
-              label="Monthly expense trend"
-            />
-          </ChartCard>
+                <ChartCard title="Monthly trend">
+                  {hasValues(charts.trend) ? (
+                    <LineChart
+                      rows={charts.trend}
+                      seriesNames={['Expense']}
+                      seriesColors={['#086B55']}
+                      label="Monthly expense trend (last 7 months)"
+                    />
+                  ) : <Empty text="No expenses in the last 7 months." />}
+                </ChartCard>
 
-          <ChartCard title="Account split">
-            <HBarChart
-              rows={accountRows}
-              label="Spending by account"
-              seriesColors={['#086B55', '#B9F0D8']}
-            />
-          </ChartCard>
+                <ChartCard title="Account split">
+                  {hasValues(charts.accts) ? (
+                    <HBarChart
+                      rows={charts.accts}
+                      label="Spending by account"
+                      seriesColors={['#086B55', '#B9F0D8']}
+                    />
+                  ) : <Empty text="No expenses in this period." />}
+                </ChartCard>
 
-          <ChartCard title="Budget vs actual">
-            <HBarChart
-              rows={budgetRows}
-              label="Actual (bar) vs budget (marker)"
-              seriesColors={['#086B55']}
-            />
-            <p style={{ fontSize: 11, color: 'var(--mute)', marginTop: 4 }}>Red marker = budget limit</p>
-          </ChartCard>
-        </>
+                <ChartCard title="Budget vs actual">
+                  {charts.budget.length > 0 ? (
+                    <>
+                      <HBarChart
+                        rows={charts.budget}
+                        label="Actual (bar) vs budget (marker)"
+                        seriesColors={['#086B55']}
+                      />
+                      <p style={{ fontSize: 11, color: 'var(--mute)', marginTop: 4 }}>Red marker = budget limit</p>
+                    </>
+                  ) : <Empty text="No estimate items planned for this period." />}
+                </ChartCard>
+              </>
+            )}
+          </>
+        )}
       </div>
 
       <WhatsAppSheet open={waOpen} onClose={() => setWaOpen(false)} />

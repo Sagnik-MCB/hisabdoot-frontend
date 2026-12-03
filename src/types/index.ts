@@ -4,10 +4,12 @@
 
 // ─── Accounts ──────────────────────────────────────────────────────────────
 
+export type AccountType = 'cash' | 'bank' | 'upi' | 'card' | 'wallet';
+
 export interface Account {
   id: string;
   name: string;
-  type: 'savings' | 'current' | 'wallet' | 'cash' | 'credit' | 'investment';
+  type: AccountType;
   balance_paise: number;
   opening_paise?: number;
   icon: string;
@@ -98,6 +100,10 @@ export interface PlanItem {
   can_paise: number;
   today_can_paise: number;
   daily_limit_paise: number;
+  /** Signed: today's limit − spent today (negative = over today's limit). */
+  today_left_paise: number;
+  /** Watch status caused by forecast above estimate (BRD 4.6). */
+  forecast_over: boolean;
   today_spent_paise: number;
   forecast_paise: number;
   spent_ratio: number;
@@ -122,6 +128,8 @@ export interface PlanChange {
   old_value: string | null;
   new_value: string | null;
   changed_at: string;
+  /** Server-computed change to the estimated saving, paise (+ raises ES) */
+  es_delta_paise: number;
 }
 
 export interface ExceededRecord {
@@ -149,6 +157,8 @@ export interface MonthlyPlan {
   forecast_saving_paise: number;
   actual_saving_paise: number | null;
   approved_es_paise: number | null;
+  /** Saving when the plan was saved: M − sum(original estimates) (server start_es) */
+  start_es_paise: number;
   is_closed: boolean;
   closed_at: string | null;
   items: PlanItem[];
@@ -265,7 +275,29 @@ export interface ReportData {
   total_expense_paise: number;
   net_paise: number;
   by_category: ChartRow[];
-  by_month: ChartRow[];
+  /** Expense trend over recent months (server `trend`, summed per month). */
+  expense_trend: ChartRow[];
   by_account: ChartRow[];
   top_transactions: Transaction[];
+  /** Hidden entries were included (HD-07, unlock required). */
+  inc_hidden: boolean;
+  /** Savings rate in whole percent, null without income. */
+  rate?: number | null;
+  /** Summary figures left out (e.g. hidden-only period). */
+  omitted?: boolean;
+  // Raw chart series from /reports/data (RP-04).
+  ive?: ReportSeriesRow[] | null;
+  daily?: ReportSeriesRow[] | null;
+  trend?: ReportSeriesRow[] | null;
+  cats?: ReportSeriesRow[] | null;
+  accts?: ReportSeriesRow[] | null;
+  budget?: ReportSeriesRow[] | null;
+}
+
+/** One chart row as sent by the server: key, values, optional colour and marker (budget). */
+export interface ReportSeriesRow {
+  k: string;
+  v: number[];
+  c?: string | null;
+  m?: number | null;
 }

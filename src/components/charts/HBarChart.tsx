@@ -4,6 +4,8 @@
  * viewBox="0 0 320 152"
  */
 
+import { fmt } from '../../lib/format';
+
 interface HBarRow {
   k: string;
   v: number[];
@@ -29,8 +31,8 @@ export default function HBarChart({
   const W = 320;
   const H = Math.max(100, rows.length * 26 + 16);
 
-  const PAD_L = 80; // label area
-  const PAD_R = 48; // value area
+  const PAD_L = 72; // label area
+  const PAD_R = 66; // value area (full Indian-format amount)
   const PAD_T = 8;
   const barH = 14;
   const rowH = 26;
@@ -44,13 +46,7 @@ export default function HBarChart({
     return Math.max(2, (val / maxVal) * chartW);
   }
 
-  function formatShort(v: number): string {
-    if (hideAmounts) return '•••';
-    const r = v / 100;
-    if (r >= 100000) return `₹${(r / 100000).toFixed(1)}L`;
-    if (r >= 1000) return `₹${(r / 1000).toFixed(0)}k`;
-    return `₹${Math.round(r)}`;
-  }
+  const amount = (v: number) => (hideAmounts ? '•••' : fmt(v));
 
   return (
     <div style={{ width: '100%' }}>
@@ -129,7 +125,9 @@ export default function HBarChart({
                     rx="3"
                     fill={color}
                     opacity={si === 0 ? 1 : 0.65}
-                  />
+                  >
+                    <title>{`${row.k}: ${amount(val)}${row.m !== undefined ? ` of ${amount(row.m)}` : ''}`}</title>
+                  </rect>
                 );
               })}
 
@@ -153,7 +151,7 @@ export default function HBarChart({
                 fontSize="10"
                 fill="var(--ink)"
               >
-                {formatShort(row.v[0] ?? 0)}
+                {amount(row.v[0] ?? 0)}
               </text>
             </g>
           );

@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { plans } from '../../lib/api';
 import { fmt, mLabel } from '../../lib/format';
-import { pendingList } from '../../lib/calc';
 import { useUIStore } from '../../store';
 import { Sheet } from '../../components/ui';
-import type { MonthlyPlan, Transaction } from '../../types';
+import { invalidatePlan } from '../../lib/queryKeys';
+import type { MonthlyPlan } from '../../types';
 
 // ─── Main sheet ───────────────────────────────────────────────────────────────
 
@@ -12,14 +12,12 @@ interface CloseMonthSheetProps {
   open: boolean;
   onClose: () => void;
   plan: MonthlyPlan;
-  transactions: Transaction[];
 }
 
 export default function CloseMonthSheet({
   open,
   onClose,
   plan,
-  transactions,
 }: CloseMonthSheetProps) {
   const qc = useQueryClient();
   const { showToast } = useUIStore();
@@ -27,14 +25,19 @@ export default function CloseMonthSheet({
 
   const openItems = plan.items.filter((i) => !i.is_done);
   const allComplete = openItems.length === 0;
-  const pending = pendingList(plan, transactions);
+  const pending = plan.pending_changes.map((c) => ({
+    changeId: c.id,
+    cause: c.cause ?? 'Estimated saving change',
+    itemName: c.item_name,
+    esDelta: c.es_delta_paise,
+  }));
   const hasPending = pending.length > 0;
 
   // Approve mutation
   const approveMut = useMutation({
     mutationFn: () => plans.approve(mk),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['plan', mk] });
+      void invalidatePlan(qc, mk);
     },
   });
 
@@ -42,8 +45,7 @@ export default function CloseMonthSheet({
   const closeMut = useMutation({
     mutationFn: () => plans.closeMonth(mk),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['plan', mk] });
-      qc.invalidateQueries({ queryKey: ['plans'] });
+      void invalidatePlan(qc, mk);
       showToast(`${mLabel(mk)} closed`);
       onClose();
     },
@@ -93,7 +95,7 @@ export default function CloseMonthSheet({
                   <div className="card" key={c.changeId}>
                     <div className="kv">
                       <span>{c.cause}{c.itemName && c.cause !== c.itemName ? <small>{c.itemName}</small> : null}</span>
-                      <b className={c.esDelta < 0 ? 'neg' : 'pos'}>{c.esDelta < 0 ? '−' : '+'}{fmt(Math.abs(c.esDelta))}</b>
+                      <b className={c.esDelta < 0 ? 'neg' : 'pos'}>{fmt(c.esDelta, true)}</b>
                     </div>
                   </div>
                 ))}

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { today, isoDate } from '../lib/format';
 
 export type TabName = 'home' | 'entries' | 'plan' | 'reports' | 'more';
 
@@ -30,6 +31,8 @@ interface UIState {
   // Lock / auth
   unlocked: boolean;
   appLocked: boolean;
+  /** HD-07: include hidden entries in reports (only honoured while unlocked; cleared on lock). */
+  reportIncHidden: boolean;
 
   // Period selector (entries / reports)
   per: PerState;
@@ -51,6 +54,7 @@ interface UIState {
   closeSheet: () => void;
   setUnlocked: (unlocked: boolean) => void;
   setAppLocked: (locked: boolean) => void;
+  setReportIncHidden: (on: boolean) => void;
   setPer: (per: Partial<PerState>) => void;
   setShowFilters: (show: boolean) => void;
   setFilters: (filters: Record<string, string>) => void;
@@ -59,10 +63,12 @@ interface UIState {
   setContactSearch: (q: string) => void;
   setToast: (toast: ToastState | null) => void;
   showToast: (msg: string, undoFn?: () => void) => void;
+  /** Back to defaults (logout). */
+  reset: () => void;
 }
 
 function isoToday(): string {
-  return new Date().toISOString().slice(0, 10);
+  return today();
 }
 
 function monthStart(): string {
@@ -73,8 +79,22 @@ function monthStart(): string {
 function monthEnd(): string {
   const d = new Date();
   const end = new Date(d.getFullYear(), d.getMonth() + 1, 0);
-  return end.toISOString().slice(0, 10);
+  return isoDate(end);
 }
+
+const initialUI = () => ({
+  tab: 'home' as TabName,
+  sub: null,
+  sheet: null,
+  unlocked: false,
+  appLocked: false,
+  reportIncHidden: false,
+  per: { kind: 'month' as const, date: isoToday(), from: monthStart(), to: monthEnd() },
+  showFilters: false,
+  filters: {},
+  contactSearch: '',
+  toast: null,
+});
 
 export const useUIStore = create<UIState>((set, get) => ({
   tab: 'home',
@@ -82,6 +102,7 @@ export const useUIStore = create<UIState>((set, get) => ({
   sheet: null,
   unlocked: false,
   appLocked: false,
+  reportIncHidden: false,
   per: {
     kind: 'month',
     date: isoToday(),
@@ -101,6 +122,7 @@ export const useUIStore = create<UIState>((set, get) => ({
 
   setUnlocked: (unlocked) => set({ unlocked }),
   setAppLocked: (appLocked) => set({ appLocked }),
+  setReportIncHidden: (reportIncHidden) => set({ reportIncHidden }),
 
   setPer: (per) =>
     set((state) => ({ per: { ...state.per, ...per } })),
@@ -126,4 +148,6 @@ export const useUIStore = create<UIState>((set, get) => ({
       }
     }, duration);
   },
+
+  reset: () => set(initialUI()),
 }));

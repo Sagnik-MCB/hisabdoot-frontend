@@ -1,5 +1,4 @@
 import { fmt, mLabel } from '../../lib/format';
-import { startES } from '../../lib/calc';
 import { Sheet } from '../../components/ui';
 import type { MonthlyPlan } from '../../types';
 
@@ -12,7 +11,7 @@ interface RecordSheetProps {
 }
 
 export default function RecordSheet({ open, onClose, plan }: RecordSheetProps) {
-  const es = startES(plan);
+  const es = plan.start_es_paise;
   const actualSaving = plan.actual_saving_paise;
   const hasPending = plan.pending_changes.length > 0;
 

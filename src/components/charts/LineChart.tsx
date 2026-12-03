@@ -3,6 +3,8 @@
  * viewBox="0 0 320 152"
  */
 
+import { fmt, short } from '../../lib/format';
+
 interface LineRow {
   k: string;
   v: number[];
@@ -82,14 +84,6 @@ export default function LineChart({
     ].join(' ');
   }
 
-  function formatShort(v: number): string {
-    if (hideAmounts) return '•';
-    const r = v / 100;
-    if (r >= 100000) return `${(r / 100000).toFixed(1)}L`;
-    if (r >= 1000) return `${(r / 1000).toFixed(0)}k`;
-    return `${Math.round(r)}`;
-  }
-
   // Grid lines
   const gridLines = [0.25, 0.5, 0.75, 1].map((f) => ({
     y: PAD_T + chartH * (1 - f),
@@ -139,7 +133,7 @@ export default function LineChart({
               strokeDasharray="3,3"
             />
             <text x={PAD_L + 1} y={gl.y - 2} fontSize="8" fill="var(--mute)" opacity="0.7">
-              {hideAmounts ? '' : formatShort(gl.val)}
+              {hideAmounts ? '' : short(gl.val)}
             </text>
           </g>
         ))}
@@ -175,7 +169,9 @@ export default function LineChart({
               cy={yOf(val)}
               r="2.5"
               fill={seriesColors[si] ?? DEFAULT_COLORS[si]}
-            />
+            >
+              <title>{`${row.k}${seriesNames[si] ? ` · ${seriesNames[si]}` : ''}: ${hideAmounts ? '•••' : fmt(val)}`}</title>
+            </circle>
           ))
         )}
 
