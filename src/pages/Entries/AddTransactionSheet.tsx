@@ -310,7 +310,6 @@ export default function AddTransactionSheet({
   const rawExpr = form.expr.replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/');
   const exprResult = evalExpr(rawExpr);
   const amountPaise = isNaN(exprResult) ? 0 : Math.round(Math.abs(exprResult) * 100);
-  const hasOp = /[+\-*/]/.test(rawExpr) && rawExpr.length > 1;
 
   // ── Mutations ──
   const createMut = useMutation({

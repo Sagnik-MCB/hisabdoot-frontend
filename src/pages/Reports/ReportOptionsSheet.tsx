@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Sheet from '../../components/ui/Sheet';
-import Button from '../../components/ui/Button';
 import WhatsAppSheet from './WhatsAppSheet';
 import { useUIStore } from '../../store';
 

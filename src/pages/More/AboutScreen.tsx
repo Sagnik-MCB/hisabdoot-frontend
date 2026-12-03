@@ -1,27 +1,6 @@
 import { useUIStore } from '../../store';
 import Shield from '../../components/ui/Shield';
 
-const FEATURES = [
-  { icon: '📴', text: 'Fully offline — no internet needed' },
-  { icon: '🔒', text: 'Your data never leaves your device' },
-  { icon: '📊', text: 'Monthly budgets with plan items' },
-  { icon: '💸', text: 'Track income, expenses & transfers' },
-  { icon: '🔁', text: 'Recurring entries auto-recorded' },
-  { icon: '📈', text: 'Reports with charts and PDF export' },
-  { icon: '☁️', text: 'Encrypted Google Drive backup' },
-  { icon: '🏷️', text: 'Custom categories and subcategories' },
-  { icon: '👥', text: 'Share reports via WhatsApp' },
-  { icon: '🌙', text: 'Dark mode support' },
-];
-
-const PROTOTYPE_NOTES = [
-  'API calls go to /api/v1 (a local FastAPI backend)',
-  'WhatsApp sharing is simulated — nothing is actually sent',
-  'Google Drive backup is simulated',
-  'Fingerprint & face unlock are not available',
-  'Alarm scheduling is simulated',
-  'Pattern lock is a UI prototype',
-];
 
 export default function AboutScreen() {
   const { setSub } = useUIStore();

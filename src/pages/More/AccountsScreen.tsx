@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { accounts } from '../../lib/api';
 import { fmt } from '../../lib/format';
 import { useUIStore } from '../../store';
@@ -25,8 +25,7 @@ const TYPE_LABELS: Record<string, string> = {
 };
 
 export default function AccountsScreen() {
-  const { setSub, showToast } = useUIStore();
-  const qc = useQueryClient();
+  const { setSub } = useUIStore();
   const [formOpen, setFormOpen] = useState(false);
   const [editAccount, setEditAccount] = useState<Account | undefined>();
 
@@ -37,16 +36,6 @@ export default function AccountsScreen() {
 
   const totalBalance = accs.reduce((s, a) => s + a.balance_paise, 0);
 
-  async function handleDelete(acc: Account) {
-    if (!confirm(`Delete "${acc.name}"? This cannot be undone.`)) return;
-    try {
-      await accounts.delete(acc.id);
-      qc.invalidateQueries({ queryKey: ['accounts'] });
-      showToast(`"${acc.name}" deleted.`);
-    } catch (e: unknown) {
-      showToast(e instanceof Error ? e.message : 'Failed to delete.');
-    }
-  }
 
   return (
     <>

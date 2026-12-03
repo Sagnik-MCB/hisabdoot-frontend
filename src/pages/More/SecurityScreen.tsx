@@ -4,7 +4,6 @@ import { settings, transactions } from '../../lib/api';
 import { useUIStore } from '../../store';
 import { fmt, dLabel } from '../../lib/format';
 import type { AppSettings, Transaction } from '../../types';
-import Shield from '../../components/ui/Shield';
 
 export default function SecurityScreen() {
   const { setSub, unlocked, setUnlocked, setAppLocked, showToast } = useUIStore();

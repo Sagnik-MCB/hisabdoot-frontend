@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { plans } from '../../lib/api';
 import { evalExpr, paiseToRupeeStr } from '../../lib/calc';
-import { fmt } from '../../lib/format';
 import { useUIStore } from '../../store';
 import { Sheet, Numpad } from '../../components/ui';
 import type { PlanItem } from '../../types';
@@ -47,7 +46,7 @@ export default function ItemFormSheet({
   onClose,
   monthKey,
   existingItem,
-  isMidMonth = false,
+  isMidMonth: _isMidMonth = false,
 }: ItemFormSheetProps) {
   const isEdit = !!existingItem;
   const qc = useQueryClient();

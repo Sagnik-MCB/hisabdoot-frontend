@@ -63,15 +63,6 @@ export default function ItemDetailSheet({
     },
   });
 
-  // Remove item mutation
-  const removeMut = useMutation({
-    mutationFn: () => plans.removeItem(mk, item.id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['plan', mk] });
-      showToast(`"${item.name}" removed`);
-      onClose();
-    },
-  });
 
   // Exceeded record
   const exceededRec = plan.exceeded.find((e) => e.item_id === item.id);

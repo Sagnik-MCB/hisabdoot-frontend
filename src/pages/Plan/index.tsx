@@ -3,7 +3,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { plans as plansApi, transactions as txApi } from '../../lib/api';
 import {
   fmt,
-  short,
   today,
   mkOf,
   mLabel,
@@ -190,7 +189,7 @@ function ExistingPlan({
   plan,
   allPlans,
   transactions,
-  onViewApprovals,
+  onViewApprovals: _onViewApprovals,
 }: ExistingPlanProps) {
   const qc = useQueryClient();
   const { showToast } = useUIStore();
