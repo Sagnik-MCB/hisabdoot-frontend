@@ -10,6 +10,14 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify source code
+        run: |
+          echo "Branch: $GITHUB_REF_NAME"
+          echo "Commit: $GITHUB_SHA"
+          git log -1 --oneline
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -18,13 +26,33 @@ jobs:
 
       - name: Install dependencies
         run: |
-          rm -f package-lock.json
-          npm install
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
 
       - name: Build Vite app
         env:
           VITE_API_URL: ${{ secrets.VITE_API_URL }}
-        run: npm run build
+        run: |
+          if [ -z "$VITE_API_URL" ]; then
+            echo "ERROR: VITE_API_URL is missing"
+            exit 1
+          fi
+
+          rm -rf dist
+          npm run build
+
+          if [ ! -f dist/index.html ]; then
+            echo "ERROR: Vite build failed"
+            exit 1
+          fi
+
+          echo "$GITHUB_SHA" > dist/build-version.txt
+
+          echo "Frontend build completed"
+          ls -lah dist
 
       - name: Setup Java 17
         uses: actions/setup-java@v5
@@ -35,13 +63,28 @@ jobs:
       - name: Setup Android SDK
         run: |
           CMDLINE_URL="https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
-          mkdir -p $ANDROID_HOME/cmdline-tools
-          curl -o cmdline-tools.zip $CMDLINE_URL
-          unzip -q cmdline-tools.zip -d $ANDROID_HOME/cmdline-tools
-          mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+
+          if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            curl -fL -o cmdline-tools.zip "$CMDLINE_URL"
+
+            unzip -q cmdline-tools.zip \
+              -d "$ANDROID_HOME/cmdline-tools"
+
+            mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" \
+              "$ANDROID_HOME/cmdline-tools/latest"
+          fi
+
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+
+          "$SDKMANAGER" --licenses < <(yes)
+
+          "$SDKMANAGER" \
+            "platforms;android-34" \
+            "build-tools;34.0.0"
 
       - name: Add Android platform
         run: |
@@ -53,6 +96,7 @@ jobs:
         run: |
           sudo apt-get install -y librsvg2-bin
           mkdir -p resources
+
           # Hisabdoot shield logo on white background — 1024×1024
           cat > /tmp/icon.svg << 'SVGEOF'
           <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
@@ -67,22 +111,67 @@ jobs:
             </g>
           </svg>
           SVGEOF
-          rsvg-convert -w 1024 -h 1024 /tmp/icon.svg -o resources/icon.png
+
+          rsvg-convert -w 1024 -h 1024 \
+            /tmp/icon.svg -o resources/icon.png
+
           npx @capacitor/assets generate --android
 
       - name: Sync Capacitor
-        run: npx cap sync android
+        run: |
+          rm -rf android/app/src/main/assets/public
+
+          npx cap sync android
+
+          echo "Verifying synced frontend files"
+
+          test -f android/app/src/main/assets/public/index.html
+
+          cmp dist/build-version.txt \
+            android/app/src/main/assets/public/build-version.txt
+
+          cmp dist/index.html \
+            android/app/src/main/assets/public/index.html
+
+          echo "Synced commit:"
+          cat android/app/src/main/assets/public/build-version.txt
+
+          echo "Latest frontend assets synced successfully"
 
       - name: Build Debug APK
         working-directory: android
-        run: ./gradlew assembleDebug
+        run: |
+          chmod +x gradlew
+
+          ./gradlew clean assembleDebug --no-build-cache
+
+      - name: Verify APK
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+
+          if [ ! -f "$APK" ]; then
+            echo "ERROR: APK not generated"
+            exit 1
+          fi
+
+          unzip -p "$APK" \
+            assets/public/build-version.txt > /tmp/apk-version.txt
+
+          cmp dist/build-version.txt /tmp/apk-version.txt
+
+          echo "APK contains commit:"
+          cat /tmp/apk-version.txt
+
+          echo "APK verification successful"
 
       - name: Rename APK
-        run: mv android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/Hisabdoot.apk
+        run: |
+          mv android/app/build/outputs/apk/debug/app-debug.apk \
+            android/app/build/outputs/apk/debug/Hisabdoot-${GITHUB_SHA::7}.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Hisabdoot
-          path: android/app/build/outputs/apk/debug/Hisabdoot.apk
+          name: Hisabdoot-${{ github.sha }}
+          path: android/app/build/outputs/apk/debug/Hisabdoot-*.apk
           retention-days: 30
