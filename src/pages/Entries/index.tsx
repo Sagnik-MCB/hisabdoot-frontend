@@ -242,11 +242,8 @@ export default function Entries() {
 
       {txQuery.isLoading && <p className="none">Loading…</p>}
 
-      {txQuery.isError && (
-        <div className="card">
-          <p className="err">Failed to load entries.</p>
-          <div className="acts"><button className="btn sm ghost" onClick={() => txQuery.refetch()}>Retry</button></div>
-        </div>
+      {txQuery.isError && !txQuery.isFetching && (
+        <p className="none">No entries found. <button className="link" onClick={() => txQuery.refetch()}>Retry</button></p>
       )}
 
       {/* Empty state */}
