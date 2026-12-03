@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { transactions, plans } from '../../lib/api';
+import { invalidatePlan } from '../../lib/queryKeys';
 import { fmt, daysIn } from '../../lib/format';
 import { useUIStore } from '../../store';
 import StatusInfo from '../../components/entries/StatusInfo';
@@ -48,7 +49,7 @@ export default function ItemDetailSheet({
   const toggleMut = useMutation({
     mutationFn: () => plans.toggleDone(mk, item.id),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['plan', mk] });
+      void invalidatePlan(qc, mk);
       showToast(item.is_done ? 'Item reopened' : 'Item marked complete');
       onClose();
     },

@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { plans as plansApi, transactions as txApi } from '../../lib/api';
+import { plans as plansApi } from '../../lib/api';
+import { invalidatePlan } from '../../lib/queryKeys';
 import {
   fmt,
   today,
   mkOf,
   mLabel,
   addMonth,
+  dLabel,
 } from '../../lib/format';
 import {
-  startES,
-  approvedES,
   previewSaving,
   rupeeInputToPaise,
   paiseToRupeeStr,
@@ -24,7 +24,7 @@ import ItemDetailSheet from './ItemDetailSheet';
 import RecordSheet from './RecordSheet';
 import CloseMonthSheet from './CloseMonthSheet';
 import ApprovalsView from './ApprovalsView';
-import type { MonthlyPlan, PlanItem, Transaction } from '../../types';
+import type { MonthlyPlan, PlanItem } from '../../types';
 
 // ─── Shared helpers ───────────────────────────────────────────────────────────
 
@@ -65,7 +65,7 @@ function CreatePlanForm({ monthKey, previousPlan, onCreated }: CreatePlanFormPro
     mutationFn: (data: Parameters<typeof plansApi.create>[0]) =>
       plansApi.create(data),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['plan', monthKey] });
+      void invalidatePlan(qc, monthKey);
       showToast(`${mLabel(monthKey)} plan created`);
       onCreated();
     },
@@ -180,14 +180,12 @@ function CreatePlanForm({ monthKey, previousPlan, onCreated }: CreatePlanFormPro
 interface ExistingPlanProps {
   plan: MonthlyPlan;
   allPlans: MonthlyPlan[];
-  transactions: Transaction[];
   onViewApprovals: () => void;
 }
 
 function ExistingPlan({
   plan,
   allPlans,
-  transactions,
   onViewApprovals: _onViewApprovals,
 }: ExistingPlanProps) {
   const qc = useQueryClient();
@@ -201,14 +199,12 @@ function ExistingPlan({
   const [inHandExpr, setInHandExpr] = useState('');
 
   // Check if mid-month
-  const isMidMonth = (() => {
-    const created = new Date(plan.created_at);
-    const monthStart = new Date(`${mk}-01T00:00:00`);
-    return created > monthStart;
-  })();
+  // created_at is the server's saved_at ("YYYY-MM-DD"); compare calendar dates, not instants.
+  const savedOn = (plan.created_at ?? '').slice(0, 10);
+  const isMidMonth = !!savedOn && savedOn > `${mk}-01`;
 
-  const es = startES(plan);
-  const appES = approvedES(plan);
+  const es = plan.start_es_paise;
+  const appES = plan.approved_es_paise ?? es;
   const forecast = plan.forecast_saving_paise;
 
   // Closed plans (previous months)
@@ -217,7 +213,7 @@ function ExistingPlan({
   const toggleMut = useMutation({
     mutationFn: (itemId: string) => plansApi.toggleDone(mk, itemId),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['plan', mk] });
+      void invalidatePlan(qc, mk);
     },
   });
 
@@ -227,7 +223,7 @@ function ExistingPlan({
   const updateInHandMut = useMutation({
     mutationFn: (paise: number) => plansApi.update(mk, { income_paise: paise }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['plan', mk] });
+      void invalidatePlan(qc, mk);
       showToast('Money in hand updated');
       setEditInHand(false);
       setInHandExpr('');
@@ -235,8 +231,7 @@ function ExistingPlan({
   });
 
   // Format saved-at date as "1 Nov"
-  const savedDate = new Date(plan.created_at);
-  const dLabel = `${savedDate.getDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][savedDate.getMonth()]}`;
+  const savedLabel = savedOn ? dLabel(savedOn) : mLabel(mk);
 
   return (
     <>
@@ -267,7 +262,7 @@ function ExistingPlan({
             </>
           ) : (
             <div className="kv">
-              <span>Money in hand on {dLabel}</span>
+              <span>Money in hand on {savedLabel}</span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <b>{fmt(plan.income_paise)}</b>
                 <button className="link" style={{ fontSize: 12 }} onClick={() => { setInHandExpr(String(plan.income_paise / 100)); setEditInHand(true); }}>Edit</button>
@@ -381,7 +376,6 @@ function ExistingPlan({
         open={closeOpen}
         onClose={() => setCloseOpen(false)}
         plan={plan}
-        transactions={transactions}
       />
     </>
   );
@@ -413,22 +407,8 @@ export default function Plan() {
     staleTime: 60_000,
   });
 
-  // Transactions for current month (for forecast)
-  const txQuery = useQuery<Transaction[]>({
-    queryKey: ['transactions', 'month', mk],
-    queryFn: () =>
-      txApi.list({
-        from: `${mk}-01`,
-        to: `${mk}-31`,
-        limit: 500,
-      }),
-    enabled: !!planQuery.data,
-    staleTime: 30_000,
-  });
-
   const plan = planQuery.data ?? null;
   const allPlans = allPlansQuery.data ?? [];
-  const transactions = txQuery.data ?? [];
 
   if (planQuery.isLoading) {
     return <p className="none">Loading…</p>;
@@ -438,7 +418,6 @@ export default function Plan() {
     return (
       <ApprovalsView
         plans={allPlans}
-        transactions={transactions}
         onBack={() => setViewMode('plan')}
       />
     );
@@ -462,7 +441,6 @@ export default function Plan() {
     <ExistingPlan
       plan={plan}
       allPlans={allPlans}
-      transactions={transactions}
       onViewApprovals={() => setViewMode('approvals')}
     />
   );

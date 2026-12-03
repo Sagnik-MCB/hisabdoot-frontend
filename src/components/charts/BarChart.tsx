@@ -3,6 +3,8 @@
  * viewBox="0 0 320 152"
  */
 
+import { fmt, short } from '../../lib/format';
+
 interface BarRow {
   k: string;
   v: number[];
@@ -49,14 +51,6 @@ export default function BarChart({
     val: maxVal * f,
   }));
 
-  function formatShort(v: number): string {
-    if (hideAmounts) return '•';
-    const r = v / 100;
-    if (r >= 100000) return `${(r / 100000).toFixed(1)}L`;
-    if (r >= 1000) return `${(r / 1000).toFixed(0)}k`;
-    return `${Math.round(r)}`;
-  }
-
   return (
     <div style={{ width: '100%' }}>
       {label && (
@@ -97,7 +91,7 @@ export default function BarChart({
               fill="var(--mute)"
               opacity="0.7"
             >
-              {hideAmounts ? '' : formatShort(gl.val)}
+              {hideAmounts ? '' : short(gl.val)}
             </text>
           </g>
         ))}
@@ -108,7 +102,8 @@ export default function BarChart({
           return (
             <g key={gi}>
               {row.v.map((val, si) => {
-                const barH = Math.max(2, (val / maxVal) * chartH);
+                // A zero day stays empty; tiny non-zero values stay visible.
+                const barH = val > 0 ? Math.max(2, (val / maxVal) * chartH) : 0;
                 const bx = gx + barGap + si * (barW + barGap);
                 const by = PAD_T + chartH - barH;
                 const color = seriesColors[si] ?? DEFAULT_COLORS[si];
@@ -122,7 +117,9 @@ export default function BarChart({
                     rx="2"
                     fill={color}
                     opacity={si === 0 ? 1 : 0.65}
-                  />
+                  >
+                    <title>{`${row.k}${seriesNames[si] ? ` · ${seriesNames[si]}` : ''}: ${hideAmounts ? '•••' : fmt(val)}`}</title>
+                  </rect>
                 );
               })}
               {/* X-axis label */}

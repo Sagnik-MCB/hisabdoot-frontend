@@ -1,9 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { plans } from '../../lib/api';
-import { fmt, mLabel, mkOf, today } from '../../lib/format';
-import { pendingList, approvedES } from '../../lib/calc';
+import { invalidatePlan } from '../../lib/queryKeys';
+import { fmt, mLabel, mkOf, today, dLabel } from '../../lib/format';
 import { useUIStore } from '../../store';
-import type { MonthlyPlan, Transaction } from '../../types';
+import type { MonthlyPlan } from '../../types';
+
+/** Server-computed pending saving changes, in display shape. */
+function pendingOf(plan: MonthlyPlan) {
+  return plan.pending_changes.map((c) => ({
+    changeId: c.id,
+    cause: c.cause ?? 'Estimated saving change',
+    itemName: c.item_name,
+    esDelta: c.es_delta_paise,
+    changedAt: c.changed_at,
+  }));
+}
 
 // ─── Change row ───────────────────────────────────────────────────────────────
 
@@ -25,14 +36,13 @@ function ChangeRow({
   approving,
 }: ChangeRowProps) {
   const neg = esDelta < 0;
-  const date = new Date(changedAt);
-  const dateStr = `${date.getDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][date.getMonth()]}`;
+  const dateStr = changedAt ? dLabel(changedAt.slice(0, 10)) : '';
 
   return (
     <div className="card chg">
       <div className="kv">
         <span>{cause}{itemName ? <small>{itemName}</small> : null}<small>{dateStr}</small></span>
-        <b className={neg ? 'neg' : 'pos'}>{neg ? '−' : '+'}{fmt(Math.abs(esDelta))}</b>
+        <b className={neg ? 'neg' : 'pos'}>{fmt(esDelta, true)}</b>
       </div>
       <div className="acts">
         <button className={'btn sm' + (approving ? ' off' : '')} onClick={onApprove} disabled={approving}>{approving ? '…' : 'Approve'}</button>
@@ -45,23 +55,19 @@ function ChangeRow({
 
 interface MonthSectionProps {
   plan: MonthlyPlan;
-  transactions: Transaction[];
 }
 
-function MonthSection({ plan, transactions }: MonthSectionProps) {
+function MonthSection({ plan }: MonthSectionProps) {
   const qc = useQueryClient();
   const { showToast } = useUIStore();
   const mk = plan.month_key;
-  const pending = pendingList(plan, transactions);
-  const currentES = approvedES(plan);
+  const pending = pendingOf(plan);
+  const currentES = plan.approved_es_paise ?? plan.start_es_paise;
 
   const approveMut = useMutation({
     mutationFn: (keys: string[]) => plans.approve(mk, keys),
     onSuccess: async (_, keys) => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ['plan', mk] }),
-        qc.invalidateQueries({ queryKey: ['plans'] }),
-      ]);
+      await invalidatePlan(qc, mk);
       showToast(`${keys.length} change(s) approved for ${mLabel(mk)}`);
     },
     onError: (error) => showToast(error instanceof Error ? error.message : "Approval failed. Please retry."),
@@ -96,7 +102,7 @@ function MonthSection({ plan, transactions }: MonthSectionProps) {
 // ─── Approved section ─────────────────────────────────────────────────────────
 
 function ApprovedSection({ plan }: { plan: MonthlyPlan }) {
-  const es = approvedES(plan);
+  const es = plan.approved_es_paise ?? plan.start_es_paise;
   return (
     <div className="card">
       <b>Approved ES for {mLabel(plan.month_key)}</b>
@@ -110,13 +116,11 @@ function ApprovedSection({ plan }: { plan: MonthlyPlan }) {
 
 interface ApprovalsViewProps {
   plans: MonthlyPlan[];
-  transactions: Transaction[];
   onBack: () => void;
 }
 
 export default function ApprovalsView({
   plans: allPlans,
-  transactions,
   onBack,
 }: ApprovalsViewProps) {
   // Only show months that have pending changes
@@ -135,7 +139,7 @@ export default function ApprovalsView({
       )}
 
       {plansWithPending.map((plan) => (
-        <MonthSection key={plan.id} plan={plan} transactions={transactions} />
+        <MonthSection key={plan.id} plan={plan} />
       ))}
       {currentMonthPlan && (
         <>
@@ -158,5 +162,5 @@ export function SavingApprovalsScreen() {
       {query.isPending ? <p className="none">Loading…</p> : <><p role="alert">{query.error instanceof Error ? query.error.message : 'Unable to load approvals'}</p><button className="btn" onClick={() => query.refetch()}>Retry</button></>}
     </div>
   );
-  return <ApprovalsView plans={query.data} transactions={[]} onBack={() => setSub(null)} />;
+  return <ApprovalsView plans={query.data} onBack={() => setSub(null)} />;
 }

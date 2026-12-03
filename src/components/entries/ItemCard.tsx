@@ -1,5 +1,5 @@
 import StatusInfo from './StatusInfo';
-import { fmt, short } from '../../lib/format';
+import { fmt } from '../../lib/format';
 import { useUIStore } from '../../store';
 import type { PlanItem } from '../../types';
 
@@ -19,11 +19,11 @@ function bottomLine(item: PlanItem): { left: string; right: string; rightNeg: bo
 
   if (item.kind === 'daily') {
     return {
-      left: item.today_can_paise >= 0
+      left: item.today_left_paise >= 0
         ? `Today you can spend ${fmt(item.today_can_paise)}`
-        : `Today you are ${fmt(-item.today_can_paise)} over`,
+        : `Today you are ${fmt(-item.today_left_paise)} over`,
       right: over
-        ? `${short(item.spent_paise - item.budget_paise)} over`
+        ? `${fmt(item.spent_paise - item.budget_paise)} over`
         : `${fmt(item.budget_paise - item.spent_paise)} total left`,
       rightNeg: over,
     };
@@ -33,7 +33,7 @@ function bottomLine(item: PlanItem): { left: string; right: string; rightNeg: bo
     return {
       left: `Reserved ${fmt(item.reserved_paise)}`,
       right: over
-        ? `${short(item.spent_paise - item.budget_paise)} over`
+        ? `${fmt(item.spent_paise - item.budget_paise)} over`
         : `${fmt(item.budget_paise - item.spent_paise)} total left`,
       rightNeg: over,
     };
@@ -43,7 +43,7 @@ function bottomLine(item: PlanItem): { left: string; right: string; rightNeg: bo
   return {
     left: `Can spend ${fmt(item.can_paise)}`,
     right: over
-      ? `${short(item.spent_paise - item.budget_paise)} over`
+      ? `${fmt(item.spent_paise - item.budget_paise)} over`
       : `${fmt(item.budget_paise - item.spent_paise)} total left`,
     rightNeg: over,
   };

@@ -4,6 +4,7 @@ import Sheet from '../../components/ui/Sheet';
 import { recurring, accounts, categories, plans } from '../../lib/api';
 import { useUIStore } from '../../store';
 import { today, mkOf } from '../../lib/format';
+import { paiseToRupeeStr, rupeeInputToPaise } from '../../lib/calc';
 import type { RecurringEntry, Account, Category, PlanItem } from '../../types';
 
 interface RecurringFormSheetProps {
@@ -26,7 +27,7 @@ export default function RecurringFormSheet({ open, onClose, entry }: RecurringFo
 
   const [type, setType] = useState<'expense' | 'income' | 'transfer'>(entry?.type ?? 'expense');
   const [name, setName] = useState(entry?.name ?? '');
-  const [amount, setAmount] = useState(entry ? String(entry.amount_paise / 100) : '');
+  const [amount, setAmount] = useState(entry ? paiseToRupeeStr(entry.amount_paise) : '');
   const [freq, setFreq] = useState<RecurringEntry['frequency']>(entry?.frequency ?? 'monthly');
   const [nextDate, setNextDate] = useState(entry?.next_due_date ?? today());
   const [accountId, setAccountId] = useState<string>(entry?.account_id ?? '');
@@ -65,7 +66,7 @@ export default function RecurringFormSheet({ open, onClose, entry }: RecurringFo
   async function handleSave() {
     setError('');
     if (!name.trim()) { setError('Name is required.'); return; }
-    const paise = Math.round(parseFloat(amount || '0') * 100);
+    const paise = rupeeInputToPaise(amount);
     if (!paise || paise <= 0) { setError('Enter a valid amount.'); return; }
     if (!accountId) { setError('Select an account.'); return; }
 

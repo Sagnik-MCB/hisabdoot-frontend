@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Shield } from '../ui';
 import { useUIStore } from '../../store';
-import { fmt, short, mLabel, today, mkOf } from '../../lib/format';
+import { fmt, mLabel, today, mkOf } from '../../lib/format';
+import OfflineBanner from './OfflineBanner';
+import { queryClient } from '../../store/queryClient';
+import { useSecurityStore, lockNow, requestUnlock, IDLE_LOCK_MS } from '../../store/security';
+import type { SettingsWithSecurity } from '../../lib/api';
 import type { MonthlyPlan } from '../../types';
 
 interface AppBarProps {
@@ -10,42 +14,34 @@ interface AppBarProps {
   onBellClick?: () => void;
 }
 
-const LOCK_TIMEOUT_SECS = 5 * 60;
+/** App-lock state from the settings cache (no extra fetch here). */
+function appLockOn(): boolean {
+  return !!queryClient.getQueryData<SettingsWithSecurity>(['settings'])?.app_lock;
+}
 
 export default function AppBar({ plan, unreadAlerts = 0, onBellClick }: AppBarProps) {
-  const { unlocked, setUnlocked, setAppLocked } = useUIStore();
-  const [countdown, setCountdown] = useState(LOCK_TIMEOUT_SECS);
-  const [tickStart, setTickStart] = useState<number | null>(null);
+  const unlocked = useUIStore((s) => s.unlocked);
+  const lastActivity = useSecurityStore((s) => s.lastActivity);
+  const [now, setNow] = useState(() => Date.now());
 
+  // Countdown to the 1-minute idle auto-lock (the lock itself is done by useAutoLock).
   useEffect(() => {
-    if (unlocked) {
-      setCountdown(LOCK_TIMEOUT_SECS);
-      setTickStart(Date.now());
-    } else {
-      setTickStart(null);
-    }
-  }, [unlocked]);
-
-  useEffect(() => {
-    if (!unlocked || tickStart === null) return;
-    const interval = setInterval(() => {
-      const elapsed = Math.floor((Date.now() - tickStart) / 1000);
-      const remaining = LOCK_TIMEOUT_SECS - elapsed;
-      if (remaining <= 0) {
-        setUnlocked(false);
-        setAppLocked(true);
-        clearInterval(interval);
-      } else {
-        setCountdown(remaining);
-      }
-    }, 1000);
+    if (!unlocked) return;
+    const interval = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(interval);
-  }, [unlocked, tickStart, setUnlocked, setAppLocked]);
+  }, [unlocked]);
+  const countdown = Math.ceil((IDLE_LOCK_MS - (now - lastActivity)) / 1000);
+
+  function toggleLock() {
+    // Locking needs nothing; showing hidden entries always goes through the unlock dialog.
+    if (unlocked) lockNow(appLockOn());
+    else requestUnlock({ reason: 'Unlock to show hidden entries.' }).catch(() => {});
+  }
 
   const mk = mkOf(today());
   const approvedESVal = plan ? (plan.approved_es_paise ?? plan.estimated_saving_paise) : null;
   const pendingCount = plan?.pending_changes?.length ?? 0;
-  const pendingDelta = plan?.pending_changes.reduce((sum, c) => sum + Number(c.new_value ?? 0), 0) ?? 0;
+  const pendingDelta = plan?.pending_changes.reduce((sum, c) => sum + c.es_delta_paise, 0) ?? 0;
   const openApprovals = () => useUIStore.getState().setSub('saving-approvals');
   const isShort = approvedESVal !== null && approvedESVal < 0;
   const hasPlan = !!plan;
@@ -58,10 +54,7 @@ export default function AppBar({ plan, unreadAlerts = 0, onBellClick }: AppBarPr
 
         <button
           className={'hbtn' + (unlocked ? ' on' : '')}
-          onClick={() => {
-            if (unlocked) { setUnlocked(false); setAppLocked(true); }
-            else { setUnlocked(true); setAppLocked(false); }
-          }}
+          onClick={toggleLock}
           aria-label={unlocked ? 'Lock hidden entries' : 'Show hidden entries'}
         >
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -95,7 +88,7 @@ export default function AppBar({ plan, unreadAlerts = 0, onBellClick }: AppBarPr
           <span>
             <small>Estimated saving{isShort ? ' · Shortfall' : ''} · {mLabel(mk)}</small>
             {approvedESVal !== null ? (
-              <strong id="esval">{short(approvedESVal)}</strong>
+              <strong id="esval">{fmt(approvedESVal)}</strong>
             ) : (
               <strong className="nyet">Not set up yet</strong>
             )}
@@ -110,6 +103,7 @@ export default function AppBar({ plan, unreadAlerts = 0, onBellClick }: AppBarPr
           )}
         </button>
       )}
+      <OfflineBanner />
     </header>
   );
 }

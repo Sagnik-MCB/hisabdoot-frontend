@@ -1,8 +1,10 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { transactions, categories, accounts, plans } from '../../lib/api';
+import { Preferences } from '@capacitor/preferences';
+import { transactions, categories, accounts, plans, isNetworkError as isApiNetworkError } from '../../lib/api';
 import { fmt, today, mkOf } from '../../lib/format';
-import { evalExpr, paiseToRupeeStr, forecastES } from '../../lib/calc';
+import { evalExpr, paiseToRupeeStr, previewEsDelta } from '../../lib/calc';
+import { invalidateMoney } from '../../lib/queryKeys';
 import { useUIStore } from '../../store';
 import { Sheet } from '../../components/ui';
 import type { Transaction, Category, Account, MonthlyPlan } from '../../types';
@@ -47,6 +49,35 @@ function defaultForm(defaultType: TxType, settings?: { last_choice_account_id?: 
     isOneOff: false,
   };
 }
+
+// ─── Draft persistence (HIS-13) ───────────────────────────────────────────────
+
+const DRAFT_KEY = 'hd.draft.new-entry';
+
+async function loadDraft(): Promise<Partial<FormState> | null> {
+  try {
+    const { value } = await Preferences.get({ key: DRAFT_KEY });
+    if (!value) return null;
+    const d = JSON.parse(value) as Partial<FormState>;
+    return d && typeof d === 'object' ? d : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveDraft(form: FormState): Promise<void> {
+  return Preferences.set({ key: DRAFT_KEY, value: JSON.stringify(form) }).catch(() => undefined);
+}
+
+function clearDraft(): Promise<void> {
+  return Preferences.remove({ key: DRAFT_KEY }).catch(() => undefined);
+}
+
+/** A draft is worth keeping once the user typed an amount or a note. */
+const hasDraftContent = (f: FormState) => f.expr.trim() !== '' || f.note.trim() !== '';
+
+/** Server unreachable: api.ts maps fetch failures to ApiError(0); raw fetch throws TypeError. */
+const isNetworkError = (e: unknown): boolean => isApiNetworkError(e) || e instanceof TypeError;
 
 // ─── Numpad ───────────────────────────────────────────────────────────────────
 
@@ -151,50 +182,21 @@ function CategoryChips({ cats, selected, txType, onSelect }: {
 function PreviewLine({
   form,
   plan,
-  allTxs,
   amountPaise,
 }: {
   form: FormState;
   plan: MonthlyPlan | null;
-  allTxs: Transaction[];
   amountPaise: number;
 }) {
-  if (!plan || amountPaise === 0 || form.type !== 'expense') return null;
+  if (!plan || amountPaise === 0 || form.type === 'transfer') return null;
+  if (mkOf(form.date) !== plan.month_key || plan.is_closed) return null;
 
-  const item = form.planItemId
-    ? plan.items.find((i) => i.id === form.planItemId)
+  const item = form.type === 'expense' && form.planItemId
+    ? plan.items.find((i) => i.id === form.planItemId) ?? null
     : null;
 
-  const newES = forecastES(plan, [
-    ...allTxs,
-    {
-      id: "preview",
-      date: form.date,
-      time: form.time,
-      type: 'expense',
-      amount_paise: amountPaise,
-      account_id: form.accountId || "",
-      account_name: '',
-      to_account_id: null,
-      to_account_name: null,
-      category_id: form.categoryId ? form.categoryId : null,
-      category_name: null,
-      category_icon: null,
-      subcategory_id: form.subcategoryId ? form.subcategoryId : null,
-      subcategory_name: null,
-      note: form.note || null,
-      contact_id: null,
-      contact_name: null,
-      plan_item_id: form.planItemId ? form.planItemId : null,
-      recurring_id: null,
-      is_hidden: form.isHidden,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    },
-  ]);
-
-  const currentES = forecastES(plan, allTxs);
-  const esDelta = newES - currentES;
+  // Server-engine rule for one entry (see previewEsDelta); stats come from the server plan.
+  const esDelta = previewEsDelta(form.type, amountPaise, item);
   const neg = esDelta < 0;
 
   return (
@@ -206,10 +208,10 @@ function PreviewLine({
       )}
       <span>
         Estimated saving change{' '}
-        <b style={{ color: neg ? 'var(--neg)' : 'var(--pos)' }}>
-          {neg ? '−' : '+'}{fmt(Math.abs(esDelta))}
+        <b style={{ color: neg ? 'var(--neg)' : esDelta > 0 ? 'var(--pos)' : undefined }}>
+          {fmt(esDelta, true)}
         </b>
-        {plan.pending_changes.length > 0 && ', to approve.'}
+        {esDelta !== 0 && ', to approve.'}
       </span>
     </div>
   );
@@ -238,14 +240,47 @@ export default function AddTransactionSheet({
 
   const [form, setForm] = useState<FormState>(() => defaultForm(defaultType));
   const [submitted, setSubmitted] = useState(false);
+  // Draft (new entries only): restored on open, autosaved while typing.
+  const [draftReady, setDraftReady] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false);
 
-  // Reset form when sheet opens
+  // Reset form when sheet opens, then restore any saved draft
   useEffect(() => {
-    if (open && !isEdit) {
-      setForm(defaultForm(defaultType));
-      setSubmitted(false);
+    if (!open || isEdit) {
+      setDraftReady(false);
+      return;
     }
+    let cancelled = false;
+    setForm(defaultForm(defaultType));
+    setSubmitted(false);
+    setDraftRestored(false);
+    setDraftReady(false);
+    loadDraft().then((draft) => {
+      if (cancelled) return;
+      if (draft) {
+        setForm({ ...defaultForm(defaultType), ...draft });
+        setDraftRestored(true);
+      }
+      setDraftReady(true);
+    });
+    return () => { cancelled = true; };
   }, [open, isEdit, defaultType]);
+
+  // Autosave the in-progress new entry
+  useEffect(() => {
+    if (!open || isEdit || !draftReady) return;
+    const t = setTimeout(() => {
+      void (hasDraftContent(form) ? saveDraft(form) : clearDraft());
+    }, 300);
+    return () => clearTimeout(t);
+  }, [form, open, isEdit, draftReady]);
+
+  const discardDraft = () => {
+    void clearDraft();
+    setForm(defaultForm(defaultType));
+    setDraftRestored(false);
+    setSubmitted(false);
+  };
 
   // ── Queries ──
   const catsQuery = useQuery<Category[]>({
@@ -301,7 +336,6 @@ export default function AddTransactionSheet({
   const cats = catsQuery.data ?? [];
   const accs = accsQuery.data ?? [];
   const plan = planQuery.data ?? null;
-  const allTxs: Transaction[] = [];
 
   const selectedCat = cats.find((c) => String(c.id) === form.categoryId);
   const hasSubs = (selectedCat?.subcategories?.length ?? 0) > 0;
@@ -315,9 +349,12 @@ export default function AddTransactionSheet({
   const createMut = useMutation({
     mutationFn: (data: Parameters<typeof transactions.create>[0]) =>
       transactions.create(data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['transactions'] });
-      qc.invalidateQueries({ queryKey: ['plan', mk] });
+    onSuccess: (_res, data) => {
+      if (!isEdit) {
+        setDraftReady(false);
+        void clearDraft();
+      }
+      void invalidateMoney(qc, mk, mkOf(data.date ?? todayDate));
       showToast('Transaction saved');
       onClose();
     },
@@ -326,9 +363,9 @@ export default function AddTransactionSheet({
   const updateMut = useMutation({
     mutationFn: ({ id, data }: { id: string; data: Partial<Transaction> }) =>
       transactions.update(id, data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['transactions'] });
-      qc.invalidateQueries({ queryKey: ['plan', mk] });
+    onSuccess: (_res, { data }) => {
+      const prevDate = txQuery.data?.date;
+      void invalidateMoney(qc, mk, mkOf(data.date ?? todayDate), ...(prevDate ? [mkOf(prevDate)] : []));
       showToast('Transaction updated');
       onClose();
     },
@@ -337,12 +374,15 @@ export default function AddTransactionSheet({
   const deleteMut = useMutation({
     mutationFn: (id: string) => transactions.delete(id),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['transactions'] });
-      qc.invalidateQueries({ queryKey: ['plan', mk] });
+      const prevDate = txQuery.data?.date;
+      void invalidateMoney(qc, mk, ...(prevDate ? [mkOf(prevDate)] : []));
       showToast('Transaction deleted');
       onClose();
     },
   });
+
+  // Latest save handler for the keyboard listener (avoids a stale form closure)
+  const saveRef = useRef<() => void>(() => {});
 
   // ── Keyboard handler ──
   const handleKeyboard = useCallback(
@@ -363,10 +403,9 @@ export default function AddTransactionSheet({
       } else if (key === 'Backspace') {
         setForm((f) => ({ ...f, expr: f.expr.slice(0, -1) }));
       } else if (key === 'Enter') {
-        handleSave();
+        saveRef.current();
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [open],
   );
 
@@ -402,6 +441,8 @@ export default function AddTransactionSheet({
     }
   };
 
+  useEffect(() => { saveRef.current = handleSave; });
+
   const handleDelete = () => {
     if (txId && confirm('Delete this transaction?')) {
       deleteMut.mutate(txId);
@@ -412,6 +453,8 @@ export default function AddTransactionSheet({
     setForm((f) => ({ ...f, [key]: val }));
 
   const isBusy = createMut.isPending || updateMut.isPending || deleteMut.isPending;
+  // networkMode 'online': offline mutations pause and resume when the network returns.
+  const isPaused = createMut.isPaused || updateMut.isPaused || deleteMut.isPaused;
 
   return (
     <Sheet
@@ -419,6 +462,13 @@ export default function AddTransactionSheet({
       onClose={onClose}
       title={isEdit ? 'Edit entry' : 'New entry'}
     >
+      {draftRestored && !isEdit && (
+        <div className="note" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <span>Unsaved entry restored.</span>
+          <button type="button" className="link" onClick={discardDraft}>Discard</button>
+        </div>
+      )}
+
       {/* Type selector */}
       <TypeSelector value={form.type} onChange={(t) => setF('type', t)} />
 
@@ -533,16 +583,28 @@ export default function AddTransactionSheet({
       )}
 
       {/* Preview */}
-      <PreviewLine form={form} plan={plan} allTxs={allTxs} amountPaise={amountPaise} />
+      <PreviewLine form={form} plan={plan} amountPaise={amountPaise} />
 
-      {/* API error */}
-      {(createMut.isError || updateMut.isError) && (
-        <p className="err">
-          {((createMut.error || updateMut.error) instanceof Error
-            ? (createMut.error || updateMut.error)!.message
-            : 'Failed to save.')}
-        </p>
-      )}
+      {/* API error: sheet stays open, entry stays in the draft, user can retry */}
+      {(createMut.isError || updateMut.isError || deleteMut.isError) && (() => {
+        const err = createMut.error || updateMut.error || deleteMut.error;
+        const msg = isNetworkError(err)
+          ? `Couldn't reach the server.${isEdit ? '' : ' Your entry is kept as a draft.'}`
+          : err instanceof Error ? err.message : 'Failed to save.';
+        return (
+          <div className="err" role="alert" style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'space-between' }}>
+            <span>{msg}</span>
+            <button
+              type="button"
+              className="btn sm"
+              disabled={isBusy}
+              onClick={() => (deleteMut.isError && txId ? deleteMut.mutate(txId) : handleSave())}
+            >
+              Retry
+            </button>
+          </div>
+        );
+      })()}
 
       {/* Edit-mode extras */}
       {isEdit && (
@@ -570,7 +632,7 @@ export default function AddTransactionSheet({
       {/* Save footer */}
       <div className="sfoot">
         <button type="button" className="btn wide" onClick={handleSave} disabled={isBusy}>
-          {isBusy ? 'Saving…' : isEdit ? 'Update' : 'Save'}
+          {isPaused ? 'Waiting for connection…' : isBusy ? 'Saving…' : isEdit ? 'Update' : 'Save'}
         </button>
       </div>
     </Sheet>

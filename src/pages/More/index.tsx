@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useUIStore } from '../../store';
-import { plans } from '../../lib/api';
+import { plans, auth } from '../../lib/api';
+import { useAuthStore } from '../../store/auth';
+import { Sheet } from '../../components/ui';
 import { today, mkOf } from '../../lib/format';
 import type { MonthlyPlan } from '../../types';
 
@@ -21,9 +24,9 @@ const MENU_ITEMS: MenuItem[] = [
   { id: 'pending-days', icon: '📅', title: 'Pending days', subtitle: 'Days waiting for confirmation' },
   { id: 'alerts', icon: '✅', title: 'Saving approvals', subtitle: 'Changes waiting for you' },
   { id: 'security', icon: '🔒', title: 'Security and privacy', subtitle: 'Lock, hidden entries, recovery key' },
-  { id: 'backup', icon: '☁️', title: 'Backup and restore', subtitle: 'Encrypted backup' },
+  { id: 'backup', icon: '☁️', title: 'Backup and restore', subtitle: 'Encrypted backup file' },
   { id: 'appearance', icon: '🌓', title: 'Appearance', subtitle: 'Light or dark' },
-  { id: 'about', icon: 'ℹ️', title: 'About', subtitle: 'Offline, no ads, no sign-up' },
+  { id: 'about', icon: 'ℹ️', title: 'About', subtitle: 'No ads, no tracking' },
 ];
 
 export default function More() {
@@ -42,6 +45,14 @@ export default function More() {
   });
 
   const pendingChanges = plan?.pending_changes?.length ?? 0;
+  const email = useAuthStore((s) => s.user?.email);
+  const [confirmLogout, setConfirmLogout] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  async function logout() {
+    setLoggingOut(true);
+    try { await auth.logout(); } finally { setLoggingOut(false); }
+  }
 
   return (
     <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '14px 16px 28px' }}>
@@ -78,6 +89,27 @@ export default function More() {
           );
         })}
       </div>
+
+      <div className="list" style={{ marginTop: 12 }}>
+        <button className="row" onClick={() => setConfirmLogout(true)}>
+          <span className="av">🚪</span>
+          <span className="mid">
+            <b className="neg">Log out</b>
+            <small>{email ? `Signed in as ${email}` : 'Sign out of this phone'}</small>
+          </span>
+          <span className="chev">›</span>
+        </button>
+      </div>
+
+      <Sheet open={confirmLogout} onClose={() => !loggingOut && setConfirmLogout(false)} title="Log out?">
+        <p className="muted">You will need your email and password to log in again. Your data stays safe on the server.</p>
+        <div className="acts">
+          <button className="btn ghost grow" onClick={() => setConfirmLogout(false)} disabled={loggingOut}>Cancel</button>
+          <button className="btn grow danger" style={{ background: 'var(--neg)', borderColor: 'var(--neg)', color: '#fff' }} onClick={logout} disabled={loggingOut}>
+            {loggingOut ? 'Logging out…' : 'Log out'}
+          </button>
+        </div>
+      </Sheet>
     </div>
   );
 }

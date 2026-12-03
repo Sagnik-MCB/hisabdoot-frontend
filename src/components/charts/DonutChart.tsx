@@ -3,6 +3,8 @@
  * viewBox="0 0 320 152"
  */
 
+import { fmt } from '../../lib/format';
+
 interface DonutRow {
   k: string;
   v: number[];
@@ -74,13 +76,8 @@ export default function DonutChart({ rows, hideAmounts = false, label }: DonutCh
     };
   });
 
-  function formatShort(v: number): string {
-    if (hideAmounts) return '•••';
-    const r = v / 100;
-    if (r >= 100000) return `₹${(r / 100000).toFixed(1)}L`;
-    if (r >= 1000) return `₹${(r / 1000).toFixed(0)}k`;
-    return `₹${Math.round(r)}`;
-  }
+  const amount = (v: number) => (hideAmounts ? '•••' : fmt(v));
+  const totalStr = amount(total);
 
   return (
     <div style={{ width: '100%' }}>
@@ -99,7 +96,9 @@ export default function DonutChart({ rows, hideAmounts = false, label }: DonutCh
             key={i}
             d={arcPath(cx, cy, outerR, s.startDeg, s.endDeg)}
             fill={s.color}
-          />
+          >
+            <title>{`${s.row.k}: ${amount(s.row.v[0] ?? 0)} (${(s.pct * 100).toFixed(0)}%)`}</title>
+          </path>
         ))}
         {/* Inner circle (hole) */}
         <circle cx={cx} cy={cy} r={innerR} fill="var(--card)" />
@@ -107,8 +106,8 @@ export default function DonutChart({ rows, hideAmounts = false, label }: DonutCh
         <text x={cx} y={cy - 4} textAnchor="middle" fontSize="9" fill="var(--mute)">
           Total
         </text>
-        <text x={cx} y={cy + 10} textAnchor="middle" fontSize="10" fontWeight="600" fill="var(--ink)">
-          {hideAmounts ? '•••' : formatShort(total)}
+        <text x={cx} y={cy + 10} textAnchor="middle" fontSize={totalStr.length > 10 ? 8 : 10} fontWeight="600" fill="var(--ink)">
+          {totalStr}
         </text>
 
         {/* Legend on the right */}
@@ -123,7 +122,7 @@ export default function DonutChart({ rows, hideAmounts = false, label }: DonutCh
                 {s.row.k.length > 14 ? s.row.k.slice(0, 14) + '…' : s.row.k}
               </text>
               <text x={W - 8} y={ly + 1} fontSize="10" fill="var(--mute)" textAnchor="end">
-                {hideAmounts ? pctStr : formatShort(s.row.v[0] ?? 0)}
+                {hideAmounts ? pctStr : amount(s.row.v[0] ?? 0)}
               </text>
             </g>
           );

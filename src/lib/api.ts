@@ -17,8 +17,13 @@ import type {
   ReportPeriod,
   ReportData,
 } from '../types';
+import { useAuthStore, type AuthUser } from '../store/auth';
+import { useUIStore } from '../store';
+import { queryClient } from '../store/queryClient';
+import { useSecurityStore, getUnlockToken, requestUnlock, resetSecurity } from '../store/security';
+import { encryptString, decryptString, type KeyBundle } from './crypto';
 
-const BASE = `${(import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')}/api/v1`;
+const BASE =`${(import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')}/api/v1`;
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -33,57 +38,119 @@ class ApiError extends Error {
   }
 }
 
-async function request<T>(
-  method: string,
-  path: string,
-  body?: unknown,
-  params?: Record<string, string | number | boolean | undefined>,
-): Promise<T> {
-  let url = BASE + path;
+type Params = Record<string, string | number | boolean | undefined>;
 
+/** Network failure (offline, DNS, CORS) surfaces as ApiError status 0 / 'network_error'. */
+export const isNetworkError = (e: unknown) => e instanceof ApiError && e.status === 0;
+
+function buildUrl(path: string, params?: Params): string {
+  let url = BASE + path;
   if (params) {
     const sp = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) {
-      if (v !== undefined && v !== null && v !== '') {
-        sp.set(k, String(v));
-      }
+      if (v !== undefined && v !== null && v !== '') sp.set(k, String(v));
     }
     const qs = sp.toString();
     if (qs) url += '?' + qs;
   }
+  return url;
+}
 
+async function errorFrom(res: Response): Promise<ApiError> {
+  let detail: unknown;
+  const text = await res.text().catch(() => '');
+  try { detail = JSON.parse(text); } catch { detail = text; }
+  const d = typeof detail === 'object' && detail !== null && 'detail' in detail ? (detail as { detail: unknown }).detail : undefined;
+  const msg = typeof d === 'string' ? d : Array.isArray(d) ? 'validation_error' : `HTTP ${res.status}`;
+  return new ApiError(res.status, msg, detail);
+}
+
+// Single-flight refresh: concurrent 401s share one /auth/refresh call.
+let refreshing: Promise<boolean> | null = null;
+function refreshSession(): Promise<boolean> {
+  if (!refreshing) {
+    refreshing = (async () => {
+      const rt = useAuthStore.getState().refreshToken;
+      if (!rt) return false;
+      try {
+        const res = await fetch(BASE + '/auth/refresh', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: rt }),
+        });
+        if (!res.ok) return false;
+        const t = (await res.json()) as { access_token: string; refresh_token: string };
+        await useAuthStore.getState().setTokens(t.access_token, t.refresh_token);
+        return true;
+      } catch {
+        return false;
+      }
+    })().finally(() => { refreshing = null; });
+  }
+  return refreshing;
+}
+
+/** Clear the local session (tokens, unlock state, cached data, UI). Does not call the server. */
+export async function clearSession() {
+  resetSecurity();
+  queryClient.clear();
+  useUIStore.getState().reset();
+  await useAuthStore.getState().clear();
+}
+
+interface SendOpts { auth?: boolean; retried?: boolean; unlockRetried?: boolean }
+
+const SESSION_ERRORS = new Set(['not_authenticated', 'token_expired', 'invalid_token', 'Not authenticated', 'Could not validate credentials']);
+const isSessionError = (code: string) => SESSION_ERRORS.has(code) || /token|authenticat/i.test(code);
+
+/** fetch with Bearer + X-Unlock, 401 → refresh once, 403 unlock_required → ask to unlock once. */
+async function send(method: string, url: string, body?: unknown, opts: SendOpts = {}): Promise<Response> {
   const headers: Record<string, string> = {};
-  let bodyStr: string | undefined;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const access = useAuthStore.getState().accessToken;
+  if (opts.auth !== false && access) headers['Authorization'] = `Bearer ${access}`;
+  const unlock = getUnlockToken();
+  if (opts.auth !== false && unlock) headers['X-Unlock'] = unlock;
 
-  if (body !== undefined) {
-    headers['Content-Type'] = 'application/json';
-    bodyStr = JSON.stringify(body);
+  let res: Response;
+  try {
+    res = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch (e) {
+    throw new ApiError(0, 'network_error', e instanceof Error ? e.message : String(e));
   }
+  if (res.ok || opts.auth === false) return res;
 
-  const res = await fetch(url, {
-    method,
-    headers,
-    body: bodyStr,
-    credentials: 'include',
-  });
-
-  if (!res.ok) {
-    let detail: unknown;
-    try {
-      detail = await res.json();
-    } catch {
-      detail = await res.text();
+  if (res.status === 401 && access) {
+    const err = await errorFrom(res.clone());
+    // Only session errors refresh/log out; e.g. invalid_credential = wrong app password, not a session problem.
+    if (isSessionError(err.message)) {
+      if (!opts.retried && (await refreshSession())) return send(method, url, body, { ...opts, retried: true });
+      await clearSession();
     }
-    const msg =
-      typeof detail === 'object' && detail !== null && 'detail' in detail
-        ? String((detail as { detail: unknown }).detail)
-        : `HTTP ${res.status}`;
-    throw new ApiError(res.status, msg, detail);
+    return res;
   }
 
-  if (res.status === 204) return undefined as T;
+  if (res.status === 403 && !opts.unlockRetried) {
+    const err = await errorFrom(res.clone());
+    if (err.message === 'unlock_required') {
+      useSecurityStore.setState({ unlockToken: null, unlockExpiresAt: 0 });
+      try {
+        await requestUnlock({ reason: 'Unlock to continue.' });
+      } catch {
+        return res;
+      }
+      return send(method, url, body, { ...opts, unlockRetried: true });
+    }
+  }
+  return res;
+}
 
-  return res.json() as Promise<T>;
+async function request<T>(method: string, path: string, body?: unknown, params?: Params, opts?: SendOpts): Promise<T> {
+  const res = await send(method, buildUrl(path, params), body, opts);
+  if (!res.ok) throw await errorFrom(res);
+  if (res.status === 204) return undefined as T;
+  const text = await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 const get = <T>(path: string, params?: Record<string, string | number | boolean | undefined>) =>
@@ -101,11 +168,46 @@ const del = <T = void>(path: string) => request<T>('DELETE', path);
 
 // Translate the wire contract at the API boundary; preserve UI field names.
 type Wire = Record<string, any>;
-const accountOut = (a: Wire): Account => ({...a, type: a.type === 'bank' ? 'savings' : a.type, balance_paise: a.balance, opening_paise: a.opening, icon: a.type === 'cash' ? '💵' : '🏦', color: '#086B55', is_active: true} as Account);
+// accountOut/planOut/itemOut adapters (HIS-19/HIS-12) use these helpers.
+import { accountTypeMeta } from './accountTypes';
+import { today as localToday, mkOf as monthKeyOf } from './format';
+const accountOut = (a: Wire): Account => { const t = accountTypeMeta(a.type); return {...a, type: t.value, balance_paise: a.balance, opening_paise: a.opening, icon: t.icon, color: t.color, is_active: a.active ?? a.is_active ?? true} as Account; };
 const categoryOut = (c: Wire): Category => ({...c, type: c.kind, subcategories: c.subs ?? [], color: '#086B55', is_active: true} as Category);
-const txBody = (d: Wire) => ({type:d.type, amt:d.amount_paise, date:d.date, time:d.time ?? undefined, acc:d.account_id, to_acc:d.to_account_id, cat:d.category_id, sub:d.subcategory_id, item_id:d.plan_item_id, rec_id:d.recurring_id, note:d.note ?? undefined, hidden:d.is_hidden});
+// ─── Hidden-field encryption (HIS-18) ───────────────────────────────────────
+/** Shown in place of an encrypted field when the data key is not in memory. */
+export const LOCKED_TEXT = 'Hidden';
+const dekNow = () => useSecurityStore.getState().dek;
+/** Encrypt `text` when hidden & the DEK is available → [plain, enc]. Undefined = leave unchanged on the server. */
+async function sealField(hidden: boolean | undefined, text: string | null | undefined): Promise<[string | null | undefined, string | null | undefined]> {
+  if (text === LOCKED_TEXT) return [undefined, undefined]; // placeholder, never overwrite the real value
+  let dek = dekNow();
+  if (hidden && !dek && text) {
+    // HD-11: never send plaintext for a hidden row. Get the data key first (password or biometric).
+    try {
+      await requestUnlock({ needDek: true, reason: 'Enter your app password to encrypt this hidden entry.' });
+    } catch {
+      throw new ApiError(428, 'Not saved: hidden entries need your app password to be encrypted.', { detail: 'dek_required' });
+    }
+    dek = dekNow();
+    if (!dek) throw new ApiError(428, 'Not saved: unlock with your app password to encrypt hidden entries.', { detail: 'dek_required' });
+  }
+  if (hidden && dek) return [null, text ? await encryptString(dek, text) : null];
+  if (hidden === false) return [text ?? undefined, null]; // unhide: store plaintext, drop ciphertext
+  return [text ?? undefined, undefined];
+}
+async function openField(enc: unknown, plain: unknown): Promise<string | null> {
+  if (typeof enc !== 'string' || !enc) return (plain as string | null) ?? null;
+  const dek = dekNow();
+  if (!dek) { if (getUnlockToken() && !useSecurityStore.getState().lockedSeen) useSecurityStore.setState({ lockedSeen: true }); return LOCKED_TEXT; }
+  try { return await decryptString(dek, enc); } catch { return LOCKED_TEXT; }
+}
+const txBody = async (d: Wire) => {
+  const [note, enc_note] = await sealField(d.is_hidden, d.note);
+  return {type:d.type, amt:d.amount_paise, date:d.date, time:d.time ?? undefined, acc:d.account_id, to_acc:d.to_account_id, cat:d.category_id, sub:d.subcategory_id, item_id:d.plan_item_id, rec_id:d.recurring_id, note, enc_note, hidden:d.is_hidden};
+};
 async function txOut(rows: Wire[]): Promise<Transaction[]> {
   const [aa, cc] = await Promise.all([accounts.list(), categories.list()]);
+  rows = await Promise.all(rows.map(async (t) => (t.enc_note ? { ...t, note: await openField(t.enc_note, t.note) } : t)));
   return rows.map(t => { const c = cc.find(c=>c.id===t.cat); return {...t, amount_paise:t.amt, account_id:t.acc, account_name:aa.find(a=>a.id===t.acc)?.name ?? '', to_account_id:t.to_acc, to_account_name:aa.find(a=>a.id===t.to_acc)?.name ?? null, category_id:t.cat, category_name:c?.name ?? null, category_icon:c?.icon ?? null, subcategory_id:t.sub, subcategory_name:c?.subcategories.find(s=>s.id===t.sub)?.name ?? null, plan_item_id:t.item_id, recurring_id:t.rec_id, is_hidden:t.hidden, contact_id:null, contact_name:null} as Transaction; });
 }
 export const accounts = {
@@ -113,6 +215,8 @@ export const accounts = {
   create: async (d: {name:string; type:Account['type']; balance_paise:number; icon:string; color:string}) => accountOut(await post<Wire>('/accounts',{name:d.name,type:d.type,opening:d.balance_paise})),
   update: async (id:string,d:Partial<Account>) => accountOut(await put<Wire>(`/accounts/${id}`,{name:d.name,type:d.type,opening:d.opening_paise})),
   delete: (id:string) => del(`/accounts/${id}`),
+  /** Archive (false) / restore (true): PATCH /accounts/{id} {active}. */
+  setActive: async (id:string, active:boolean) => accountOut(await patch<Wire>(`/accounts/${id}`,{active})),
 };
 export const categories = {
   list: async () => (await get<Wire[]>('/categories')).map(categoryOut),
@@ -126,29 +230,47 @@ export const categories = {
 export const transactions = {
   list: async (f?:TransactionFilters) => txOut(await get<Wire[]>('/transactions',{from_date:f?.from,to_date:f?.to,type:f?.type,acc:f?.account_id,cat:f?.category_id,text:f?.search,inc_hidden:f?.is_hidden})),
   get: async (id:string) => (await txOut([await get<Wire>(`/transactions/${id}`)]))[0],
-  create: async (d:Partial<Transaction>) => (await txOut([await post<Wire>('/transactions',txBody(d))]))[0],
-  update: async (id:string,d:Partial<Transaction>) => (await txOut([await put<Wire>(`/transactions/${id}`,txBody(d))]))[0],
+  create: async (d:Partial<Transaction>) => (await txOut([await post<Wire>('/transactions',await txBody(d))]))[0],
+  update: async (id:string,d:Partial<Transaction>) => (await txOut([await put<Wire>(`/transactions/${id}`,await txBody(d))]))[0],
   delete: (id:string) => del(`/transactions/${id}`),
 };
 
 // ─── Plans ───────────────────────────────────────────────────────────────────
 
 const itemBody = (d: Wire) => ({name:d.name,E:d.budget_paise,type:d.kind==='reserve'?'occasional':d.kind,done:d.is_done});
-const itemOut = (i: Wire): PlanItem => ({...i,kind:i.type==='occasional'?'reserve':i.type,budget_paise:i.E,spent_paise:i.spent,reserved_paise:i.remaining,can_paise:i.can,today_can_paise:i.can,daily_limit_paise:i.limit,today_spent_paise:i.today_spent,forecast_paise:i.forecast,spent_ratio:i.pct,is_done:i.done,transactions_count:0} as PlanItem);
+const itemOut = (i: Wire): PlanItem => ({...i,kind:i.type==='occasional'?'reserve':i.type,budget_paise:i.E,spent_paise:i.spent,reserved_paise:i.remaining,can_paise:i.can,today_can_paise:i.can,daily_limit_paise:i.limit,today_left_paise:i.today_left ?? 0,forecast_over:!!i.forecast_over,today_spent_paise:i.today_spent,forecast_paise:i.forecast,spent_ratio:i.pct,is_done:i.done,transactions_count:0} as PlanItem);
 async function planOut(p: Wire): Promise<MonthlyPlan> {
   const items: PlanItem[] = p.items.map(itemOut);
   const pending = await get<Wire[]>(`/plans/${p.month_key}/pending`);
   const days = new Date(Number(p.month_key.slice(0,4)),Number(p.month_key.slice(5)),0).getDate();
-  const today = new Date(); const elapsed = p.month_key === today.toISOString().slice(0,7) ? today.getDate() : p.month_key < today.toISOString().slice(0,7) ? days : 0;
-  return {...p,items,income_paise:p.M,total_budget_paise:items.reduce((n,i)=>n+i.budget_paise,0),total_spent_paise:items.reduce((n,i)=>n+i.spent_paise,0),estimated_saving_paise:p.formula_es,forecast_saving_paise:p.forecast_es,approved_es_paise:p.approved_es,actual_saving_paise:p.closed_actual,is_closed:!!p.closed_date,closed_at:p.closed_date,pending_changes:pending.map(c=>({...c,id:c.key,plan_id:p.id,item_id:null,item_name:c.item,field:'estimated_saving',old_value:'0',new_value:String(c.amt),changed_at:c.date})),exceeded:p.exceeded.map((e:Wire)=>({...e,item_name:e.name,over_paise:e.over,budget_paise:e.before,spent_paise:e.after})),days_in_month:days,days_elapsed:elapsed,days_remaining:days-elapsed} as MonthlyPlan;
+  const td = localToday(); const curMk = monthKeyOf(td); const elapsed = p.month_key === curMk ? Number(td.slice(8,10)) : p.month_key < curMk ? days : 0;
+  // Saving when the plan was saved = server start_es = M − Σ original estimates (plan_e).
+  const startEs = p.closed_start_es ?? p.start_es ?? (p.M - (p.items as Wire[]).reduce((n,i)=>n+(i.plan_e ?? 0),0));
+  return {...p,items,created_at:p.created_at ?? p.saved_at,income_paise:p.M,total_budget_paise:items.reduce((n,i)=>n+i.budget_paise,0),total_spent_paise:p.closed_actual ?? items.reduce((n,i)=>n+i.spent_paise,0),estimated_saving_paise:p.formula_es,forecast_saving_paise:p.forecast_es,approved_es_paise:p.approved_es,start_es_paise:startEs,actual_saving_paise:p.closed_end_es ?? null,is_closed:!!p.closed_date,closed_at:p.closed_date,pending_changes:pending.map(c=>({...c,id:c.key,plan_id:p.id,item_id:null,item_name:c.item,field:'estimated_saving',old_value:'0',new_value:String(c.amt),es_delta_paise:c.amt,changed_at:c.date})),exceeded:p.exceeded.map((e:Wire)=>({...e,item_name:e.name,over_paise:e.over,budget_paise:e.before,spent_paise:e.after})),days_in_month:days,days_elapsed:elapsed,days_remaining:days-elapsed} as MonthlyPlan;
+}
+// Hidden plan items (HIS-18): encrypt name/note on save, decrypt on read (wrappers around itemBody/itemOut).
+async function itemBodyEnc(d: Wire) {
+  const b: Wire = itemBody(d);
+  const hidden: boolean | undefined = d.hidden ?? d.is_hidden;
+  if (hidden === undefined) return b;
+  const [name, enc_name] = await sealField(hidden, d.name);
+  const [note, enc_note] = await sealField(hidden, d.note);
+  return { ...b, hidden, name: name === null ? 'Hidden item' : name, enc_name, note, enc_note };
+}
+async function itemDec<T extends Wire>(i: T): Promise<T> {
+  if (!i.enc_name && !i.enc_note) return i;
+  return { ...i, name: i.enc_name ? await openField(i.enc_name, i.name) : i.name, note: i.enc_note ? await openField(i.enc_note, i.note) : i.note };
+}
+async function planDec(p: MonthlyPlan): Promise<MonthlyPlan> {
+  return { ...p, items: await Promise.all(p.items.map(itemDec)) };
 }
 export const plans = {
-  list: async () => Promise.all((await get<Wire[]>('/plans')).map(planOut)),
-  get: async (mk:string) => planOut(await get<Wire>(`/plans/${mk}`)),
+  list: async () => Promise.all((await Promise.all((await get<Wire[]>('/plans')).map(planOut))).map(planDec)),
+  get: async (mk:string) => planDec(await planOut(await get<Wire>(`/plans/${mk}`))),
   create: async (d:{month_key:string;income_paise:number;items?:Array<{name:string;kind:PlanItem['kind'];budget_paise:number;category_id?:string;subcategory_id?:string;note?:string}>}) => planOut(await post<Wire>('/plans',{month_key:d.month_key,M:d.income_paise,items:(d.items??[]).map(itemBody)})),
   update: async (mk:string,d:{income_paise?:number}) => planOut(await patch<Wire>(`/plans/${mk}`,{M:d.income_paise})),
-  addItem: async (mk:string,d:Partial<PlanItem>) => itemOut(await post<Wire>(`/plans/${mk}/items`,itemBody(d))),
-  updateItem: async (mk:string,id:string,d:Partial<PlanItem>) => itemOut(await put<Wire>(`/plans/${mk}/items/${id}`,itemBody(d))),
+  addItem: async (mk:string,d:Partial<PlanItem>) => itemDec(itemOut(await post<Wire>(`/plans/${mk}/items`,await itemBodyEnc(d)))),
+  updateItem: async (mk:string,id:string,d:Partial<PlanItem>) => itemDec(itemOut(await put<Wire>(`/plans/${mk}/items/${id}`,await itemBodyEnc(d)))),
   toggleDone: (mk:string,id:string) => post(`/plans/${mk}/items/${id}/toggle-done`),
   removeItem: (mk:string,id:string) => del(`/plans/${mk}/items/${id}`),
   getPending: (mk:string) => get<Wire[]>(`/plans/${mk}/pending`),
@@ -172,63 +294,82 @@ export const contacts = {
   delete: (id:string) => del(`/contacts/${id}`),
   recordShare: (id:string,d:{period:string;pages?:number}) => post(`/contacts/${id}/share?`+new URLSearchParams({period:d.period,pages:String(d.pages??6)})),
 };
-const settingsOut = (s:Wire):AppSettings => ({...s,reminder:{enabled:s.rem_count>0,time:s.rem_start,days:[0,1,2,3,4,5,6]},security:{lock_enabled:s.app_lock,pattern_set:s.has_pattern,lock_timeout_minutes:0,recovery_key_set:false},last_choice_account_id:s.last_choice?.acc??null,last_choice_category_id:s.last_choice?.cat??null} as AppSettings);
+/** Security flags from GET /settings (Sprint 1 contract). */
+export interface SecurityFlags {
+  app_lock: boolean;
+  finger: boolean;
+  face: boolean;
+  has_password: boolean;
+  has_pattern: boolean;
+  has_recovery: boolean;
+  bio_enabled: boolean;
+  has_keys: boolean;
+  onboarded: boolean;
+}
+export type SettingsWithSecurity = AppSettings & SecurityFlags;
+export interface KeysPut { kdf_iter: number; salt_pw: string | null; wrapped_dek_pw: string | null; salt_rk: string | null; wrapped_dek_rk: string | null; }
+export interface KeysOut { kdf_iter: number | null; salt_pw: string | null; wrapped_dek_pw: string | null; salt_rk: string | null; wrapped_dek_rk: string | null; }
+export interface UnlockOut { unlock_token: string; expires_in: number; }
+export type UnlockMethod = 'password' | 'pattern' | 'bio';
+
+const settingsOut = (s:Wire):SettingsWithSecurity => ({...s,app_lock:!!s.app_lock,finger:!!s.finger,face:!!s.face,has_password:!!s.has_password,has_pattern:!!s.has_pattern,has_recovery:s.has_recovery ?? true,bio_enabled:!!s.bio_enabled,has_keys:!!s.has_keys,onboarded:s.onboarded!==false,reminder:{enabled:s.rem_count>0,time:s.rem_start,days:[0,1,2,3,4,5,6]},security:{lock_enabled:!!s.app_lock,pattern_set:!!s.has_pattern,lock_timeout_minutes:1,recovery_key_set:!!s.has_recovery},last_choice_account_id:s.last_choice?.acc??null,last_choice_category_id:s.last_choice?.cat??null} as SettingsWithSecurity);
 export const settings = {
   get: async () => settingsOut(await get<Wire>('/settings')),
   setTheme: (theme:AppSettings['theme']) => patch('/settings/theme?'+new URLSearchParams({theme})),
   updateReminders: (d:AppSettings['reminder']) => patch('/settings/reminders',{rem_count:d.enabled?1:0,rem_start:d.time}),
-  updateSecurity: (d:Partial<AppSettings['security']>) => patch('/settings/security',{app_lock:d.lock_enabled}),
-  changePassword: (d:{current_password:string;new_password:string}) => post<{ok:boolean}>('/settings/change-password',d),
-  resetPassword: (d:{recovery_key:string;new_password:string}) => post("/settings/reset-password",d),
-  setPattern: (d:{pattern:string}) => post<{ok:boolean}>('/settings/set-pattern',d),
-  newRecoveryKey: async () => ({recovery_key:(await post<{key:string}>('/settings/new-recovery-key')).key}),
-  unlock: (d:{pattern?:string;password?:string;recovery_key?:string}) => post('/settings/unlock',{credential:d.password??d.pattern??d.recovery_key,type:d.password!==undefined?'password':d.pattern!==undefined?'pattern':'recovery'}),
+  /** PATCH /settings/security — unlock required (HD-10). */
+  updateSecurity: (d:{app_lock?:boolean;finger?:boolean;face?:boolean}) => patch<Wire>('/settings/security',d),
+  /** Unlock with password / pattern (digits 1–9) / bio secret → unlock token. */
+  unlock: (method:UnlockMethod, credential:string) => post<UnlockOut>('/settings/unlock',{method,credential}),
+  onboard: async (d:{password:string;pattern?:string|null}) => { const r = await post<Wire>('/settings/onboard',{password:d.password,pattern:d.pattern||undefined}); return {settings:settingsOut(r),unlock_token:r.unlock_token as string,expires_in:(r.expires_in as number|undefined) ?? 600}; },
+  changePassword: (d:{current_password:string;new_password:string}) => post<void>('/settings/change-password',d),
+  setPattern: (pattern:string|null) => post<void>('/settings/set-pattern',{pattern}),
+  resetPassword: (d:{recovery_key:string;new_password:string}) => post<{unlock_token:string;new_recovery_key:string;expires_in?:number}>('/settings/reset-password',d),
+  recoveryInitial: () => post<{key:string}>('/settings/recovery-key/initial'),
+  recoveryPrepare: () => post<{key:string;prepare_id:string}>('/settings/recovery-key/prepare'),
+  recoveryCommit: (prepare_id:string) => post<void>('/settings/recovery-key/commit',{prepare_id}),
+  getKeys: () => get<KeysOut>('/settings/keys'),
+  putKeys: (k:KeyBundle|KeysPut) => put<void>('/settings/keys',k),
+  bioEnable: (secret:string) => post<void>('/settings/bio',{secret}),
+  bioDisable: () => del('/settings/bio'),
   updateDays: (d:{work_days:number[]}) => patch('/settings/days',d),
   updateLastChoice: (d:{last_choice_account_id?:string;last_choice_category_id?:string}) => patch('/settings/last-choice',{acc:d.last_choice_account_id,cat:d.last_choice_category_id}),
-  onboard: async (d:{password:string}) => settingsOut(await post<Wire>('/settings/onboard',d)),
 };
+
+// ─── Auth (login session) ────────────────────────────────────────────────────
+
+interface SessionOut { access_token: string; refresh_token: string; user: AuthUser; }
+export const auth = {
+  register: async (email:string, password:string) => { const s = await request<SessionOut>('POST','/auth/register',{email:email.trim().toLowerCase(),password},undefined,{auth:false}); await useAuthStore.getState().setSession(s); return s.user; },
+  login: async (email:string, password:string) => { const s = await request<SessionOut>('POST','/auth/login',{email:email.trim().toLowerCase(),password},undefined,{auth:false}); await useAuthStore.getState().setSession(s); return s.user; },
+  refresh: () => refreshSession(),
+  me: async () => { const u = await get<AuthUser>('/auth/me'); await useAuthStore.getState().setUser(u); return u; },
+  /** Revoke the refresh token on the server (best effort), then clear everything locally. */
+  logout: async () => {
+    const rt = useAuthStore.getState().refreshToken;
+    if (rt) { try { await request<void>('POST','/auth/logout',{refresh_token:rt},undefined,{auth:false}); } catch { /* offline: still log out locally */ } }
+    await clearSession();
+  },
+};
+
+/** HD-07: hidden entries only when the user turned it on in report options AND the app is unlocked. */
+const reportIncHidden = () => useUIStore.getState().reportIncHidden && !!getUnlockToken();
 export const reports = {
   getData: async (d:{period:ReportPeriod;from?:string;to?:string;account_id?:string;category_id?:string}):Promise<ReportData> => {
-    const r=await post<Wire>('/reports/data',{kind:d.period==='custom'?'custom':'month',from_date:d.from,to_date:d.to});
-    const rows=(a:Wire[])=>a.map(x=>({label:x.k,value:x.v.reduce((n:number,v:number)=>n+v,0),color:x.c}));
-    return {...r,period:d.period,from:r.from_date,to:r.to_date,total_income_paise:r.inc,total_expense_paise:r.exp,net_paise:r.bal,by_category:rows(r.cats),by_month:rows(r.trend),by_account:rows(r.accts),top_transactions:await txOut(r.transactions??[])};
+    const inc_hidden = reportIncHidden();
+    const r=await post<Wire>('/reports/data',{kind:d.period==='custom'?'custom':'month',from_date:d.from,to_date:d.to,inc_hidden});
+    const rows=(a:Wire[]|null|undefined)=>(a??[]).map(x=>({label:x.k,value:(x.v??[]).reduce((n:number,v:number)=>n+v,0),color:x.c}));
+    return {...r,period:d.period,from:r.from_date,to:r.to_date,total_income_paise:r.inc,total_expense_paise:r.exp,net_paise:r.bal,by_category:rows(r.cats),expense_trend:rows(r.trend),by_account:rows(r.accts),top_transactions:await txOut(r.transactions??[]),inc_hidden,rate:r.rate,omitted:r.omitted,ive:r.ive,daily:r.daily,trend:r.trend,cats:r.cats,accts:r.accts,budget:r.budget};
   },
-  getHtml: async (d:{period:ReportPeriod;from?:string;to?:string}) => {const res=await fetch(BASE+'/reports/html',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'custom',from_date:d.from,to_date:d.to})});if(!res.ok)throw new ApiError(res.status,'Report failed');return {html:await res.text()};},
+  getHtml: async (d:{period:ReportPeriod;from?:string;to?:string}) => {const res=await send('POST',BASE+'/reports/html',{kind:'custom',from_date:d.from,to_date:d.to,inc_hidden:reportIncHidden()});if(!res.ok)throw await errorFrom(res);return {html:await res.text()};},
 };
 
 // ─── Backup ───────────────────────────────────────────────────────────────────
+// Server returns/accepts plain JSON (unlock required); the .hdbak wrapper is encrypted client-side.
 
 export const backup = {
-  export: async (): Promise<Blob> => {
-    const res = await fetch(`${BASE}/backup/export`, {
-      method: 'POST',
-      credentials: 'include',
-    });
-    if (!res.ok) {
-      throw new ApiError(res.status, `Export failed: HTTP ${res.status}`);
-    }
-    return res.blob();
-  },
-
-  import: async (file: File): Promise<{ ok: boolean; message: string }> => {
-    const form = JSON.parse(await file.text());
-    const res = await fetch(`${BASE}/backup/import`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(form),
-    });
-    if (!res.ok) {
-      let detail: unknown;
-      try { detail = await res.json(); } catch { detail = await res.text(); }
-      const msg =
-        typeof detail === 'object' && detail !== null && 'detail' in detail
-          ? String((detail as { detail: unknown }).detail)
-          : `HTTP ${res.status}`;
-      throw new ApiError(res.status, msg, detail);
-    }
-    return res.json();
-  },
+  export: () => post<Wire>('/backup/export'),
+  import: (data: unknown) => post<Wire | undefined>('/backup/import', data),
 };
 
 export { ApiError };

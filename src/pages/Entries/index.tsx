@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { transactions, categories, accounts } from '../../lib/api';
-import { fmt, dFull, today, mkOf, addMonth } from '../../lib/format';
+import { fmt, dFull, today, mkOf, addMonth, addDays } from '../../lib/format';
+import { rupeeInputToPaise } from '../../lib/calc';
 import { useUIStore } from '../../store';
 import TransactionRow from '../../components/entries/TransactionRow';
 import type { Transaction, TransactionFilters, Category, Account } from '../../types';
@@ -23,9 +24,7 @@ function groupByDate(txs: Transaction[]): { date: string; items: Transaction[] }
 
 function dateHeading(date: string, todayDate: string): string {
   if (date === todayDate) return 'Today';
-  const yesterday = new Date(todayDate + 'T00:00:00');
-  yesterday.setDate(yesterday.getDate() - 1);
-  if (date === yesterday.toISOString().slice(0, 10)) return 'Yesterday';
+  if (date === addDays(todayDate, -1)) return 'Yesterday';
   return dFull(date);
 }
 
@@ -175,11 +174,11 @@ export default function Entries() {
   const filtered = useMemo(() => {
     let list = allTxs;
     if (filters.min_amount) {
-      const minP = parseFloat(filters.min_amount) * 100;
+      const minP = rupeeInputToPaise(filters.min_amount);
       list = list.filter((tx) => tx.amount_paise >= minP);
     }
     if (filters.max_amount) {
-      const maxP = parseFloat(filters.max_amount) * 100;
+      const maxP = rupeeInputToPaise(filters.max_amount);
       list = list.filter((tx) => tx.amount_paise <= maxP);
     }
     return list;
