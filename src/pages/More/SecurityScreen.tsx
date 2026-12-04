@@ -110,7 +110,7 @@ export default function SecurityScreen() {
         <button className="hbtn" onClick={() => setSub(null)} aria-label="Back">‹</button>
         <h2 style={{ flex: 1, fontSize: 20, fontWeight: 800, margin: 0 }}>Security and privacy</h2>
       </div>
-      <div className="card tint">
+      <div className="card tint" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12 }}>
         <b>{unlocked ? 'Hidden entries are visible' : 'Hidden entries are locked'}</b>
         {unlocked && !hasDek && (
           <>
