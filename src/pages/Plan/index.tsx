@@ -15,8 +15,7 @@ import {
   rupeeInputToPaise,
   paiseToRupeeStr,
 } from '../../lib/calc';
-import { Numpad } from '../../components/ui';
-import { exprToPaise } from '../../lib/amountExpr';
+import { entryErrorMessage } from '../../lib/entryErrors';
 import { useUIStore } from '../../store';
 import ItemCard from '../../components/entries/ItemCard';
 import ItemFormSheet from './ItemFormSheet';
@@ -37,6 +36,24 @@ interface EstimateRow {
   name: string;
   budgetRupees: string;
   kind: PlanItem['kind'];
+  due: string;
+}
+
+const blankRow = (): EstimateRow => ({ id: crypto.randomUUID(), name: '', budgetRupees: '', kind: 'reserve', due: '' });
+
+/** HIS-29: a row is empty (ignored), complete, or has a problem the user must fix. */
+function rowProblem(r: EstimateRow): string | null {
+  const named = !!r.name.trim();
+  const paise = rupeeInputToPaise(r.budgetRupees);
+  if (!named && !r.budgetRupees.trim()) return null;
+  if (!named) return 'Give this item a name.';
+  if (r.name.trim().length > 60) return 'Name is at most 60 characters.';
+  if (paise <= 0) return 'The estimate must be above zero.';
+  if (r.kind === 'fixed') {
+    const d = Number(r.due);
+    if (!Number.isInteger(d) || d < 1 || d > 31) return 'Enter the due day (1–31).';
+  }
+  return null;
 }
 
 interface CreatePlanFormProps {
@@ -47,15 +64,22 @@ interface CreatePlanFormProps {
 
 function CreatePlanForm({ monthKey, previousPlan, onCreated }: CreatePlanFormProps) {
   const qc = useQueryClient();
-  const { showToast } = useUIStore();
-  const [inHandExpr, setInHandExpr] = useState('');
-  const [rows, setRows] = useState<EstimateRow[]>([
-    { id: crypto.randomUUID(), name: '', budgetRupees: '', kind: 'reserve' },
-  ]);
+  const { showToast, setTab, setSub } = useUIStore();
+  const [rows, setRows] = useState<EstimateRow[]>([blankRow()]);
   const [submitted, setSubmitted] = useState(false);
 
-  const inHandPaise = exprToPaise(inHandExpr);
-  const rowPaises = rows.map((r) => rupeeInputToPaise(r.budgetRupees));
+  // Decision 05 Dec 2026: money in hand = all accounts when the month starts (no free entry).
+  const moneyQuery = useQuery({
+    queryKey: ['money-in-hand', monthKey],
+    queryFn: () => plansApi.moneyInHand(monthKey),
+    refetchOnMount: 'always',
+  });
+  const inHandPaise = moneyQuery.data ?? 0;
+
+  const filled = rows.filter((r) => r.name.trim() || r.budgetRupees.trim());
+  const problems = rows.map(rowProblem);
+  const hasProblem = problems.some(Boolean);
+  const rowPaises = filled.map((r) => rupeeInputToPaise(r.budgetRupees));
   const totalEstimates = rowPaises.reduce((s, v) => s + v, 0);
   const saving = previewSaving(inHandPaise, rowPaises);
   const saveNeg = saving < 0;
@@ -68,34 +92,35 @@ function CreatePlanForm({ monthKey, previousPlan, onCreated }: CreatePlanFormPro
       showToast(`${mLabel(monthKey)} plan created`);
       onCreated();
     },
+    onError: () => { void moneyQuery.refetch(); },
   });
 
   const handleSave = (force = false) => {
     setSubmitted(true);
-    if (inHandPaise === 0) return;
-    // Check if any row has name but no budget or vice versa
-    const validRows = rows.filter((r) => r.name.trim() && rupeeInputToPaise(r.budgetRupees) > 0);
+    if (!moneyQuery.isSuccess || hasProblem) return;
     if (!force && saveNeg) return; // show shortfall warning first
-
     createMut.mutate({
       month_key: monthKey,
       income_paise: inHandPaise,
-      items: validRows.map((r) => ({
+      items: filled.map((r) => ({
         name: r.name.trim(),
         kind: r.kind,
         budget_paise: rupeeInputToPaise(r.budgetRupees),
+        due: r.kind === 'fixed' ? Number(r.due) : null,
       })),
     });
   };
 
-  const addRow = () =>
-    setRows((r) => [
-      ...r,
-      { id: crypto.randomUUID(), name: '', budgetRupees: '', kind: 'reserve' },
-    ]);
+  const copyLast = () => {
+    if (!previousPlan) return;
+    setRows(previousPlan.items.filter((i) => !i.removed).map((item) => ({
+      id: crypto.randomUUID(), name: item.name, budgetRupees: paiseToRupeeStr(item.budget_paise),
+      kind: item.kind, due: item.kind === 'fixed' && item.due ? String(item.due) : '',
+    })));
+  };
 
   const removeRow = (id: string) =>
-    setRows((r) => r.filter((row) => row.id !== id));
+    setRows((r) => (r.length > 1 ? r.filter((row) => row.id !== id) : [blankRow()]));
 
   const updateRow = (id: string, key: keyof EstimateRow, val: string) =>
     setRows((r) => r.map((row) => (row.id === id ? { ...row, [key]: val } : row)));
@@ -103,22 +128,27 @@ function CreatePlanForm({ monthKey, previousPlan, onCreated }: CreatePlanFormPro
   return (
     <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '14px 16px 28px' }}>
       <div className="ph"><h2>Plan {mLabel(monthKey)}</h2></div>
+      <p className="muted">Entries for {mLabel(monthKey)} can be added once this plan is saved.</p>
 
-      <small style={{ display: 'block', color: 'var(--mute)', fontSize: 12, padding: '0 0 2px' }}>Total money in hand now (₹)</small>
-      <Numpad
-        expr={inHandExpr}
-        txType="income"
-        onChange={setInHandExpr}
-        onConfirm={() => {}}
-      />
-      <p className="muted" style={{ marginTop: 6 }}>Count only money you hold now. Unpaid card dues go in the list as an item.</p>
-      {submitted && inHandPaise === 0 && <p className="err">Enter the total amount you have available.</p>}
+      <div className="card tint">
+        <div className="kv">
+          <span>Money in hand<small>All your accounts on 1 {mLabel(monthKey)}</small></span>
+          <b>{moneyQuery.isSuccess ? fmt(inHandPaise) : moneyQuery.isError ? '—' : '…'}</b>
+        </div>
+        <p className="muted" style={{ marginTop: 6 }}>
+          Comes from your account balances. If it is wrong, correct the balances first.{' '}
+          <button className="link" onClick={() => { setTab('more'); setSub('accounts'); }}>Open Accounts</button>
+        </p>
+        {moneyQuery.isError && (
+          <p className="err">Couldn't load your balances. <button className="link" onClick={() => moneyQuery.refetch()}>Retry</button></p>
+        )}
+      </div>
 
       <div className="sh">
         <h3>Estimate list</h3>
         <span>
           {previousPlan && (
-            <button className="btn sm ghost" onClick={() => setRows(previousPlan.items.map((item) => ({ id: crypto.randomUUID(), name: item.name, budgetRupees: paiseToRupeeStr(item.budget_paise), kind: item.kind })))}>
+            <button className="btn sm ghost" onClick={copyLast}>
               Copy {mLabel(addMonth(monthKey, -1))}
             </button>
           )}
@@ -126,15 +156,15 @@ function CreatePlanForm({ monthKey, previousPlan, onCreated }: CreatePlanFormPro
       </div>
 
       <div className="list gap">
-        {rows.map((row) => (
+        {rows.map((row, i) => (
           <div className="card grid2 pi" key={row.id}>
             <label className="f" htmlFor={`rn-${row.id}`}>
               Name
-              <input id={`rn-${row.id}`} type="text" placeholder="Food, Rent…" value={row.name} onChange={(e) => updateRow(row.id, 'name', e.target.value)} />
+              <input id={`rn-${row.id}`} type="text" maxLength={60} placeholder="Food, Rent…" value={row.name} onChange={(e) => updateRow(row.id, 'name', e.target.value)} />
             </label>
             <label className="f" htmlFor={`rb-${row.id}`}>
               Estimate (₹)
-              <input id={`rb-${row.id}`} type="number" min="0" step="0.01" inputMode="decimal" placeholder="0" value={row.budgetRupees} onChange={(e) => updateRow(row.id, 'budgetRupees', e.target.value)} />
+              <input id={`rb-${row.id}`} type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="0" value={row.budgetRupees} onChange={(e) => updateRow(row.id, 'budgetRupees', e.target.value)} />
             </label>
             <label className="f" htmlFor={`rk-${row.id}`}>
               Type
@@ -144,7 +174,13 @@ function CreatePlanForm({ monthKey, previousPlan, onCreated }: CreatePlanFormPro
                 <option value="reserve">Occasional</option>
               </select>
             </label>
-            <span />
+            {row.kind === 'fixed' ? (
+              <label className="f" htmlFor={`rd-${row.id}`}>
+                Due day
+                <input id={`rd-${row.id}`} type="number" min="1" max="31" inputMode="numeric" placeholder="1–31" value={row.due} onChange={(e) => updateRow(row.id, 'due', e.target.value)} />
+              </label>
+            ) : <span />}
+            {submitted && problems[i] && <p className="err" style={{ gridColumn: '1/-1' }}>{problems[i]}</p>}
             <div style={{ gridColumn: '1/-1', display: 'flex', justifyContent: 'flex-end' }}>
               <button className="link" style={{ color: 'var(--neg)' }} onClick={() => removeRow(row.id)}>Remove</button>
             </div>
@@ -152,23 +188,21 @@ function CreatePlanForm({ monthKey, previousPlan, onCreated }: CreatePlanFormPro
         ))}
       </div>
 
-      <button className="btn ghost wide" onClick={addRow}>+ Add item</button>
+      <button className="btn ghost wide" onClick={() => setRows((r) => [...r, blankRow()])}>+ Add item</button>
 
       <div className="card tint">
         <div className="kv"><span>Total estimates</span><b>{fmt(totalEstimates)}</b></div>
         <div className="kv"><span>Estimated saving will be</span><b className={saveNeg ? 'neg' : ''}>{fmt(saving)}{saveNeg ? ' shortfall' : ''}</b></div>
       </div>
 
-      {submitted && saveNeg && (
+      {submitted && saveNeg && !hasProblem && (
         <p className="err">Estimates exceed money by {fmt(Math.abs(saving))}. Reduce estimates or save with shortfall.</p>
       )}
 
-      {createMut.isError && (
-        <p className="err">{createMut.error instanceof Error ? createMut.error.message : 'Failed to create plan.'}</p>
-      )}
+      {createMut.isError && <p className="err">{entryErrorMessage(createMut.error, 'Failed to create plan.')}</p>}
 
-      <button className="btn wide" onClick={() => handleSave(submitted && saveNeg)} disabled={createMut.isPending}>
-        {createMut.isPending ? 'Creating…' : submitted && saveNeg ? 'Save with shortfall' : 'Save plan'}
+      <button className="btn wide" onClick={() => handleSave(submitted && saveNeg)} disabled={createMut.isPending || !moneyQuery.isSuccess}>
+        {createMut.isPending ? 'Creating…' : submitted && saveNeg && !hasProblem ? 'Save with shortfall' : 'Save plan'}
       </button>
     </div>
   );
@@ -194,8 +228,6 @@ function ExistingPlan({
   const [detailItem, setDetailItem] = useState<PlanItem | null>(null);
   const [recordPlan, setRecordPlan] = useState<MonthlyPlan | null>(null);
   const [closeOpen, setCloseOpen] = useState(false);
-  const [editInHand, setEditInHand] = useState(false);
-  const [inHandExpr, setInHandExpr] = useState('');
 
   // Check if mid-month
   // created_at is the server's saved_at ("YYYY-MM-DD"); compare calendar dates, not instants.
@@ -216,16 +248,24 @@ function ExistingPlan({
     },
   });
 
-  const newInHandPaise = exprToPaise(inHandExpr);
+  // HIS-29/30: money in hand follows the accounts. When the balances at the month start were
+  // corrected, the new figure can be taken over; the difference waits for approval (HIS-35).
+  const moneyQuery = useQuery({
+    queryKey: ['money-in-hand', mk],
+    queryFn: () => plansApi.moneyInHand(mk),
+    enabled: !plan.is_closed,
+    refetchOnMount: 'always',
+  });
+  const accountsMoney = moneyQuery.data;
+  const moneyDiffers = !plan.is_closed && accountsMoney !== undefined && accountsMoney !== plan.income_paise;
 
   const updateInHandMut = useMutation({
     mutationFn: (paise: number) => plansApi.update(mk, { income_paise: paise }),
     onSuccess: () => {
       void invalidatePlan(qc, mk);
-      showToast('Money in hand updated');
-      setEditInHand(false);
-      setInHandExpr('');
+      showToast('Money in hand updated. The difference waits for your approval.');
     },
+    onError: (e) => { void moneyQuery.refetch(); showToast(entryErrorMessage(e, 'Could not update money in hand.')); },
   });
 
   // Format saved-at date as "1 Nov"
@@ -242,29 +282,16 @@ function ExistingPlan({
 
         {/* Summary card */}
         <div className="card">
-          {editInHand ? (
-            <>
-              <small style={{ color: 'var(--mute)', fontSize: 12 }}>New money in hand (₹)</small>
-              <Numpad
-                expr={inHandExpr}
-                txType="income"
-                onChange={setInHandExpr}
-                onConfirm={() => { if (newInHandPaise > 0) updateInHandMut.mutate(newInHandPaise); }}
-              />
-              <div className="acts">
-                <button className="btn sm ghost" onClick={() => { setEditInHand(false); setInHandExpr(''); }}>Cancel</button>
-                <button className="btn sm" onClick={() => { if (newInHandPaise > 0) updateInHandMut.mutate(newInHandPaise); }} disabled={updateInHandMut.isPending || newInHandPaise === 0}>
-                  {updateInHandMut.isPending ? 'Saving…' : 'Save'}
-                </button>
-              </div>
-            </>
-          ) : (
-            <div className="kv">
-              <span>Money in hand on {savedLabel}</span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <b>{fmt(plan.income_paise)}</b>
-                <button className="link" style={{ fontSize: 12 }} onClick={() => { setInHandExpr(String(plan.income_paise / 100)); setEditInHand(true); }}>Edit</button>
-              </span>
+          <div className="kv">
+            <span>Money in hand on {savedLabel}</span>
+            <b>{fmt(plan.income_paise)}</b>
+          </div>
+          {moneyDiffers && accountsMoney !== undefined && (
+            <div className="note">
+              Your accounts now show {fmt(accountsMoney)} on 1 {mLabel(mk)}.{' '}
+              <button className="link" disabled={updateInHandMut.isPending} onClick={() => updateInHandMut.mutate(accountsMoney)}>
+                {updateInHandMut.isPending ? 'Updating…' : `Use ${fmt(accountsMoney)}`}
+              </button>
             </div>
           )}
           <div className="kv"><span>Estimates at start</span><b>{fmt(plan.total_budget_paise)}</b></div>
@@ -335,7 +362,7 @@ function ExistingPlan({
               <span className="av">▤</span>
               <span className="mid">
                 <b>{mLabel(p.month_key)}</b>
-                <small>Estimated {fmt(p.total_budget_paise)} · spent {fmt(p.total_spent_paise)}{p.pending_changes.length > 0 ? ' · approval pending' : ''}</small>
+                <small>Estimated {fmt(p.total_budget_paise)} · spent {fmt(p.total_spent_paise)}{p.pending_count > 0 ? ' · approval pending' : ''}</small>
               </span>
               <span className="amt">{fmt(p.approved_es_paise ?? p.actual_saving_paise ?? p.estimated_saving_paise)}</span>
             </button>

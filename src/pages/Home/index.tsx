@@ -30,7 +30,7 @@ export default function Home() {
   const safeToSpend = dailyItems.reduce((s, i) => s + Math.max(0, i.today_can_paise), 0);
   const forecastSaving = plan ? plan.forecast_saving_paise : 0;
   const forecastNeg = forecastSaving < 0;
-  const pendingCount = plan?.pending_changes?.length ?? 0;
+  const pendingCount = plan?.pending_count ?? 0;
   const noPlan = planQuery.isSuccess && !plan;
 
   return (

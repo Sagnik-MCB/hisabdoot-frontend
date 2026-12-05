@@ -9,7 +9,7 @@ import type { QueryClient } from '@tanstack/react-query';
  *           edit moves an entry between months.
  */
 export function invalidateMoney(qc: QueryClient, ...mks: string[]): Promise<void> {
-  const keys: unknown[][] = [['transactions'], ['transaction'], ['plans'], ['accounts'], ['reports'], ['categories']];
+  const keys: unknown[][] = [['transactions'], ['transaction'], ['plans'], ['accounts'], ['reports'], ['categories'], ['money-in-hand']];
   for (const mk of new Set(mks)) keys.push(['plan', mk]);
   if (mks.length === 0) keys.push(['plan']);
   return Promise.all(keys.map((queryKey) => qc.invalidateQueries({ queryKey }))).then(() => undefined);

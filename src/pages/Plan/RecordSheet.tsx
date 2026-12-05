@@ -13,7 +13,7 @@ interface RecordSheetProps {
 export default function RecordSheet({ open, onClose, plan }: RecordSheetProps) {
   const es = plan.start_es_paise;
   const actualSaving = plan.actual_saving_paise;
-  const hasPending = plan.pending_changes.length > 0;
+  const hasPending = plan.pending_count > 0;
 
   return (
     <Sheet open={open} onClose={onClose} title={`${mLabel(plan.month_key)} record`}>
@@ -26,7 +26,7 @@ export default function RecordSheet({ open, onClose, plan }: RecordSheetProps) {
           {actualSaving !== null ? <b className={actualSaving >= 0 ? 'pos' : 'neg'}>{fmt(actualSaving)}</b> : <span className="muted">Pending close</span>}
         </div>
       </div>
-      {hasPending && <p className="note" style={{ padding: '0 16px' }}>{plan.pending_changes.length} pending change{plan.pending_changes.length !== 1 ? 's' : ''} may affect the final saving.</p>}
+      {hasPending && <p className="note" style={{ padding: '0 16px' }}>{plan.pending_count} pending change{plan.pending_count !== 1 ? 's' : ''} may affect the final saving.</p>}
       <div className="card">
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
