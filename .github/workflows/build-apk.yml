@@ -1,7 +1,19 @@
 name: Build Android APK
 
 on:
+  push:
   workflow_dispatch:
+
+# A newer push on the same branch cancels the older, still-running build.
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Version = <base>.<build number>. github.run_number goes up by 1 on every run of this
+  # workflow (every push, and every manual run), so each APK gets a higher version.
+  # Raise the base (e.g. 1.1) for a bigger release; the build number keeps counting.
+  APP_VERSION_BASE: '1.0'
 
 jobs:
   build-apk:
@@ -12,6 +24,13 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Set version
+        run: |
+          APP_VERSION="${APP_VERSION_BASE}.${{ github.run_number }}"
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+          echo "APP_VERSION_CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
+          echo "Version: $APP_VERSION (versionCode ${{ github.run_number }})"
 
       - name: Verify source code
         run: |
@@ -56,6 +75,7 @@ jobs:
           fi
 
           echo "$GITHUB_SHA" > dist/build-version.txt
+          echo "$APP_VERSION" > dist/app-version.txt
 
           echo "Frontend build completed"
           ls -lah dist
@@ -97,6 +117,16 @@ jobs:
           if [ ! -d "android" ]; then
             npx cap add android
           fi
+
+      - name: Set Android version
+        run: |
+          GRADLE=android/app/build.gradle
+          # versionCode must grow for Android to install the APK over the older one
+          sed -i -E "s/versionCode [0-9]+/versionCode $APP_VERSION_CODE/" "$GRADLE"
+          sed -i -E "s/versionName \"[^\"]*\"/versionName \"$APP_VERSION\"/" "$GRADLE"
+          grep -E "versionCode|versionName" "$GRADLE"
+          grep -q "versionCode $APP_VERSION_CODE" "$GRADLE"
+          grep -q "versionName \"$APP_VERSION\"" "$GRADLE"
 
       - name: Generate app icon from branding SVG
         run: |
@@ -176,11 +206,11 @@ jobs:
       - name: Rename APK
         run: |
           mv android/app/build/outputs/apk/debug/app-debug.apk \
-            android/app/build/outputs/apk/debug/Hisabdoot-${GITHUB_SHA::7}.apk
+            "android/app/build/outputs/apk/debug/Hisabdoot-v${APP_VERSION}-${GITHUB_SHA::7}.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Hisabdoot-${{ github.sha }}
+          name: Hisabdoot-v${{ env.APP_VERSION }}-${{ github.sha }}
           path: android/app/build/outputs/apk/debug/Hisabdoot-*.apk
           retention-days: 30

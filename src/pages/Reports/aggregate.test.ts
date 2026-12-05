@@ -7,7 +7,7 @@ function tx(p: Partial<Transaction> & Pick<Transaction, 'date' | 'type' | 'amoun
     id: Math.floor(p.amount_paise).toString() + p.date, time: null, account_id: 'a', account_name: 'Cash',
     to_account_id: null, to_account_name: null, category_id: null, category_name: 'Food', category_icon: null,
     subcategory_id: null, subcategory_name: null, note: null, contact_id: null, contact_name: null,
-    plan_item_id: null, recurring_id: null, is_hidden: false, created_at: '', updated_at: '', ...p,
+    plan_item_id: null, recurring_id: null, is_hidden: false, tags: [], oneoff: false, created_at: '', updated_at: '', ...p,
   };
 }
 

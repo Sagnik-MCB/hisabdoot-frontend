@@ -1,12 +1,16 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Preferences } from '@capacitor/preferences';
-import { transactions, categories, accounts, plans, isNetworkError as isApiNetworkError } from '../../lib/api';
+import { transactions, categories, accounts, plans, settings as settingsApi, isNetworkError } from '../../lib/api';
+import type { SettingsWithSecurity } from '../../lib/api';
 import { fmt, today, mkOf } from '../../lib/format';
-import { evalExpr, paiseToRupeeStr, previewEsDelta } from '../../lib/calc';
+import { paiseToRupeeStr, previewEsDelta } from '../../lib/calc';
+import { amountError, evaluateExpr, exprToPaise, pressKey } from '../../lib/amountExpr';
+import { entryErrorMessage } from '../../lib/entryErrors';
 import { invalidateMoney } from '../../lib/queryKeys';
+import { remember, undo, type UndoAction } from '../../lib/undo';
 import { useUIStore } from '../../store';
-import { Sheet } from '../../components/ui';
+import { Sheet, Numpad } from '../../components/ui';
 import type { Transaction, Category, Account, MonthlyPlan } from '../../types';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -15,7 +19,7 @@ type TxType = 'expense' | 'income' | 'transfer';
 
 interface FormState {
   type: TxType;
-  expr: string; // raw expression string in numpad
+  expr: string; // raw keypad expression
   date: string;
   time: string;
   categoryId: string;
@@ -24,31 +28,24 @@ interface FormState {
   toAccountId: string;
   planItemId: string;
   note: string;
-  tags: string;
+  tags: string; // comma separated
   isHidden: boolean;
   isOneOff: boolean;
 }
 
-function defaultForm(defaultType: TxType, settings?: { last_choice_account_id?: string | null; last_choice_category_id?: string | null }): FormState {
+const nowTime = () => {
   const now = new Date();
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+};
+
+function defaultForm(type: TxType): FormState {
   return {
-    type: defaultType,
-    expr: '',
-    date: today(),
-    time: `${hh}:${mm}`,
-    categoryId: settings?.last_choice_category_id ? String(settings.last_choice_category_id) : '',
-    subcategoryId: '',
-    accountId: settings?.last_choice_account_id ? String(settings.last_choice_account_id) : '',
-    toAccountId: '',
-    planItemId: '',
-    note: '',
-    tags: '',
-    isHidden: false,
-    isOneOff: false,
+    type, expr: '', date: today(), time: nowTime(), categoryId: '', subcategoryId: '',
+    accountId: '', toAccountId: '', planItemId: '', note: '', tags: '', isHidden: false, isOneOff: false,
   };
 }
+
+const parseTags = (s: string) => s.split(',').map((t) => t.trim()).filter(Boolean);
 
 // ─── Draft persistence (HIS-13) ───────────────────────────────────────────────
 
@@ -64,79 +61,13 @@ async function loadDraft(): Promise<Partial<FormState> | null> {
     return null;
   }
 }
-
-function saveDraft(form: FormState): Promise<void> {
-  return Preferences.set({ key: DRAFT_KEY, value: JSON.stringify(form) }).catch(() => undefined);
-}
-
-function clearDraft(): Promise<void> {
-  return Preferences.remove({ key: DRAFT_KEY }).catch(() => undefined);
-}
+const saveDraft = (form: FormState) => Preferences.set({ key: DRAFT_KEY, value: JSON.stringify(form) }).catch(() => undefined);
+const clearDraft = () => Preferences.remove({ key: DRAFT_KEY }).catch(() => undefined);
 
 /** A draft is worth keeping once the user typed an amount or a note. */
 const hasDraftContent = (f: FormState) => f.expr.trim() !== '' || f.note.trim() !== '';
 
-/** Server unreachable: api.ts maps fetch failures to ApiError(0); raw fetch throws TypeError. */
-const isNetworkError = (e: unknown): boolean => isApiNetworkError(e) || e instanceof TypeError;
-
-// ─── Numpad ───────────────────────────────────────────────────────────────────
-
-const NUMPAD_ROWS = [
-  ['7', '8', '9', '÷'],
-  ['4', '5', '6', '×'],
-  ['1', '2', '3', '−'],
-  ['.', '0', '=', '+'],
-] as const;
-
-const OPS = ['+', '−', '×', '÷'] as const;
-
-interface NumpadProps {
-  expr: string;
-  txType: TxType;
-  onChange: (expr: string) => void;
-  onConfirm: () => void;
-}
-
-function Numpad({ expr, txType, onChange, onConfirm }: NumpadProps) {
-  const handleKey = (key: string) => {
-    if (key === '=') { onConfirm(); return; }
-    const ops = OPS as readonly string[];
-    if (ops.includes(key)) {
-      const last = expr.slice(-1);
-      if (ops.includes(last)) { onChange(expr.slice(0, -1) + key); return; }
-    }
-    onChange(expr + key);
-  };
-
-  const rawExpr = expr.replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/');
-  const result = evalExpr(rawExpr);
-  const hasOp = /[+\-*/]/.test(rawExpr) && rawExpr.length > 1;
-
-  return (
-    <>
-      <div className="amtrow">
-        <div className={'amount ' + txType}>
-          {expr ? <>{expr}{hasOp && !isNaN(result) && <span>= {fmt(Math.round(result * 100))}</span>}</> : null}
-        </div>
-        <button type="button" className="ico" aria-label="Backspace" onClick={() => onChange(expr.slice(0, -1))}>⌫</button>
-      </div>
-      <div className="pad">
-        {NUMPAD_ROWS.flat().map((key) => (
-          <button
-            key={key}
-            type="button"
-            className={(OPS as readonly string[]).includes(key) ? 'op' : ''}
-            onClick={() => handleKey(key)}
-          >
-            {key}
-          </button>
-        ))}
-      </div>
-    </>
-  );
-}
-
-// ─── Type selector ────────────────────────────────────────────────────────────
+// ─── Small parts ──────────────────────────────────────────────────────────────
 
 function TypeSelector({ value, onChange }: { value: TxType; onChange: (t: TxType) => void }) {
   const opts: [TxType, string][] = [['expense', 'Expense'], ['income', 'Income'], ['transfer', 'Transfer']];
@@ -151,25 +82,16 @@ function TypeSelector({ value, onChange }: { value: TxType; onChange: (t: TxType
   );
 }
 
-// ─── Category chips ───────────────────────────────────────────────────────────
-
 function CategoryChips({ cats, selected, txType, onSelect }: {
-  cats: Category[];
-  selected: string;
-  txType: TxType;
-  onSelect: (id: string) => void;
+  cats: Category[]; selected: string; txType: TxType; onSelect: (id: string) => void;
 }) {
   const filtered = cats.filter((c) => c.type === txType && c.is_active);
   if (filtered.length === 0) return null;
   return (
     <div className="chips cats" role="group" aria-label="Category">
       {filtered.map((c) => (
-        <button
-          key={c.id}
-          type="button"
-          className={'chip' + (selected === String(c.id) ? ' on' : '')}
-          onClick={() => onSelect(selected === String(c.id) ? '' : String(c.id))}
-        >
+        <button key={c.id} type="button" className={'chip' + (selected === c.id ? ' on' : '')}
+          aria-pressed={selected === c.id} onClick={() => onSelect(selected === c.id ? '' : c.id)}>
           {c.icon} {c.name}
         </button>
       ))}
@@ -177,40 +99,21 @@ function CategoryChips({ cats, selected, txType, onSelect }: {
   );
 }
 
-// ─── Preview line ─────────────────────────────────────────────────────────────
-
-function PreviewLine({
-  form,
-  plan,
-  amountPaise,
-}: {
-  form: FormState;
-  plan: MonthlyPlan | null;
-  amountPaise: number;
-}) {
-  if (!plan || amountPaise === 0 || form.type === 'transfer') return null;
-  if (mkOf(form.date) !== plan.month_key || plan.is_closed) return null;
-
+function PreviewLine({ form, plan, amountPaise }: { form: FormState; plan: MonthlyPlan | null; amountPaise: number }) {
+  if (!plan || amountPaise <= 0 || form.type === 'transfer') return null;
+  if (mkOf(form.date) !== plan.month_key) return null;
   const item = form.type === 'expense' && form.planItemId
     ? plan.items.find((i) => i.id === form.planItemId) ?? null
     : null;
-
   // Server-engine rule for one entry (see previewEsDelta); stats come from the server plan.
   const esDelta = previewEsDelta(form.type, amountPaise, item);
   const neg = esDelta < 0;
-
   return (
     <div className="note" style={{ background: 'var(--page)', borderRadius: 12, padding: '10px 12px' }}>
-      {item && (
-        <span>
-          {item.name}: {fmt(Math.max(0, item.budget_paise - item.spent_paise - amountPaise))} left after this.{' '}
-        </span>
-      )}
+      {item && <span>{item.name}: {fmt(Math.max(0, item.budget_paise - item.spent_paise - amountPaise))} left after this. </span>}
       <span>
         Estimated saving change{' '}
-        <b style={{ color: neg ? 'var(--neg)' : esDelta > 0 ? 'var(--pos)' : undefined }}>
-          {fmt(esDelta, true)}
-        </b>
+        <b style={{ color: neg ? 'var(--neg)' : esDelta > 0 ? 'var(--pos)' : undefined }}>{fmt(esDelta, true)}</b>
         {esDelta !== 0 && ', to approve.'}
       </span>
     </div>
@@ -226,25 +129,19 @@ interface AddTransactionSheetProps {
   defaultType?: TxType;
 }
 
-export default function AddTransactionSheet({
-  open,
-  onClose,
-  txId,
-  defaultType = 'expense',
-}: AddTransactionSheetProps) {
+export default function AddTransactionSheet({ open, onClose, txId, defaultType = 'expense' }: AddTransactionSheetProps) {
   const isEdit = !!txId;
   const qc = useQueryClient();
-  const { showToast } = useUIStore();
+  const { showToast, setSheet } = useUIStore();
   const todayDate = today();
-  const mk = mkOf(todayDate);
 
   const [form, setForm] = useState<FormState>(() => defaultForm(defaultType));
   const [submitted, setSubmitted] = useState(false);
-  // Draft (new entries only): restored on open, autosaved while typing.
   const [draftReady, setDraftReady] = useState(false);
   const [draftRestored, setDraftRestored] = useState(false);
+  const defaultsApplied = useRef(false);
 
-  // Reset form when sheet opens, then restore any saved draft
+  // Reset when the sheet opens, then restore any saved draft
   useEffect(() => {
     if (!open || isEdit) {
       setDraftReady(false);
@@ -255,10 +152,11 @@ export default function AddTransactionSheet({
     setSubmitted(false);
     setDraftRestored(false);
     setDraftReady(false);
+    defaultsApplied.current = false;
     loadDraft().then((draft) => {
       if (cancelled) return;
       if (draft) {
-        setForm({ ...defaultForm(defaultType), ...draft });
+        setForm({ ...defaultForm(defaultType), ...draft, date: draft.date && draft.date <= today() ? draft.date : today() });
         setDraftRestored(true);
       }
       setDraftReady(true);
@@ -269,37 +167,28 @@ export default function AddTransactionSheet({
   // Autosave the in-progress new entry
   useEffect(() => {
     if (!open || isEdit || !draftReady) return;
-    const t = setTimeout(() => {
-      void (hasDraftContent(form) ? saveDraft(form) : clearDraft());
-    }, 300);
+    const t = setTimeout(() => { void (hasDraftContent(form) ? saveDraft(form) : clearDraft()); }, 300);
     return () => clearTimeout(t);
   }, [form, open, isEdit, draftReady]);
 
   const discardDraft = () => {
     void clearDraft();
     setForm(defaultForm(defaultType));
+    defaultsApplied.current = false;
     setDraftRestored(false);
     setSubmitted(false);
   };
 
   // ── Queries ──
-  const catsQuery = useQuery<Category[]>({
-    queryKey: ['categories'],
-    queryFn: () => categories.list(),
-    staleTime: 5 * 60_000,
-  });
+  const catsQuery = useQuery<Category[]>({ queryKey: ['categories'], queryFn: () => categories.list(), staleTime: 5 * 60_000 });
+  const accsQuery = useQuery<Account[]>({ queryKey: ['accounts'], queryFn: () => accounts.list(), staleTime: 60_000 });
+  const settingsQuery = useQuery<SettingsWithSecurity>({ queryKey: ['settings'], queryFn: () => settingsApi.get(), staleTime: 5 * 60_000 });
 
-  const accsQuery = useQuery<Account[]>({
-    queryKey: ['accounts'],
-    queryFn: () => accounts.list(),
-    staleTime: 60_000,
-  });
-
+  // HIS-23: estimate items come from the plan of the entry's own month (backdating).
+  const formMk = mkOf(form.date || todayDate);
   const planQuery = useQuery<MonthlyPlan | null>({
-    queryKey: ['plan', mk],
-    queryFn: async () => {
-      try { return await plans.get(mk); } catch { return null; }
-    },
+    queryKey: ['plan', formMk],
+    queryFn: async () => { try { return await plans.get(formMk); } catch { return null; } },
     staleTime: 30_000,
     enabled: open,
   });
@@ -315,58 +204,95 @@ export default function AddTransactionSheet({
     if (isEdit && txQuery.data) {
       const tx = txQuery.data;
       setForm({
-        type: tx.type as TxType,
+        type: tx.type,
         expr: paiseToRupeeStr(tx.amount_paise),
         date: tx.date,
         time: tx.time ?? '',
-        categoryId: tx.category_id ? String(tx.category_id) : '',
-        subcategoryId: tx.subcategory_id ? String(tx.subcategory_id) : '',
-        accountId: String(tx.account_id),
-        toAccountId: tx.to_account_id ? String(tx.to_account_id) : '',
-        planItemId: tx.plan_item_id ? String(tx.plan_item_id) : '',
+        categoryId: tx.category_id ?? '',
+        subcategoryId: tx.subcategory_id ?? '',
+        accountId: tx.account_id,
+        toAccountId: tx.to_account_id ?? '',
+        planItemId: tx.plan_item_id ?? '',
         note: tx.note ?? '',
-        tags: '',
+        tags: (tx.tags ?? []).join(', '),
         isHidden: tx.is_hidden,
-        isOneOff: false,
+        isOneOff: !!tx.oneoff,
       });
     }
   }, [isEdit, txQuery.data]);
 
-  // ── Derived state ──
-  const cats = catsQuery.data ?? [];
-  const accs = accsQuery.data ?? [];
+  const cats = useMemo(() => catsQuery.data ?? [], [catsQuery.data]);
+  const activeAccs = useMemo(() => (accsQuery.data ?? []).filter((a) => a.is_active), [accsQuery.data]);
   const plan = planQuery.data ?? null;
+  const lastChoice = useMemo(() => settingsQuery.data?.last_choice ?? {}, [settingsQuery.data]);
 
-  const selectedCat = cats.find((c) => String(c.id) === form.categoryId);
-  const hasSubs = (selectedCat?.subcategories?.length ?? 0) > 0;
+  // HIS-24: preselect the last used account (else Cash) and this type's last category,
+  // so a common expense is amount → Save.
+  useEffect(() => {
+    if (isEdit || !open || !draftReady || defaultsApplied.current) return;
+    if (!accsQuery.data || !catsQuery.data || !settingsQuery.isFetched) return;
+    defaultsApplied.current = true;
+    setForm((f) => {
+      const next = { ...f };
+      if (!next.accountId) {
+        const last = activeAccs.find((a) => a.id === lastChoice.acc);
+        next.accountId = (last ?? activeAccs.find((a) => a.type === 'cash') ?? activeAccs[0])?.id ?? '';
+      }
+      if (!next.categoryId && next.type !== 'transfer') {
+        const c = cats.find((x) => x.id === lastChoice[`cat_${next.type}`] && x.type === next.type);
+        if (c) next.categoryId = c.id;
+      }
+      return next;
+    });
+  }, [isEdit, open, draftReady, accsQuery.data, catsQuery.data, settingsQuery.isFetched, activeAccs, cats, lastChoice]);
 
-  // Parse amount from expression
-  const rawExpr = form.expr.replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/');
-  const exprResult = evalExpr(rawExpr);
-  const amountPaise = isNaN(exprResult) ? 0 : Math.round(Math.abs(exprResult) * 100);
+  const selectedCat = cats.find((c) => c.id === form.categoryId);
+  const subs = selectedCat?.subcategories ?? [];
+  const amountPaise = exprToPaise(form.expr);
+  const amountMsg = amountError(form.expr);
+  const items = (plan?.items ?? []).filter((i) => !i.removed);
+  const monthClosed = !!plan?.is_closed;
+
+  const setF = <K extends keyof FormState>(key: K, val: FormState[K]) => setForm((f) => ({ ...f, [key]: val }));
+
+  const changeType = (t: TxType) => setForm((f) => {
+    if (f.type === t) return f;
+    const c = cats.find((x) => x.id === lastChoice[`cat_${t}`] && x.type === t);
+    return { ...f, type: t, categoryId: t === 'transfer' ? '' : (c?.id ?? ''), subcategoryId: '', planItemId: '', toAccountId: t === 'transfer' ? f.toAccountId : '' };
+  });
+
+  const changeDate = (d: string) => setForm((f) => (
+    mkOf(d) === mkOf(f.date) ? { ...f, date: d } : { ...f, date: d, planItemId: '' }
+  ));
 
   // ── Mutations ──
+  const afterChange = (action: UndoAction, msg: string, ...months: string[]) => {
+    remember(action);
+    void invalidateMoney(qc, ...months);
+    showToast(msg, () => {
+      undo(qc, action).then((m) => showToast(m)).catch((e) => showToast(entryErrorMessage(e, 'Could not undo.')));
+    });
+  };
+
   const createMut = useMutation({
-    mutationFn: (data: Parameters<typeof transactions.create>[0]) =>
-      transactions.create(data),
-    onSuccess: (_res, data) => {
-      if (!isEdit) {
-        setDraftReady(false);
-        void clearDraft();
-      }
-      void invalidateMoney(qc, mk, mkOf(data.date ?? todayDate));
-      showToast('Transaction saved');
+    mutationFn: (data: Partial<Transaction>) => transactions.create(data),
+    onSuccess: (tx) => {
+      setDraftReady(false);
+      void clearDraft();
+      const lc: Record<string, string> = { acc: tx.account_id };
+      if (tx.type !== 'transfer' && tx.category_id) lc[`cat_${tx.type}`] = tx.category_id;
+      void settingsApi.updateLastChoice(lc).then(() => qc.invalidateQueries({ queryKey: ['settings'] })).catch(() => undefined);
+      afterChange({ kind: 'create', tx }, 'Entry saved', mkOf(tx.date));
       onClose();
     },
   });
 
   const updateMut = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Partial<Transaction> }) =>
-      transactions.update(id, data),
-    onSuccess: (_res, { data }) => {
-      const prevDate = txQuery.data?.date;
-      void invalidateMoney(qc, mk, mkOf(data.date ?? todayDate), ...(prevDate ? [mkOf(prevDate)] : []));
-      showToast('Transaction updated');
+    mutationFn: ({ id, data }: { id: string; data: Partial<Transaction> }) => transactions.update(id, data),
+    onSuccess: (tx) => {
+      const before = txQuery.data;
+      if (before) afterChange({ kind: 'update', before, after: tx }, 'Entry updated', mkOf(before.date), mkOf(tx.date));
+      else void invalidateMoney(qc, mkOf(tx.date));
       onClose();
     },
   });
@@ -374,94 +300,100 @@ export default function AddTransactionSheet({
   const deleteMut = useMutation({
     mutationFn: (id: string) => transactions.delete(id),
     onSuccess: () => {
-      const prevDate = txQuery.data?.date;
-      void invalidateMoney(qc, mk, ...(prevDate ? [mkOf(prevDate)] : []));
-      showToast('Transaction deleted');
+      const tx = txQuery.data;
+      if (tx) afterChange({ kind: 'delete', tx }, 'Entry deleted', mkOf(tx.date));
       onClose();
     },
   });
 
+  const duplicateMut = useMutation({
+    mutationFn: (data: Partial<Transaction>) => transactions.create(data),
+    onSuccess: (tx) => {
+      afterChange({ kind: 'create', tx }, 'Entry duplicated', mkOf(tx.date));
+      setSheet({ type: 'edit-transaction', data: { txId: tx.id } }); // adjust the copy if needed
+    },
+  });
+
+  const validationMsg = (): string | null => {
+    if (amountMsg) return amountMsg;
+    if (!form.accountId) return form.type === 'transfer' ? 'Select the account to move money from.' : 'Select an account.';
+    if (form.type === 'transfer') {
+      if (!form.toAccountId) return 'Select the account to move money to.';
+      if (form.toAccountId === form.accountId) return 'Choose two different accounts for a transfer.';
+    }
+    if (!form.date) return 'Pick a date.';
+    if (form.date > todayDate) return 'The date cannot be in the future.';
+    return null;
+  };
+
+  const payload = (f: FormState, overrides: Partial<Transaction> = {}): Partial<Transaction> => ({
+    type: f.type,
+    amount_paise: exprToPaise(f.expr),
+    date: f.date,
+    time: f.time || nowTime(),
+    account_id: f.accountId,
+    to_account_id: f.type === 'transfer' ? f.toAccountId : null,
+    category_id: f.type === 'transfer' ? null : f.categoryId || null,
+    subcategory_id: f.type === 'transfer' ? null : f.subcategoryId || null,
+    plan_item_id: f.type === 'expense' ? f.planItemId || null : null,
+    note: f.note,
+    tags: parseTags(f.tags),
+    oneoff: f.isOneOff,
+    is_hidden: f.isHidden,
+    ...overrides,
+  });
+
+  const handleSave = () => {
+    // `=` / Enter on an expression first shows the result (HIS-22)
+    const evaluated = evaluateExpr(form.expr);
+    if (evaluated !== null) { setF('expr', evaluated); return; }
+    setSubmitted(true);
+    if (validationMsg()) return;
+    if (isEdit && txId) updateMut.mutate({ id: txId, data: payload(form) });
+    else createMut.mutate(payload(form));
+  };
+
+  const handleDuplicate = () => {
+    if (validationMsg()) { setSubmitted(true); return; }
+    // the copy is for today; an estimate item from another month cannot follow it
+    const sameMonth = mkOf(form.date) === mkOf(todayDate);
+    duplicateMut.mutate(payload(form, { date: todayDate, time: nowTime(), ...(sameMonth ? {} : { plan_item_id: null }) }));
+  };
+
   // Latest save handler for the keyboard listener (avoids a stale form closure)
   const saveRef = useRef<() => void>(() => {});
-
-  // ── Keyboard handler ──
-  const handleKeyboard = useCallback(
-    (e: KeyboardEvent) => {
-      if (!open) return;
-      const key = e.key;
-      if (/^[0-9]$/.test(key) || key === '.') {
-        setForm((f) => ({ ...f, expr: f.expr + key }));
-      } else if (key === '+') {
-        setForm((f) => ({ ...f, expr: f.expr + '+' }));
-      } else if (key === '-') {
-        setForm((f) => ({ ...f, expr: f.expr + '−' }));
-      } else if (key === '*') {
-        setForm((f) => ({ ...f, expr: f.expr + '×' }));
-      } else if (key === '/') {
-        e.preventDefault();
-        setForm((f) => ({ ...f, expr: f.expr + '÷' }));
-      } else if (key === 'Backspace') {
-        setForm((f) => ({ ...f, expr: f.expr.slice(0, -1) }));
-      } else if (key === 'Enter') {
-        saveRef.current();
-      }
-    },
-    [open],
-  );
-
-  useEffect(() => {
-    document.addEventListener('keydown', handleKeyboard);
-    return () => document.removeEventListener('keydown', handleKeyboard);
-  }, [handleKeyboard]);
-
-  // ── Save ──
-  const handleSave = () => {
-    setSubmitted(true);
-    if (amountPaise === 0) return;
-    if (!form.accountId) return;
-
-    const payload: Parameters<typeof transactions.create>[0] = {
-      date: form.date,
-      time: form.time || undefined,
-      type: form.type,
-      amount_paise: amountPaise,
-      account_id: form.accountId,
-      to_account_id: form.toAccountId ? form.toAccountId : undefined,
-      category_id: form.categoryId ? form.categoryId : undefined,
-      subcategory_id: form.subcategoryId ? form.subcategoryId : undefined,
-      note: form.note || undefined,
-      plan_item_id: form.planItemId ? form.planItemId : undefined,
-      is_hidden: form.isHidden,
-    };
-
-    if (isEdit && txId) {
-      updateMut.mutate({ id: txId, data: payload });
-    } else {
-      createMut.mutate(payload);
-    }
-  };
-
   useEffect(() => { saveRef.current = handleSave; });
 
-  const handleDelete = () => {
-    if (txId && confirm('Delete this transaction?')) {
-      deleteMut.mutate(txId);
-    }
-  };
+  // Hardware keyboard: digits/operators go to the keypad unless a text field has focus
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+      const map: Record<string, string> = { '-': '−', '*': '×', '/': '÷', '+': '+', '.': '.' };
+      if (/^[0-9]$/.test(e.key) || map[e.key]) {
+        if (e.key === '/') e.preventDefault();
+        const k = map[e.key] ?? e.key;
+        setForm((f) => ({ ...f, expr: pressKey(f.expr, k) }));
+      } else if (e.key === 'Backspace') {
+        setForm((f) => ({ ...f, expr: f.expr.slice(0, -1) }));
+      } else if (e.key === 'Enter' || e.key === '=') {
+        e.preventDefault();
+        saveRef.current();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
 
-  const setF = <K extends keyof FormState>(key: K, val: FormState[K]) =>
-    setForm((f) => ({ ...f, [key]: val }));
-
-  const isBusy = createMut.isPending || updateMut.isPending || deleteMut.isPending;
+  const isBusy = createMut.isPending || updateMut.isPending || deleteMut.isPending || duplicateMut.isPending;
   // networkMode 'online': offline mutations pause and resume when the network returns.
   const isPaused = createMut.isPaused || updateMut.isPaused || deleteMut.isPaused;
+  const err = createMut.error || updateMut.error || deleteMut.error || duplicateMut.error;
+  const msg = submitted ? validationMsg() : null;
 
   return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title={isEdit ? 'Edit entry' : 'New entry'}
-    >
+    <Sheet open={open} onClose={onClose} title={isEdit ? 'Edit entry' : 'New entry'}>
       {draftRestored && !isEdit && (
         <div className="note" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <span>Unsaved entry restored.</span>
@@ -469,50 +401,35 @@ export default function AddTransactionSheet({
         </div>
       )}
 
-      {/* Type selector */}
-      <TypeSelector value={form.type} onChange={(t) => setF('type', t)} />
+      <TypeSelector value={form.type} onChange={changeType} />
 
-      {/* Amount display + numpad */}
-      <Numpad
-        expr={form.expr}
-        txType={form.type}
-        onChange={(e) => setF('expr', e)}
-        onConfirm={handleSave}
-      />
+      <Numpad expr={form.expr} txType={form.type} onChange={(e) => setF('expr', e)} onConfirm={handleSave} />
 
-      {/* Expense / Income category chips */}
       {form.type !== 'transfer' && (
-        <CategoryChips
-          cats={cats}
-          selected={form.categoryId}
-          txType={form.type}
-          onSelect={(id) => { setF('categoryId', id); setF('subcategoryId', ''); }}
-        />
+        <CategoryChips cats={cats} selected={form.categoryId} txType={form.type}
+          onSelect={(id) => setForm((f) => ({ ...f, categoryId: id, subcategoryId: '' }))} />
       )}
 
-      {/* Subcategory */}
-      {hasSubs && form.type !== 'transfer' && (
-        <label className="f" htmlFor="esubcat">
-          <span>Subcategory</span>
-          <select id="esubcat" value={form.subcategoryId} onChange={(e) => setF('subcategoryId', e.target.value)}>
-            <option value="">None</option>
-            {selectedCat!.subcategories.filter((s) => s.is_active).map((s) => (
-              <option key={s.id} value={String(s.id)}>{s.icon} {s.name}</option>
-            ))}
-          </select>
-        </label>
+      {/* Subcategories as chips: one tap (HIS-21 / BO-1) */}
+      {form.type !== 'transfer' && subs.length > 0 && (
+        <div className="chips" role="group" aria-label="Subcategory">
+          {subs.map((s) => (
+            <button key={s.id} type="button" className={'chip' + (form.subcategoryId === s.id ? ' on' : '')}
+              aria-pressed={form.subcategoryId === s.id}
+              onClick={() => setF('subcategoryId', form.subcategoryId === s.id ? '' : s.id)}>
+              {s.icon} {s.name}
+            </button>
+          ))}
+        </div>
       )}
 
-      {/* Account + Estimate item (expense/income) */}
       {form.type !== 'transfer' && (
         <div className="grid2">
           <label className="f" htmlFor="eacc">
             <span>Account</span>
             <select id="eacc" value={form.accountId} onChange={(e) => setF('accountId', e.target.value)}>
               <option value="">Select…</option>
-              {accs.filter((a) => a.is_active).map((a) => (
-                <option key={a.id} value={String(a.id)}>{a.name}</option>
-              ))}
+              {activeAccs.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
           </label>
           {form.type === 'expense' && plan && (
@@ -520,8 +437,8 @@ export default function AddTransactionSheet({
               <span>Estimate item</span>
               <select id="eit" value={form.planItemId} onChange={(e) => setF('planItemId', e.target.value)}>
                 <option value="">Unplanned</option>
-                {plan.items.map((item) => (
-                  <option key={item.id} value={String(item.id)}>{item.name}</option>
+                {items.map((item) => (
+                  <option key={item.id} value={item.id}>{item.name}{item.is_done ? ' ✓' : ''}</option>
                 ))}
               </select>
             </label>
@@ -529,35 +446,33 @@ export default function AddTransactionSheet({
         </div>
       )}
 
-      {/* Transfer from/to */}
       {form.type === 'transfer' && (
-        <div className="grid2">
+        <div className="grid2" style={{ alignItems: 'end' }}>
           <label className="f" htmlFor="efrom">
             <span>From</span>
             <select id="efrom" value={form.accountId} onChange={(e) => setF('accountId', e.target.value)}>
               <option value="">Select…</option>
-              {accs.filter((a) => a.is_active).map((a) => (
-                <option key={a.id} value={String(a.id)}>{a.name}</option>
-              ))}
+              {activeAccs.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
           </label>
           <label className="f" htmlFor="eto">
             <span>To</span>
             <select id="eto" value={form.toAccountId} onChange={(e) => setF('toAccountId', e.target.value)}>
               <option value="">Select…</option>
-              {accs.filter((a) => a.is_active && String(a.id) !== form.accountId).map((a) => (
-                <option key={a.id} value={String(a.id)}>{a.name}</option>
-              ))}
+              {activeAccs.filter((a) => a.id !== form.accountId).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
           </label>
+          <button type="button" className="btn sm ghost span2" aria-label="Swap from and to accounts"
+            onClick={() => setForm((f) => ({ ...f, accountId: f.toAccountId, toAccountId: f.accountId }))}>
+            ⇅ Swap
+          </button>
         </div>
       )}
 
-      {/* Date + Time */}
       <div className="grid2">
         <label className="f" htmlFor="edate">
           <span>Date</span>
-          <input id="edate" type="date" value={form.date} onChange={(e) => setF('date', e.target.value)} />
+          <input id="edate" type="date" value={form.date} max={todayDate} onChange={(e) => changeDate(e.target.value)} />
         </label>
         <label className="f" htmlFor="etime">
           <span>Time</span>
@@ -565,71 +480,51 @@ export default function AddTransactionSheet({
         </label>
       </div>
 
-      {/* Note */}
+      {monthClosed && form.type !== 'transfer' && (
+        <p className="note">This month is closed. The entry is saved, and its saving change waits for approval.</p>
+      )}
+
       <label className="f" htmlFor="enote">
         <span>Note</span>
         <input id="enote" type="text" placeholder="Optional…" value={form.note} onChange={(e) => setF('note', e.target.value)} maxLength={500} />
       </label>
 
-      {/* Hidden checkbox */}
+      <label className="f" htmlFor="etags">
+        <span>Tags</span>
+        <input id="etags" type="text" placeholder="Optional, separate with commas" value={form.tags}
+          onChange={(e) => setF('tags', e.target.value)} maxLength={300} />
+      </label>
+
       <label className="chk">
         <input type="checkbox" checked={form.isHidden} onChange={(e) => setF('isHidden', e.target.checked)} />
         <span>Hidden entry</span>
       </label>
 
-      {/* Validation error */}
-      {submitted && (amountPaise === 0 || !form.accountId) && (
-        <p className="err">{amountPaise === 0 ? 'Enter an amount.' : 'Select an account.'}</p>
-      )}
+      {msg && <p className="err">{msg}</p>}
 
-      {/* Preview */}
       <PreviewLine form={form} plan={plan} amountPaise={amountPaise} />
 
-      {/* API error: sheet stays open, entry stays in the draft, user can retry */}
-      {(createMut.isError || updateMut.isError || deleteMut.isError) && (() => {
-        const err = createMut.error || updateMut.error || deleteMut.error;
-        const msg = isNetworkError(err)
-          ? `Couldn't reach the server.${isEdit ? '' : ' Your entry is kept as a draft.'}`
-          : err instanceof Error ? err.message : 'Failed to save.';
-        return (
-          <div className="err" role="alert" style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'space-between' }}>
-            <span>{msg}</span>
-            <button
-              type="button"
-              className="btn sm"
-              disabled={isBusy}
-              onClick={() => (deleteMut.isError && txId ? deleteMut.mutate(txId) : handleSave())}
-            >
-              Retry
-            </button>
-          </div>
-        );
-      })()}
-
-      {/* Edit-mode extras */}
-      {isEdit && (
-        <div className="acts">
-          <button type="button" className="btn sm ghost" onClick={handleDelete} disabled={deleteMut.isPending}>Delete</button>
-          <button type="button" className="btn sm ghost" disabled={isBusy} onClick={() => {
-            if (amountPaise === 0) return;
-            const now = new Date();
-            createMut.mutate({
-              date: form.date,
-              time: `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`,
-              type: form.type, amount_paise: amountPaise,
-              account_id: form.accountId,
-              to_account_id: form.toAccountId ? form.toAccountId : undefined,
-              category_id: form.categoryId ? form.categoryId : undefined,
-              subcategory_id: form.subcategoryId ? form.subcategoryId : undefined,
-              note: form.note || undefined,
-              plan_item_id: form.planItemId ? form.planItemId : undefined,
-              is_hidden: form.isHidden,
-            });
-          }}>Duplicate</button>
+      {/* API error: sheet stays open, a new entry stays in the draft, user can retry */}
+      {err && !isBusy && (
+        <div className="err" role="alert" style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'space-between' }}>
+          <span>
+            {entryErrorMessage(err)}
+            {isNetworkError(err) && !isEdit ? ' Your entry is kept as a draft.' : ''}
+          </span>
+          <button type="button" className="btn sm" disabled={isBusy}
+            onClick={() => (deleteMut.isError && txId ? deleteMut.mutate(txId) : handleSave())}>
+            Retry
+          </button>
         </div>
       )}
 
-      {/* Save footer */}
+      {isEdit && (
+        <div className="acts">
+          <button type="button" className="btn sm ghost" onClick={() => txId && deleteMut.mutate(txId)} disabled={isBusy || !txQuery.data}>Delete</button>
+          <button type="button" className="btn sm ghost" onClick={handleDuplicate} disabled={isBusy || !txQuery.data}>Duplicate</button>
+        </div>
+      )}
+
       <div className="sfoot">
         <button type="button" className="btn wide" onClick={handleSave} disabled={isBusy}>
           {isPaused ? 'Waiting for connection…' : isBusy ? 'Saving…' : isEdit ? 'Update' : 'Save'}
@@ -638,3 +533,4 @@ export default function AddTransactionSheet({
     </Sheet>
   );
 }
+

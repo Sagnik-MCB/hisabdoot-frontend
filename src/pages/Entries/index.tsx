@@ -1,11 +1,13 @@
-import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { transactions, categories, accounts } from '../../lib/api';
 import { fmt, dFull, today, mkOf, addMonth, addDays } from '../../lib/format';
 import { rupeeInputToPaise } from '../../lib/calc';
 import { useUIStore } from '../../store';
 import TransactionRow from '../../components/entries/TransactionRow';
 import type { Transaction, TransactionFilters, Category, Account } from '../../types';
+
+const PAGE = 200;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -16,7 +18,6 @@ function groupByDate(txs: Transaction[]): { date: string; items: Transaction[] }
     list.push(tx);
     map.set(tx.date, list);
   }
-  // Sort descending by date
   return Array.from(map.entries())
     .sort(([a], [b]) => (a < b ? 1 : -1))
     .map(([date, items]) => ({ date, items }));
@@ -38,6 +39,10 @@ function summaryTotals(txs: Transaction[]): { income: number; expense: number } 
   return { income, expense };
 }
 
+/** Filter keys counted as "a filter is on" (search text is counted separately). */
+const FILTER_KEYS = ['type', 'category_id', 'subcategory_id', 'account_id', 'from', 'to', 'min_amount', 'max_amount', 'tag'] as const;
+const activeFilterCount = (f: Record<string, string>) => FILTER_KEYS.filter((k) => (f[k] ?? '') !== '').length;
+
 // ─── Filter panel ─────────────────────────────────────────────────────────────
 
 interface FilterPanelProps {
@@ -49,78 +54,61 @@ interface FilterPanelProps {
 }
 
 function FilterPanel({ filters, onFilter, onClear, cats, accs }: FilterPanelProps) {
-  const hasAny = Object.values(filters).some((v) => v !== '');
+  const hasAny = activeFilterCount(filters) > 0 || !!filters.search;
+  const selectedCat = cats.find((c) => c.id === filters.category_id);
+  const type = filters.type ?? '';
+  const catOptions = type === 'expense' || type === 'income' ? cats.filter((c) => c.type === type) : cats;
   return (
     <div className="card grid2">
       <label className="f">Type
-        <select value={filters.type ?? ''} onChange={(e) => onFilter('type', e.target.value)}>
+        <select value={type} onChange={(e) => {
+          onFilter('type', e.target.value);
+          const c = cats.find((x) => x.id === filters.category_id);
+          if (c && e.target.value && c.type !== e.target.value) { onFilter('category_id', ''); onFilter('subcategory_id', ''); }
+        }}>
           <option value="">All</option>
           <option value="expense">Expense</option>
           <option value="income">Income</option>
           <option value="transfer">Transfer</option>
         </select>
       </label>
-      <label className="f">Category
-        <select value={filters.category_id ?? ''} onChange={(e) => onFilter('category_id', e.target.value)}>
-          <option value="">All</option>
-          {cats.map((c) => <option key={c.id} value={String(c.id)}>{c.icon} {c.name}</option>)}
-        </select>
-      </label>
-      <label className="f">From date<input type="date" value={filters.from ?? ''} onChange={(e) => onFilter('from', e.target.value)} /></label>
-      <label className="f">To date<input type="date" value={filters.to ?? ''} onChange={(e) => onFilter('to', e.target.value)} /></label>
-      <label className="f">Min ₹<input type="number" min="0" placeholder="0" value={filters.min_amount ?? ''} onChange={(e) => onFilter('min_amount', e.target.value)} /></label>
-      <label className="f">Max ₹<input type="number" min="0" placeholder="Any" value={filters.max_amount ?? ''} onChange={(e) => onFilter('max_amount', e.target.value)} /></label>
       <label className="f">Account
         <select value={filters.account_id ?? ''} onChange={(e) => onFilter('account_id', e.target.value)}>
           <option value="">All</option>
-          {accs.map((a) => <option key={a.id} value={String(a.id)}>{a.name}</option>)}
+          {accs.map((a) => <option key={a.id} value={a.id}>{a.name}{a.is_active ? '' : ' (archived)'}</option>)}
         </select>
       </label>
-      <span />
-      {hasAny && <div className="span2"><button className="btn ghost sm" onClick={onClear}>Clear filters</button></div>}
+      <label className="f">Category
+        <select value={filters.category_id ?? ''} onChange={(e) => { onFilter('category_id', e.target.value); onFilter('subcategory_id', ''); }}>
+          <option value="">All</option>
+          {catOptions.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+        </select>
+      </label>
+      <label className="f">Subcategory
+        <select value={filters.subcategory_id ?? ''} disabled={!selectedCat || selectedCat.subcategories.length === 0}
+          onChange={(e) => onFilter('subcategory_id', e.target.value)}>
+          <option value="">All</option>
+          {(selectedCat?.subcategories ?? []).map((s) => <option key={s.id} value={s.id}>{s.icon} {s.name}</option>)}
+        </select>
+      </label>
+      <label className="f">From date<input type="date" value={filters.from ?? ''} max={filters.to || today()} onChange={(e) => onFilter('from', e.target.value)} /></label>
+      <label className="f">To date<input type="date" value={filters.to ?? ''} min={filters.from || undefined} max={today()} onChange={(e) => onFilter('to', e.target.value)} /></label>
+      <label className="f">Min ₹<input type="text" inputMode="decimal" placeholder="0" value={filters.min_amount ?? ''} onChange={(e) => onFilter('min_amount', e.target.value)} /></label>
+      <label className="f">Max ₹<input type="text" inputMode="decimal" placeholder="Any" value={filters.max_amount ?? ''} onChange={(e) => onFilter('max_amount', e.target.value)} /></label>
+      <label className="f span2">Tag<input type="text" placeholder="Exact tag, e.g. office" value={filters.tag ?? ''} onChange={(e) => onFilter('tag', e.target.value)} /></label>
+      {hasAny && <div className="span2"><button className="btn ghost sm" onClick={onClear}>Clear all</button></div>}
     </div>
-  );
-}
-
-// ─── Summary bar ─────────────────────────────────────────────────────────────
-
-function SummaryBar({
-  count,
-  income,
-  expense,
-  periodLabel,
-}: {
-  count: number;
-  income: number;
-  expense: number;
-  periodLabel: string;
-}) {
-  return (
-    <p style={{ padding: '2px 0 8px', fontSize: 12, color: 'var(--mute)' }}>
-      {count} {count === 1 ? 'entry' : 'entries'} · In {fmt(income)} · Out {fmt(expense)} · {periodLabel}
-    </p>
   );
 }
 
 // ─── Date group ───────────────────────────────────────────────────────────────
 
-function DateGroup({
-  date,
-  items,
-  todayDate,
-}: {
-  date: string;
-  items: Transaction[];
-  todayDate: string;
-}) {
-  const heading = dateHeading(date, todayDate);
+function DateGroup({ date, items, todayDate }: { date: string; items: Transaction[]; todayDate: string }) {
   return (
     <>
-      <h3 className="day">{heading}</h3>
+      <h3 className="day">{dateHeading(date, todayDate)}</h3>
       <div className="list">
-        {items.map((tx) => (
-          <TransactionRow key={tx.id} tx={tx} />
-        ))}
+        {items.map((tx) => <TransactionRow key={tx.id} tx={tx} />)}
       </div>
     </>
   );
@@ -129,149 +117,115 @@ function DateGroup({
 // ─── Entries screen ───────────────────────────────────────────────────────────
 
 export default function Entries() {
-  const { showFilters, setShowFilters, filters, setFilter, clearFilters } =
-    useUIStore();
+  const { showFilters, setShowFilters, filters, setFilter, clearFilters } = useUIStore();
   const todayDate = today();
   const mk = mkOf(todayDate);
 
-  // Default date range: this month + last month
-  const defaultFrom = addMonth(mk, -1).slice(0, 7) + '-01';
-  const defaultTo = todayDate;
+  // Search box: debounced into the store filter
+  const [searchText, setSearchText] = useState(filters.search ?? '');
+  useEffect(() => {
+    const t = setTimeout(() => { if ((filters.search ?? '') !== searchText) setFilter('search', searchText); }, 300);
+    return () => clearTimeout(t);
+  }, [searchText, filters.search, setFilter]);
 
-  // Build API filters from store filters
-  const apiFilters = useMemo<TransactionFilters>(() => {
-    const f: TransactionFilters = {
-      limit: 200,
-      from: filters.from || defaultFrom,
-      to: filters.to || defaultTo,
-    };
+  // Without any search or filter: this month + last month. With one: all dates (find any record).
+  const narrowed = activeFilterCount(filters) > 0 || !!(filters.search ?? '').trim();
+  const defaultFrom = addMonth(mk, -1).slice(0, 7) + '-01';
+
+  const baseFilters = useMemo<TransactionFilters>(() => {
+    const f: TransactionFilters = {};
+    if (filters.from) f.from = filters.from;
+    else if (!narrowed) f.from = defaultFrom;
+    if (filters.to) f.to = filters.to;
     if (filters.type) f.type = filters.type as Transaction['type'];
     if (filters.category_id) f.category_id = filters.category_id;
+    if (filters.subcategory_id) f.subcategory_id = filters.subcategory_id;
     if (filters.account_id) f.account_id = filters.account_id;
-    if (filters.search) f.search = filters.search;
+    if (filters.search?.trim()) f.search = filters.search.trim();
+    if (filters.tag?.trim()) f.tag = filters.tag.trim();
+    if (filters.min_amount) f.min_paise = rupeeInputToPaise(filters.min_amount);
+    if (filters.max_amount) f.max_paise = rupeeInputToPaise(filters.max_amount);
     return f;
-  }, [filters, defaultFrom, defaultTo]);
+  }, [filters, narrowed, defaultFrom]);
 
-  const txQuery = useQuery<Transaction[]>({
-    queryKey: ['transactions', 'list', apiFilters],
-    queryFn: () => transactions.list(apiFilters),
+  // "Load more" grows the page; a new search starts from the first page again
+  const filterKey = JSON.stringify(baseFilters);
+  const [paging, setPaging] = useState({ key: filterKey, limit: PAGE });
+  const limit = paging.key === filterKey ? paging.limit : PAGE;
+  const apiFilters = useMemo(() => ({ ...baseFilters, limit }), [baseFilters, limit]);
+
+  const txQuery = useQuery({
+    queryKey: ['transactions', 'page', apiFilters],
+    queryFn: () => transactions.page(apiFilters),
+    placeholderData: keepPreviousData,
   });
+  const catsQuery = useQuery<Category[]>({ queryKey: ['categories'], queryFn: () => categories.list(), staleTime: 5 * 60_000 });
+  const accsQuery = useQuery<Account[]>({ queryKey: ['accounts'], queryFn: () => accounts.list(), staleTime: 5 * 60_000 });
 
-  const catsQuery = useQuery<Category[]>({
-    queryKey: ['categories'],
-    queryFn: () => categories.list(),
-    staleTime: 5 * 60_000,
-  });
+  const rows = useMemo(() => txQuery.data?.rows ?? [], [txQuery.data]);
+  const total = txQuery.data?.total ?? 0;
+  const groups = useMemo(() => groupByDate(rows), [rows]);
+  const { income, expense } = summaryTotals(rows);
 
-  const accsQuery = useQuery<Account[]>({
-    queryKey: ['accounts'],
-    queryFn: () => accounts.list(),
-    staleTime: 5 * 60_000,
-  });
+  const periodLabel = filters.from || filters.to
+    ? `${filters.from ? dFull(filters.from) : 'start'} – ${filters.to ? dFull(filters.to) : 'today'}`
+    : narrowed ? 'all dates' : 'this & last month';
 
-  // Client-side amount filter (not in API)
-  const allTxs = txQuery.data ?? [];
-  const filtered = useMemo(() => {
-    let list = allTxs;
-    if (filters.min_amount) {
-      const minP = rupeeInputToPaise(filters.min_amount);
-      list = list.filter((tx) => tx.amount_paise >= minP);
-    }
-    if (filters.max_amount) {
-      const maxP = rupeeInputToPaise(filters.max_amount);
-      list = list.filter((tx) => tx.amount_paise <= maxP);
-    }
-    return list;
-  }, [allTxs, filters.min_amount, filters.max_amount]);
+  const nFilters = activeFilterCount(filters);
+  const minP = filters.min_amount ? rupeeInputToPaise(filters.min_amount) : null;
+  const maxP = filters.max_amount ? rupeeInputToPaise(filters.max_amount) : null;
+  const rangeBad = minP !== null && maxP !== null && minP > maxP;
 
-  const groups = useMemo(() => groupByDate(filtered), [filtered]);
-  const { income, expense } = summaryTotals(filtered);
-
-  // Period label
-  const fromLabel = filters.from || defaultFrom;
-  const toLabel = filters.to || defaultTo;
-  const periodLabel =
-    fromLabel === defaultFrom && toLabel === defaultTo
-      ? 'this & last month'
-      : `${dFull(fromLabel)} – ${dFull(toLabel)}`;
-
-  const hasFilters = Object.values(filters).some((v) => v !== '');
+  const clearAll = () => { setSearchText(''); clearFilters(); };
 
   return (
     <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '14px 16px 28px' }}>
-      {/* Header */}
       <div className="ph">
         <h2>Entries</h2>
-        <button
-          type="button"
-          className={'btn ghost sm' + (showFilters || hasFilters ? '' : '')}
-          onClick={() => setShowFilters(!showFilters)}
-        >
-          Filters{hasFilters ? ` (${Object.values(filters).filter((v) => v !== '').length})` : ''}
+        <button type="button" className={'btn sm' + (showFilters || nFilters ? '' : ' ghost')} aria-expanded={showFilters}
+          onClick={() => setShowFilters(!showFilters)}>
+          Filters{nFilters ? ` (${nFilters})` : ''}
         </button>
       </div>
 
-      {/* Search */}
-      <input
-        className="search"
-        type="search"
-        placeholder="Search note, category, account or tag"
-        value={filters.search ?? ''}
-        onChange={(e) => setFilter('search', e.target.value)}
-      />
+      <input className="search" type="search" aria-label="Search entries"
+        placeholder="Search note, category, account or tag" value={searchText}
+        onChange={(e) => setSearchText(e.target.value)} />
 
-      {/* Filter panel */}
       {showFilters && (
-        <FilterPanel
-          filters={filters}
-          onFilter={setFilter}
-          onClear={clearFilters}
-          cats={catsQuery.data ?? []}
-          accs={accsQuery.data ?? []}
-        />
+        <FilterPanel filters={filters} onFilter={setFilter} onClear={clearAll}
+          cats={catsQuery.data ?? []} accs={accsQuery.data ?? []} />
       )}
 
-      {/* Summary */}
-      <SummaryBar
-        count={filtered.length}
-        income={income}
-        expense={expense}
-        periodLabel={periodLabel}
-      />
+      {rangeBad && <p className="err">Min amount is above max amount.</p>}
+
+      <p style={{ padding: '2px 0 8px', fontSize: 12, color: 'var(--mute)' }}>
+        {total} {total === 1 ? 'entry' : 'entries'}
+        {rows.length < total ? ` (showing ${rows.length})` : ''} · In {fmt(income)} · Out {fmt(expense)} · {periodLabel}
+      </p>
 
       {txQuery.isLoading && <p className="none">Loading…</p>}
 
       {txQuery.isError && !txQuery.isFetching && (
-        <p className="none">No entries found. <button className="link" onClick={() => txQuery.refetch()}>Retry</button></p>
+        <p className="none">Couldn't load entries. <button className="link" onClick={() => txQuery.refetch()}>Retry</button></p>
       )}
 
-      {/* Empty state */}
-      {txQuery.isSuccess && filtered.length === 0 && (
+      {txQuery.isSuccess && rows.length === 0 && (
         <div className="none">
-          <p>{hasFilters ? 'No entry matches. Clear a filter and try again.' : 'No transactions in this period.'}</p>
-          {hasFilters && <button className="btn sm ghost" onClick={clearFilters}>Clear filters</button>}
+          <p>{narrowed ? 'No entry matches. Change or clear a filter.' : 'No entries this month or last month.'}</p>
+          {narrowed && <button className="btn sm ghost" onClick={clearAll}>Clear all</button>}
         </div>
       )}
 
-      {/* Transaction groups */}
-      {txQuery.isSuccess && groups.length > 0 && (
-        <>
-          {groups.map(({ date, items }) => (
-            <DateGroup
-              key={date}
-              date={date}
-              items={items}
-              todayDate={todayDate}
-            />
-          ))}
-          {filtered.length >= 200 && (
-            <p className="note" style={{ textAlign: 'center', padding: '8px 0' }}>
-              Showing 200 most recent. Use filters to narrow.
-            </p>
-          )}
-        </>
-      )}
+      {groups.map(({ date, items }) => <DateGroup key={date} date={date} items={items} todayDate={todayDate} />)}
 
+      {rows.length < total && (
+        <div style={{ textAlign: 'center', padding: '12px 0' }}>
+          <button className="btn ghost sm" disabled={txQuery.isFetching} onClick={() => setPaging({ key: filterKey, limit: limit + PAGE })}>
+            {txQuery.isFetching ? 'Loading…' : `Load more (${total - rows.length} left)`}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

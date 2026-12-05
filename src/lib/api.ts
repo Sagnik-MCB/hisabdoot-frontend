@@ -156,6 +156,15 @@ async function request<T>(method: string, path: string, body?: unknown, params?:
 const get = <T>(path: string, params?: Record<string, string | number | boolean | undefined>) =>
   request<T>('GET', path, undefined, params);
 
+/** GET a list plus its X-Total-Count header (HIS-27 paging). */
+async function getPage<T>(path: string, params?: Params): Promise<{ rows: T[]; total: number }> {
+  const res = await send('GET', buildUrl(path, params));
+  if (!res.ok) throw await errorFrom(res);
+  const rows = (await res.json()) as T[];
+  const total = Number(res.headers.get('X-Total-Count') ?? rows.length);
+  return { rows, total: Number.isFinite(total) ? total : rows.length };
+}
+
 const post = <T>(path: string, body?: unknown) => request<T>('POST', path, body);
 
 const put = <T>(path: string, body?: unknown) => request<T>('PUT', path, body);
@@ -172,7 +181,8 @@ type Wire = Record<string, any>;
 import { accountTypeMeta } from './accountTypes';
 import { today as localToday, mkOf as monthKeyOf } from './format';
 const accountOut = (a: Wire): Account => { const t = accountTypeMeta(a.type); return {...a, type: t.value, balance_paise: a.balance, opening_paise: a.opening, icon: t.icon, color: t.color, is_active: a.active ?? a.is_active ?? true} as Account; };
-const categoryOut = (c: Wire): Category => ({...c, type: c.kind, subcategories: c.subs ?? [], color: '#086B55', is_active: true} as Category);
+const subOut = (s: Wire): Subcategory => ({...s, is_active: true, txn_count: s.txn_count ?? 0, in_use: !!s.in_use} as Subcategory);
+const categoryOut = (c: Wire): Category => ({...c, type: c.kind, subcategories: (c.subs ?? []).map(subOut), color: '#086B55', is_active: true, txn_count: c.txn_count ?? 0, in_use: !!c.in_use, sub_count: c.sub_count ?? (c.subs ?? []).length} as Category);
 // ─── Hidden-field encryption (HIS-18) ───────────────────────────────────────
 /** Shown in place of an encrypted field when the data key is not in memory. */
 export const LOCKED_TEXT = 'Hidden';
@@ -201,14 +211,19 @@ async function openField(enc: unknown, plain: unknown): Promise<string | null> {
   if (!dek) { if (getUnlockToken() && !useSecurityStore.getState().lockedSeen) useSecurityStore.setState({ lockedSeen: true }); return LOCKED_TEXT; }
   try { return await decryptString(dek, enc); } catch { return LOCKED_TEXT; }
 }
+/** A reference the caller set: '' / null clears it on the server (HIS-26 edit), absent = unchanged. */
+const ref = (d: Wire, k: string) => (k in d ? (d[k] || null) : undefined);
 const txBody = async (d: Wire) => {
   const [note, enc_note] = await sealField(d.is_hidden, d.note);
-  return {type:d.type, amt:d.amount_paise, date:d.date, time:d.time ?? undefined, acc:d.account_id, to_acc:d.to_account_id, cat:d.category_id, sub:d.subcategory_id, item_id:d.plan_item_id, rec_id:d.recurring_id, note, enc_note, hidden:d.is_hidden};
+  return {type:d.type, amt:d.amount_paise, date:d.date, time:d.time ?? undefined, acc:d.account_id, to_acc:ref(d,'to_account_id'), cat:ref(d,'category_id'), sub:ref(d,'subcategory_id'), item_id:ref(d,'plan_item_id'), rec_id:d.recurring_id, note, enc_note, hidden:d.is_hidden, tags:d.tags, oneoff:d.oneoff};
 };
+/** Names for entry rows from the query cache (fresh for 30 s) instead of two requests per call. */
+const cachedAccounts = () => queryClient.fetchQuery({ queryKey: ['accounts'], queryFn: () => accounts.list(), staleTime: 30_000 });
+const cachedCategories = () => queryClient.fetchQuery({ queryKey: ['categories'], queryFn: () => categories.list(), staleTime: 30_000 });
 async function txOut(rows: Wire[]): Promise<Transaction[]> {
-  const [aa, cc] = await Promise.all([accounts.list(), categories.list()]);
+  const [aa, cc] = await Promise.all([cachedAccounts(), cachedCategories()]);
   rows = await Promise.all(rows.map(async (t) => (t.enc_note ? { ...t, note: await openField(t.enc_note, t.note) } : t)));
-  return rows.map(t => { const c = cc.find(c=>c.id===t.cat); return {...t, amount_paise:t.amt, account_id:t.acc, account_name:aa.find(a=>a.id===t.acc)?.name ?? '', to_account_id:t.to_acc, to_account_name:aa.find(a=>a.id===t.to_acc)?.name ?? null, category_id:t.cat, category_name:c?.name ?? null, category_icon:c?.icon ?? null, subcategory_id:t.sub, subcategory_name:c?.subcategories.find(s=>s.id===t.sub)?.name ?? null, plan_item_id:t.item_id, recurring_id:t.rec_id, is_hidden:t.hidden, contact_id:null, contact_name:null} as Transaction; });
+  return rows.map(t => { const c = cc.find(c=>c.id===t.cat); return {...t, amount_paise:t.amt, account_id:t.acc, account_name:aa.find(a=>a.id===t.acc)?.name ?? '', to_account_id:t.to_acc, to_account_name:aa.find(a=>a.id===t.to_acc)?.name ?? null, category_id:t.cat, category_name:c?.name ?? null, category_icon:c?.icon ?? null, subcategory_id:t.sub, subcategory_name:c?.subcategories.find(s=>s.id===t.sub)?.name ?? null, plan_item_id:t.item_id, recurring_id:t.rec_id, is_hidden:t.hidden, tags:t.tags ?? [], oneoff:!!t.oneoff, contact_id:null, contact_name:null} as Transaction; });
 }
 export const accounts = {
   list: async () => (await get<Wire[]>('/accounts')).map(accountOut),
@@ -221,18 +236,23 @@ export const accounts = {
 export const categories = {
   list: async () => (await get<Wire[]>('/categories')).map(categoryOut),
   create: async (d:{name:string;type:Category['type'];icon:string;color:string}) => categoryOut(await post<Wire>('/categories',{name:d.name,kind:d.type,icon:d.icon})),
-  update: async (id:string,d:Partial<Category>) => categoryOut(await put<Wire>(`/categories/${id}`,{name:d.name,kind:d.type,icon:d.icon})),
+  update: async (id:string,d:Partial<Category>) => categoryOut(await patch<Wire>(`/categories/${id}`,{name:d.name,kind:d.type,icon:d.icon})),
   delete: (id:string) => del(`/categories/${id}`),
-  createSub: (id:string,d:{name:string;icon:string}) => post<Subcategory>(`/categories/${id}/subs`,d),
-  updateSub: (id:string,subId:string,d:Partial<Subcategory>) => put<Subcategory>(`/categories/${id}/subs/${subId}`,d),
+  createSub: async (id:string,d:{name:string;icon:string}) => subOut(await post<Wire>(`/categories/${id}/subs`,d)),
+  updateSub: async (id:string,subId:string,d:Partial<Subcategory>) => subOut(await patch<Wire>(`/categories/${id}/subs/${subId}`,{name:d.name,icon:d.icon})),
   deleteSub: (id:string,subId:string) => del(`/categories/${id}/subs/${subId}`),
 };
+const txParams = (f?:TransactionFilters): Params => ({from_date:f?.from,to_date:f?.to,type:f?.type,acc:f?.account_id,cat:f?.category_id,sub:f?.subcategory_id,item_id:f?.plan_item_id,text:f?.search,tag:f?.tag,min_amt:f?.min_paise,max_amt:f?.max_paise,inc_hidden:f?.is_hidden,limit:f?.limit,offset:f?.offset});
 export const transactions = {
-  list: async (f?:TransactionFilters) => txOut(await get<Wire[]>('/transactions',{from_date:f?.from,to_date:f?.to,type:f?.type,acc:f?.account_id,cat:f?.category_id,text:f?.search,inc_hidden:f?.is_hidden})),
+  list: async (f?:TransactionFilters) => txOut(await get<Wire[]>('/transactions',txParams(f))),
+  /** HIS-27: one page of a search plus the total number of matches. */
+  page: async (f:TransactionFilters) => { const r = await getPage<Wire>('/transactions',txParams(f)); return { rows: await txOut(r.rows), total: r.total }; },
   get: async (id:string) => (await txOut([await get<Wire>(`/transactions/${id}`)]))[0],
   create: async (d:Partial<Transaction>) => (await txOut([await post<Wire>('/transactions',await txBody(d))]))[0],
   update: async (id:string,d:Partial<Transaction>) => (await txOut([await put<Wire>(`/transactions/${id}`,await txBody(d))]))[0],
   delete: (id:string) => del(`/transactions/${id}`),
+  /** HIS-26 Undo of a delete: the entry returns with the same id. */
+  restore: async (id:string) => (await txOut([await post<Wire>(`/transactions/${id}/restore`)]))[0],
 };
 
 // ─── Plans ───────────────────────────────────────────────────────────────────
@@ -312,7 +332,7 @@ export interface KeysOut { kdf_iter: number | null; salt_pw: string | null; wrap
 export interface UnlockOut { unlock_token: string; expires_in: number; }
 export type UnlockMethod = 'password' | 'pattern' | 'bio';
 
-const settingsOut = (s:Wire):SettingsWithSecurity => ({...s,app_lock:!!s.app_lock,finger:!!s.finger,face:!!s.face,has_password:!!s.has_password,has_pattern:!!s.has_pattern,has_recovery:s.has_recovery ?? true,bio_enabled:!!s.bio_enabled,has_keys:!!s.has_keys,onboarded:s.onboarded!==false,reminder:{enabled:s.rem_count>0,time:s.rem_start,days:[0,1,2,3,4,5,6]},security:{lock_enabled:!!s.app_lock,pattern_set:!!s.has_pattern,lock_timeout_minutes:1,recovery_key_set:!!s.has_recovery},last_choice_account_id:s.last_choice?.acc??null,last_choice_category_id:s.last_choice?.cat??null} as SettingsWithSecurity);
+const settingsOut = (s:Wire):SettingsWithSecurity => ({...s,app_lock:!!s.app_lock,finger:!!s.finger,face:!!s.face,has_password:!!s.has_password,has_pattern:!!s.has_pattern,has_recovery:s.has_recovery ?? true,bio_enabled:!!s.bio_enabled,has_keys:!!s.has_keys,onboarded:s.onboarded!==false,reminder:{enabled:s.rem_count>0,time:s.rem_start,days:[0,1,2,3,4,5,6]},security:{lock_enabled:!!s.app_lock,pattern_set:!!s.has_pattern,lock_timeout_minutes:1,recovery_key_set:!!s.has_recovery},last_choice:s.last_choice ?? {},last_choice_account_id:s.last_choice?.acc??null,last_choice_category_id:s.last_choice?.cat??null} as SettingsWithSecurity);
 export const settings = {
   get: async () => settingsOut(await get<Wire>('/settings')),
   setTheme: (theme:AppSettings['theme']) => patch('/settings/theme?'+new URLSearchParams({theme})),
@@ -333,7 +353,8 @@ export const settings = {
   bioEnable: (secret:string) => post<void>('/settings/bio',{secret}),
   bioDisable: () => del('/settings/bio'),
   updateDays: (d:{work_days:number[]}) => patch('/settings/days',d),
-  updateLastChoice: (d:{last_choice_account_id?:string;last_choice_category_id?:string}) => patch('/settings/last-choice',{acc:d.last_choice_account_id,cat:d.last_choice_category_id}),
+/** HIS-24: remember the last account and, per entry type, the last category (keys acc, cat_expense, cat_income). */
+  updateLastChoice: (d:Record<string,string>) => patch('/settings/last-choice',d),
 };
 
 // ─── Auth (login session) ────────────────────────────────────────────────────
