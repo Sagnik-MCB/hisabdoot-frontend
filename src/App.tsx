@@ -81,6 +81,7 @@ function GlobalSheet() {
     const data = sheet.data as { txId: string } | undefined;
     return (
       <AddTransactionSheet
+        key={data?.txId}
         open
         onClose={closeSheet}
         txId={data?.txId}

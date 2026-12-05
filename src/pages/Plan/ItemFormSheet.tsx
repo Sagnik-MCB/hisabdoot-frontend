@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { plans } from '../../lib/api';
 import { invalidatePlan } from '../../lib/queryKeys';
-import { evalExpr, paiseToRupeeStr } from '../../lib/calc';
+import { paiseToRupeeStr } from '../../lib/calc';
+import { exprToPaise } from '../../lib/amountExpr';
 import { useUIStore } from '../../store';
 import { Sheet, Numpad } from '../../components/ui';
 import type { PlanItem } from '../../types';
@@ -25,13 +26,6 @@ function defaultForm(item?: PlanItem): ItemFormState {
     dueDay: '',
     isHidden: false,
   };
-}
-
-function exprToPaise(expr: string): number {
-  if (!expr) return 0;
-  const raw = expr.replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/');
-  const v = evalExpr(raw);
-  return isNaN(v) ? 0 : Math.round(Math.abs(v) * 100);
 }
 
 interface ItemFormSheetProps {

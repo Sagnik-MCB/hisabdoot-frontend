@@ -1,4 +1,4 @@
-import { evalExpr } from '../../lib/calc';
+import { DISPLAY_OPS, evalAmount, evaluateExpr, pressKey } from '../../lib/amountExpr';
 import { fmt } from '../../lib/format';
 
 const ROWS = [
@@ -8,37 +8,34 @@ const ROWS = [
   ['.', '0', '=', '+'],
 ] as const;
 
-const OPS = ['+', '−', '×', '÷'] as const;
-
 export interface NumpadProps {
   expr: string;
   onChange: (expr: string) => void;
+  /** Called by `=` when there is nothing left to calculate (the amount is a plain number). */
   onConfirm: () => void;
   txType?: string;
 }
 
 export default function Numpad({ expr, onChange, onConfirm, txType = '' }: NumpadProps) {
   const handleKey = (key: string) => {
-    if (key === '=') { onConfirm(); return; }
-    const ops = OPS as readonly string[];
-    if (ops.includes(key)) {
-      const last = expr.slice(-1);
-      if (ops.includes(last)) { onChange(expr.slice(0, -1) + key); return; }
-      if (expr === '') return;
+    if (key === '=') {
+      const v = evaluateExpr(expr);
+      if (v !== null) onChange(v);
+      else onConfirm();
+      return;
     }
-    onChange(expr + key);
+    onChange(pressKey(expr, key));
   };
 
-  const rawExpr = expr.replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/');
-  const result = evalExpr(rawExpr);
-  const hasOp = /[+\-*/]/.test(rawExpr) && rawExpr.length > 1;
+  const r = evalAmount(expr);
+  const showResult = r.ok && r.hasOp;
 
   return (
     <>
       <div className="amtrow">
-        <div className={'amount ' + txType}>
+        <div className={'amount ' + txType} aria-live="polite">
           {expr ? (
-            <>{expr}{hasOp && !isNaN(result) && <span>= {fmt(Math.round(result * 100))}</span>}</>
+            <>{expr}{showResult && <span className={r.paise <= 0 ? 'neg' : ''}> = {fmt(r.paise)}</span>}</>
           ) : null}
         </div>
         <button type="button" className="ico" aria-label="Backspace" onClick={() => onChange(expr.slice(0, -1))}>⌫</button>
@@ -48,7 +45,8 @@ export default function Numpad({ expr, onChange, onConfirm, txType = '' }: Numpa
           <button
             key={key}
             type="button"
-            className={(OPS as readonly string[]).includes(key) ? 'op' : ''}
+            className={(DISPLAY_OPS as readonly string[]).includes(key) ? 'op' : ''}
+            aria-label={key === '=' ? 'Calculate' : undefined}
             onClick={() => handleKey(key)}
           >
             {key}

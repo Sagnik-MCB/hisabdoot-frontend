@@ -14,9 +14,9 @@ import {
   previewSaving,
   rupeeInputToPaise,
   paiseToRupeeStr,
-  evalExpr,
 } from '../../lib/calc';
 import { Numpad } from '../../components/ui';
+import { exprToPaise } from '../../lib/amountExpr';
 import { useUIStore } from '../../store';
 import ItemCard from '../../components/entries/ItemCard';
 import ItemFormSheet from './ItemFormSheet';
@@ -54,8 +54,7 @@ function CreatePlanForm({ monthKey, previousPlan, onCreated }: CreatePlanFormPro
   ]);
   const [submitted, setSubmitted] = useState(false);
 
-  const inHandRaw = inHandExpr.replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/');
-  const inHandPaise = inHandExpr ? Math.round(Math.abs(evalExpr(inHandRaw)) * 100) : 0;
+  const inHandPaise = exprToPaise(inHandExpr);
   const rowPaises = rows.map((r) => rupeeInputToPaise(r.budgetRupees));
   const totalEstimates = rowPaises.reduce((s, v) => s + v, 0);
   const saving = previewSaving(inHandPaise, rowPaises);
@@ -217,8 +216,7 @@ function ExistingPlan({
     },
   });
 
-  const inHandRaw = inHandExpr.replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/');
-  const newInHandPaise = inHandExpr ? Math.round(Math.abs(evalExpr(inHandRaw)) * 100) : 0;
+  const newInHandPaise = exprToPaise(inHandExpr);
 
   const updateInHandMut = useMutation({
     mutationFn: (paise: number) => plansApi.update(mk, { income_paise: paise }),

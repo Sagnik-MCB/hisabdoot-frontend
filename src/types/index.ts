@@ -29,6 +29,8 @@ export interface Subcategory {
   icon: string;
   sort_order: number;
   is_active: boolean;
+  txn_count?: number;  // visible entries (hidden ones are never counted, HD-04)
+  in_use?: boolean;    // any entry, hidden included: blocks delete
 }
 
 export interface Category {
@@ -40,6 +42,9 @@ export interface Category {
   sort_order: number;
   is_active: boolean;
   subcategories: Subcategory[];
+  txn_count?: number;
+  in_use?: boolean;
+  sub_count?: number;
 }
 
 // ─── Transactions ───────────────────────────────────────────────────────────
@@ -65,6 +70,8 @@ export interface Transaction {
   plan_item_id: string | null;
   recurring_id: string | null;
   is_hidden: boolean;
+  tags: string[];
+  oneoff: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -80,6 +87,9 @@ export interface TransactionFilters {
   plan_item_id?: string;
   is_hidden?: boolean;
   search?: string;
+  tag?: string;
+  min_paise?: number;
+  max_paise?: number;
   limit?: number;
   offset?: number;
 }
@@ -109,6 +119,7 @@ export interface PlanItem {
   spent_ratio: number;
   status: PlanItemStatus;
   is_done: boolean;
+  removed?: boolean;
   category_id: string | null;
   category_name: string | null;
   category_icon: string | null;
@@ -251,6 +262,7 @@ export interface AppSettings {
   reminder: ReminderSettings;
   security: SecuritySettings;
   onboarded: boolean;
+  last_choice: Record<string, string>;
   last_choice_account_id: string | null;
   last_choice_category_id: string | null;
   work_days: number[]; // 0=Sun..6=Sat

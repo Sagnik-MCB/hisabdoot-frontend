@@ -39,27 +39,6 @@ export function previewEsDelta(
 }
 
 /**
- * Evaluate a simple arithmetic expression string safely.
- * Supports +, -, *, /, parentheses, decimal numbers.
- * Returns NaN on invalid input.
- */
-export function evalExpr(expr: string): number {
-  // Allow only digits, operators, dots, whitespace, parens
-  const safe = /^[\d\s+\-*/().]+$/.test(expr);
-  if (!safe) return NaN;
-  try {
-    // Replace × ÷ with * /
-    const normalized = expr.replace(/×/g, '*').replace(/÷/g, '/');
-    // eslint-disable-next-line no-new-func
-    const result = Function('"use strict"; return (' + normalized + ')')() as unknown;
-    if (typeof result !== 'number' || !isFinite(result)) return NaN;
-    return result;
-  } catch {
-    return NaN;
-  }
-}
-
-/**
  * Convert a rupee string input ("120.50") to paise integer without float maths.
  * A third decimal rounds half up. Returns 0 on empty/invalid/negative.
  */
