@@ -149,7 +149,7 @@ function AppShell() {
   return (
     <>
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-        <AppBar plan={plan} unreadAlerts={alertCount} onBellClick={handleBellClick} />
+        <AppBar plan={plan} planMissing={planQuery.isSuccess && planQuery.data === null} unreadAlerts={alertCount} onBellClick={handleBellClick} />
         <HiddenNotesBanner />
         <main style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
           {/* Sub-screens overlay the main tab content */}

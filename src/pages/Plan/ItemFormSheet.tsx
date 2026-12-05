@@ -5,6 +5,7 @@ import { invalidatePlan } from '../../lib/queryKeys';
 import { paiseToRupeeStr } from '../../lib/calc';
 import { exprToPaise } from '../../lib/amountExpr';
 import { useUIStore } from '../../store';
+import { entryErrorMessage } from '../../lib/entryErrors';
 import { Sheet, Numpad } from '../../components/ui';
 import type { PlanItem } from '../../types';
 
@@ -23,8 +24,8 @@ function defaultForm(item?: PlanItem): ItemFormState {
     name: item?.name ?? '',
     expr: item ? paiseToRupeeStr(item.budget_paise) : '',
     kind: item?.kind ?? 'reserve',
-    dueDay: '',
-    isHidden: false,
+    dueDay: item?.due ? String(item.due) : '',
+    isHidden: !!item?.hidden,
   };
 }
 
@@ -61,7 +62,10 @@ export default function ItemFormSheet({
 
   const budgetPaise = exprToPaise(form.expr);
   const nameErr = submitted && !form.name.trim() ? 'Name is required.' : '';
-  const budgetErr = submitted && budgetPaise === 0 ? 'Enter an estimate amount.' : '';
+  const budgetErr = submitted && budgetPaise <= 0 ? 'The estimate must be above zero.' : '';
+  const dueNum = Number(form.dueDay);
+  const dueOk = form.kind !== 'fixed' || (Number.isInteger(dueNum) && dueNum >= 1 && dueNum <= 31);
+  const dueErr = submitted && !dueOk ? 'Enter the due day (1–31).' : '';
 
   const addMut = useMutation({
     mutationFn: (data: Parameters<typeof plans.addItem>[1]) =>
@@ -85,8 +89,10 @@ export default function ItemFormSheet({
 
   const handleSave = () => {
     setSubmitted(true);
-    if (!form.name.trim() || budgetPaise === 0) return;
-    const data = { name: form.name.trim(), kind: form.kind, budget_paise: budgetPaise };
+    if (!form.name.trim() || budgetPaise <= 0 || !dueOk) return;
+    // HIS-29: send the due day of a fixed item and the hidden flag (encrypted by itemBodyEnc)
+    const data = { name: form.name.trim(), kind: form.kind, budget_paise: budgetPaise,
+                   due: form.kind === 'fixed' ? dueNum : null, hidden: form.isHidden };
     if (isEdit) { editMut.mutate(data); } else { addMut.mutate(data); }
   };
 
@@ -157,9 +163,10 @@ export default function ItemFormSheet({
       {form.kind === 'fixed' && (
         <label className="f" htmlFor="ifdu">
           Due day
-          <input id="ifdu" type="number" min="1" max="31" value={form.dueDay} onChange={(e) => setF('dueDay', e.target.value)} />
+          <input id="ifdu" type="number" min="1" max="31" inputMode="numeric" value={form.dueDay} onChange={(e) => setF('dueDay', e.target.value)} />
         </label>
       )}
+      {dueErr && <p className="err">{dueErr}</p>}
 
       {/* Hidden */}
       <label className="chk">
@@ -175,7 +182,7 @@ export default function ItemFormSheet({
 
       {apiError && (
         <p className="err">
-          {apiError instanceof Error ? apiError.message : 'Failed to save item.'}
+          {entryErrorMessage(apiError, 'Failed to save item.')}
         </p>
       )}
 

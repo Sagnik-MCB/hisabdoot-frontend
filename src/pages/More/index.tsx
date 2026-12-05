@@ -44,7 +44,7 @@ export default function More() {
     },
   });
 
-  const pendingChanges = plan?.pending_changes?.length ?? 0;
+  const pendingChanges = plan?.pending_count ?? 0;
   const email = useAuthStore((s) => s.user?.email);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);

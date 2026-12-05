@@ -120,6 +120,9 @@ export interface PlanItem {
   status: PlanItemStatus;
   is_done: boolean;
   removed?: boolean;
+  /** Fixed item: day of the month it is due (HIS-29). */
+  due?: number | null;
+  hidden?: boolean;
   category_id: string | null;
   category_name: string | null;
   category_icon: string | null;
@@ -170,6 +173,13 @@ export interface MonthlyPlan {
   approved_es_paise: number | null;
   /** Saving when the plan was saved: M − sum(original estimates) (server start_es) */
   start_es_paise: number;
+  /** Money in hand as saved with the plan (server M0); a correction of M is a pending change. */
+  saved_money_paise: number;
+  /** All pending changes, hidden ones included (BR-06): approved + pending_delta = formula ES. */
+  pending_count: number;
+  pending_delta_paise: number;
+  /** Pending changes not listed because the app is locked (HD-04). */
+  hidden_pending_count: number;
   is_closed: boolean;
   closed_at: string | null;
   items: PlanItem[];

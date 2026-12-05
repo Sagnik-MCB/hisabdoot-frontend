@@ -10,6 +10,8 @@ import type { MonthlyPlan } from '../../types';
 
 interface AppBarProps {
   plan?: MonthlyPlan | null;
+  /** Loaded and this month has no plan yet (not while loading). */
+  planMissing?: boolean;
   unreadAlerts?: number;
   onBellClick?: () => void;
 }
@@ -19,7 +21,7 @@ function appLockOn(): boolean {
   return !!queryClient.getQueryData<SettingsWithSecurity>(['settings'])?.app_lock;
 }
 
-export default function AppBar({ plan, unreadAlerts = 0, onBellClick }: AppBarProps) {
+export default function AppBar({ plan, planMissing = false, unreadAlerts = 0, onBellClick }: AppBarProps) {
   const unlocked = useUIStore((s) => s.unlocked);
   const lastActivity = useSecurityStore((s) => s.lastActivity);
   const [now, setNow] = useState(() => Date.now());
@@ -40,8 +42,9 @@ export default function AppBar({ plan, unreadAlerts = 0, onBellClick }: AppBarPr
 
   const mk = mkOf(today());
   const approvedESVal = plan ? (plan.approved_es_paise ?? plan.estimated_saving_paise) : null;
-  const pendingCount = plan?.pending_changes?.length ?? 0;
-  const pendingDelta = plan?.pending_changes.reduce((sum, c) => sum + c.es_delta_paise, 0) ?? 0;
+  // HIS-32: server totals include hidden changes (BR-06), so approved + pending = formula ES
+  const pendingCount = plan?.pending_count ?? 0;
+  const pendingDelta = plan?.pending_delta_paise ?? 0;
   const openApprovals = () => useUIStore.getState().setSub('saving-approvals');
   const isShort = approvedESVal !== null && approvedESVal < 0;
   const hasPlan = !!plan;
@@ -83,6 +86,16 @@ export default function AppBar({ plan, unreadAlerts = 0, onBellClick }: AppBarPr
         </button>
       </div>
 
+      {!hasPlan && planMissing && (
+        <button className="es" onClick={() => useUIStore.getState().setTab('plan')}
+          aria-label={`Set up the ${mLabel(mk)} plan`}>
+          <span>
+            <small>Estimated saving · {mLabel(mk)}</small>
+            <strong className="nyet">Set up {mLabel(mk)} plan</strong>
+          </span>
+          <span className="chipb pend">Needed to add entries</span>
+        </button>
+      )}
       {hasPlan && (
         <button className={'es' + (isShort ? ' short' : '')} onClick={openApprovals} aria-label="Open saving approvals">
           <span>

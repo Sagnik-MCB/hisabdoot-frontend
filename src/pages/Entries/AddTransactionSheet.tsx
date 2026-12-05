@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Preferences } from '@capacitor/preferences';
-import { transactions, categories, accounts, plans, settings as settingsApi, isNetworkError } from '../../lib/api';
+import { transactions, categories, accounts, plans, settings as settingsApi, isNetworkError, ApiError } from '../../lib/api';
 import type { SettingsWithSecurity } from '../../lib/api';
-import { fmt, today, mkOf } from '../../lib/format';
+import { fmt, today, mkOf, mLabel } from '../../lib/format';
 import { paiseToRupeeStr, previewEsDelta } from '../../lib/calc';
 import { amountError, evaluateExpr, exprToPaise, pressKey } from '../../lib/amountExpr';
 import { entryErrorMessage } from '../../lib/entryErrors';
@@ -188,7 +188,11 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
   const formMk = mkOf(form.date || todayDate);
   const planQuery = useQuery<MonthlyPlan | null>({
     queryKey: ['plan', formMk],
-    queryFn: async () => { try { return await plans.get(formMk); } catch { return null; } },
+    // 404 = no plan for that month (entries are blocked); other errors stay errors
+    queryFn: async () => {
+      try { return await plans.get(formMk); }
+      catch (e) { if (e instanceof ApiError && e.status === 404) return null; throw e; }
+    },
     staleTime: 30_000,
     enabled: open,
   });
@@ -250,8 +254,30 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
   const subs = selectedCat?.subcategories ?? [];
   const amountPaise = exprToPaise(form.expr);
   const amountMsg = amountError(form.expr);
-  const items = (plan?.items ?? []).filter((i) => !i.removed);
+  const items = useMemo(() => (plan?.items ?? []).filter((i) => !i.removed), [plan]);
   const monthClosed = !!plan?.is_closed;
+  // Decision 05 Dec 2026: no entry without the month's plan. An old entry in such a month can
+  // still be edited as long as it stays in its month.
+  const origMk = txQuery.data ? mkOf(txQuery.data.date) : null;
+  const noPlan = planQuery.isSuccess && plan === null && (!isEdit || (origMk !== null && origMk !== formMk));
+
+  // HIS-31 (EN-05): the last estimate item (or Unplanned) per category is preselected. Item ids
+  // change every month, so a non-hidden item is also matched by its name.
+  const itemTouched = useRef(false);
+  useEffect(() => { if (open) itemTouched.current = false; }, [open]);
+  const rememberedItem = (catId: string): string => {
+    const v = lastChoice[`item:${catId}`];
+    if (!v || v === 'unplanned') return '';
+    if (items.some((i) => i.id === v)) return v;
+    const name = lastChoice[`itemname:${catId}`];
+    return (name && items.find((i) => !i.hidden && !i.is_done && i.name === name)?.id) || '';
+  };
+  useEffect(() => {
+    if (isEdit || !open || itemTouched.current || form.type !== 'expense' || !form.categoryId || !plan) return;
+    const want = rememberedItem(form.categoryId);
+    if (want !== form.planItemId) setForm((f) => ({ ...f, planItemId: want }));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isEdit, open, form.type, form.categoryId, plan, lastChoice]);
 
   const setF = <K extends keyof FormState>(key: K, val: FormState[K]) => setForm((f) => ({ ...f, [key]: val }));
 
@@ -281,6 +307,11 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
       void clearDraft();
       const lc: Record<string, string> = { acc: tx.account_id };
       if (tx.type !== 'transfer' && tx.category_id) lc[`cat_${tx.type}`] = tx.category_id;
+      if (tx.type === 'expense' && tx.category_id) {
+        const it = items.find((i) => i.id === tx.plan_item_id);
+        lc[`item:${tx.category_id}`] = it ? it.id : 'unplanned';
+        lc[`itemname:${tx.category_id}`] = it && !it.hidden ? it.name : '';   // never a hidden item's name
+      }
       void settingsApi.updateLastChoice(lc).then(() => qc.invalidateQueries({ queryKey: ['settings'] })).catch(() => undefined);
       afterChange({ kind: 'create', tx }, 'Entry saved', mkOf(tx.date));
       onClose();
@@ -315,6 +346,7 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
   });
 
   const validationMsg = (): string | null => {
+    if (noPlan) return `Set up the ${mLabel(formMk)} plan first. Entries need the month's plan.`;
     if (amountMsg) return amountMsg;
     if (!form.accountId) return form.type === 'transfer' ? 'Select the account to move money from.' : 'Select an account.';
     if (form.type === 'transfer') {
@@ -407,7 +439,7 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
 
       {form.type !== 'transfer' && (
         <CategoryChips cats={cats} selected={form.categoryId} txType={form.type}
-          onSelect={(id) => setForm((f) => ({ ...f, categoryId: id, subcategoryId: '' }))} />
+          onSelect={(id) => { itemTouched.current = false; setForm((f) => ({ ...f, categoryId: id, subcategoryId: '' })); }} />
       )}
 
       {/* Subcategories as chips: one tap (HIS-21 / BO-1) */}
@@ -435,7 +467,7 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
           {form.type === 'expense' && plan && (
             <label className="f" htmlFor="eit">
               <span>Estimate item</span>
-              <select id="eit" value={form.planItemId} onChange={(e) => setF('planItemId', e.target.value)}>
+              <select id="eit" value={form.planItemId} onChange={(e) => { itemTouched.current = true; setF('planItemId', e.target.value); }}>
                 <option value="">Unplanned</option>
                 {items.map((item) => (
                   <option key={item.id} value={item.id}>{item.name}{item.is_done ? ' ✓' : ''}</option>
@@ -479,6 +511,13 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
           <input id="etime" type="time" value={form.time} onChange={(e) => setF('time', e.target.value)} />
         </label>
       </div>
+
+      {noPlan && (
+        <div className="note" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <span>{mLabel(formMk)} has no plan yet. Save its plan first, then add entries.</span>
+          <button type="button" className="btn sm" onClick={() => { onClose(); useUIStore.getState().setTab('plan'); }}>Open Plan</button>
+        </div>
+      )}
 
       {monthClosed && form.type !== 'transfer' && (
         <p className="note">This month is closed. The entry is saved, and its saving change waits for approval.</p>
@@ -526,7 +565,7 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
       )}
 
       <div className="sfoot">
-        <button type="button" className="btn wide" onClick={handleSave} disabled={isBusy}>
+        <button type="button" className="btn wide" onClick={handleSave} disabled={isBusy || noPlan}>
           {isPaused ? 'Waiting for connection…' : isBusy ? 'Saving…' : isEdit ? 'Update' : 'Save'}
         </button>
       </div>

@@ -18,7 +18,24 @@ const MESSAGES: Record<string, string> = {
   already_exists: 'This entry is already back.',
   not_found: 'This entry no longer exists.',
   validation_error: 'Check the highlighted fields.',
+  // Sprint 3 (HIS-29..HIS-36)
+  future_month: 'A plan can be made for this month or an earlier one only.',
+  plan_exists: 'This month already has a plan.',
+  due_required: 'Enter the day a fixed item is due (1–31).',
+  invalid_estimate: 'An estimate must be above zero.',
+  pending_changed: 'Some changes were updated after you opened this list. Check them and approve again.',
+  month_closed: 'This month is already closed.',
 };
+
+function monthName(mk?: string): string {
+  if (!mk || !/^\d{4}-\d{2}$/.test(mk)) return 'that month';
+  const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(mk.slice(5)) - 1];
+  return `${m} ${mk.slice(0, 4)}`;
+}
+
+function rupees(paise: number): string {
+  return '₹' + (paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+}
 
 export function entryErrorMessage(e: unknown, fallback = 'Failed to save.'): string {
   if (isNetworkError(e) || e instanceof TypeError) return "Couldn't reach the server.";
@@ -31,6 +48,13 @@ export function entryErrorMessage(e: unknown, fallback = 'Failed to save.'): str
         ? `${n} ${n === 1 ? 'entry uses' : 'entries use'} this ${what}. Move or delete them first.`
         : `This ${what} is in use. Move or delete its entries first.`;
     }
+    const x = (e.detail ?? {}) as { month?: string; balance?: number; count?: number; hidden?: number };
+    if (e.message === 'no_plan_for_month') return `Set up the plan for ${monthName(x.month)} first. Entries need the month's plan.`;
+    if (e.message === 'money_mismatch' && typeof x.balance === 'number')
+      return `Money in hand must match your accounts (${rupees(x.balance)}). Fix account balances in More → Accounts.`;
+    if (e.message === 'items_open') return `Complete all items first (${x.count ?? 'some'} still open).`;
+    if (e.message === 'pending_changes')
+      return `Approve the ${x.count ?? ''} pending change${x.count === 1 ? '' : 's'} first${x.hidden ? ` (${x.hidden} hidden: unlock to see them)` : ''}.`;
     if (MESSAGES[e.message]) return MESSAGES[e.message];
     if (e.status >= 500) return 'The server is having trouble. Try again in a moment.';
     return e.message || fallback;

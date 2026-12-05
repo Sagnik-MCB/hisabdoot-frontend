@@ -257,16 +257,19 @@ export const transactions = {
 
 // ─── Plans ───────────────────────────────────────────────────────────────────
 
-const itemBody = (d: Wire) => ({name:d.name,E:d.budget_paise,type:d.kind==='reserve'?'occasional':d.kind,done:d.is_done});
+const itemBody = (d: Wire) => ({name:d.name,E:d.budget_paise,type:d.kind==='reserve'?'occasional':d.kind,done:d.is_done,
+  // HIS-29: a fixed item has a due day (1-31); other types send none
+  ...(d.kind !== undefined ? {due:d.kind==='fixed' ? (d.due ?? null) : null} : {})});
 const itemOut = (i: Wire): PlanItem => ({...i,kind:i.type==='occasional'?'reserve':i.type,budget_paise:i.E,spent_paise:i.spent,reserved_paise:i.remaining,can_paise:i.can,today_can_paise:i.can,daily_limit_paise:i.limit,today_left_paise:i.today_left ?? 0,forecast_over:!!i.forecast_over,today_spent_paise:i.today_spent,forecast_paise:i.forecast,spent_ratio:i.pct,is_done:i.done,transactions_count:0} as PlanItem);
 async function planOut(p: Wire): Promise<MonthlyPlan> {
   const items: PlanItem[] = p.items.map(itemOut);
-  const pending = await get<Wire[]>(`/plans/${p.month_key}/pending`);
+  // HIS-35: unlocked -> hidden changes are listed too, so they can be reviewed and approved
+  const pending = await get<Wire[]>(`/plans/${p.month_key}/pending`, getUnlockToken() ? {inc_hidden:true} : undefined);
   const days = new Date(Number(p.month_key.slice(0,4)),Number(p.month_key.slice(5)),0).getDate();
   const td = localToday(); const curMk = monthKeyOf(td); const elapsed = p.month_key === curMk ? Number(td.slice(8,10)) : p.month_key < curMk ? days : 0;
   // Saving when the plan was saved = server start_es = M − Σ original estimates (plan_e).
   const startEs = p.closed_start_es ?? p.start_es ?? (p.M - (p.items as Wire[]).reduce((n,i)=>n+(i.plan_e ?? 0),0));
-  return {...p,items,created_at:p.created_at ?? p.saved_at,income_paise:p.M,total_budget_paise:items.reduce((n,i)=>n+i.budget_paise,0),total_spent_paise:p.closed_actual ?? items.reduce((n,i)=>n+i.spent_paise,0),estimated_saving_paise:p.formula_es,forecast_saving_paise:p.forecast_es,approved_es_paise:p.approved_es,start_es_paise:startEs,actual_saving_paise:p.closed_end_es ?? null,is_closed:!!p.closed_date,closed_at:p.closed_date,pending_changes:pending.map(c=>({...c,id:c.key,plan_id:p.id,item_id:null,item_name:c.item,field:'estimated_saving',old_value:'0',new_value:String(c.amt),es_delta_paise:c.amt,changed_at:c.date})),exceeded:p.exceeded.map((e:Wire)=>({...e,item_name:e.name,over_paise:e.over,budget_paise:e.before,spent_paise:e.after})),days_in_month:days,days_elapsed:elapsed,days_remaining:days-elapsed} as MonthlyPlan;
+  return {...p,items,created_at:p.created_at ?? p.saved_at,income_paise:p.M,total_budget_paise:items.reduce((n,i)=>n+i.budget_paise,0),total_spent_paise:p.closed_actual ?? items.reduce((n,i)=>n+i.spent_paise,0),estimated_saving_paise:p.formula_es,forecast_saving_paise:p.forecast_es,approved_es_paise:p.approved_es,start_es_paise:startEs,saved_money_paise:p.M0 ?? p.M,pending_count:p.pending_count ?? pending.length,pending_delta_paise:p.pending_delta ?? pending.reduce((n:number,c:Wire)=>n+c.amt,0),hidden_pending_count:Math.max(0,(p.pending_count ?? 0)-pending.length),actual_saving_paise:p.closed_end_es ?? null,is_closed:!!p.closed_date,closed_at:p.closed_date,pending_changes:pending.map(c=>({...c,id:c.key,plan_id:p.id,item_id:null,item_name:c.item,field:'estimated_saving',old_value:'0',new_value:String(c.amt),es_delta_paise:c.amt,changed_at:c.date})),exceeded:p.exceeded.map((e:Wire)=>({...e,item_name:e.name,over_paise:e.over,budget_paise:e.before,spent_paise:e.after})),days_in_month:days,days_elapsed:elapsed,days_remaining:days-elapsed} as MonthlyPlan;
 }
 // Hidden plan items (HIS-18): encrypt name/note on save, decrypt on read (wrappers around itemBody/itemOut).
 async function itemBodyEnc(d: Wire) {
@@ -287,14 +290,18 @@ async function planDec(p: MonthlyPlan): Promise<MonthlyPlan> {
 export const plans = {
   list: async () => Promise.all((await Promise.all((await get<Wire[]>('/plans')).map(planOut))).map(planDec)),
   get: async (mk:string) => planDec(await planOut(await get<Wire>(`/plans/${mk}`))),
-  create: async (d:{month_key:string;income_paise:number;items?:Array<{name:string;kind:PlanItem['kind'];budget_paise:number;category_id?:string;subcategory_id?:string;note?:string}>}) => planOut(await post<Wire>('/plans',{month_key:d.month_key,M:d.income_paise,items:(d.items??[]).map(itemBody)})),
+  create: async (d:{month_key:string;income_paise:number;items?:Array<{name:string;kind:PlanItem['kind'];budget_paise:number;due?:number|null;category_id?:string;subcategory_id?:string;note?:string}>}) => planOut(await post<Wire>('/plans',{month_key:d.month_key,M:d.income_paise,items:(d.items??[]).map(itemBody)})),
   update: async (mk:string,d:{income_paise?:number}) => planOut(await patch<Wire>(`/plans/${mk}`,{M:d.income_paise})),
   addItem: async (mk:string,d:Partial<PlanItem>) => itemDec(itemOut(await post<Wire>(`/plans/${mk}/items`,await itemBodyEnc(d)))),
   updateItem: async (mk:string,id:string,d:Partial<PlanItem>) => itemDec(itemOut(await put<Wire>(`/plans/${mk}/items/${id}`,await itemBodyEnc(d)))),
   toggleDone: (mk:string,id:string) => post(`/plans/${mk}/items/${id}/toggle-done`),
   removeItem: (mk:string,id:string) => del(`/plans/${mk}/items/${id}`),
   getPending: (mk:string) => get<Wire[]>(`/plans/${mk}/pending`),
-  approve: async (mk:string, keys?: string[]) => post(`/plans/${mk}/approve`,{month_key:mk,keys:keys ?? (await get<Wire[]>(`/plans/${mk}/pending`)).map(c=>c.key)}),
+  /** HIS-35: approve exactly the amounts the user saw; a changed amount is refused (409 pending_changed). */
+  approve: (mk:string, seen: Array<{id:string;es_delta_paise:number}>) =>
+    post<{approved_es:number;skipped:string[]}>(`/plans/${mk}/approve`,{month_key:mk,keys:seen.map(c=>c.id),expected:Object.fromEntries(seen.map(c=>[c.id,c.es_delta_paise]))}),
+  /** HIS-29: accounts' total when the month starts; a new plan's money in hand must equal it. */
+  moneyInHand: async (mk:string) => (await get<{balance:number}>(`/plans/${mk}/money-in-hand`)).balance,
   closeMonth: async (mk:string) => planOut(await post<Wire>(`/plans/${mk}/close`)),
 };
 const recBody = (d:Wire) => ({name:d.name,type:d.type,amt:d.amount_paise,freq:d.frequency,start:d.start_date,acc:d.account_id,cat:d.category_id,active:d.is_active});

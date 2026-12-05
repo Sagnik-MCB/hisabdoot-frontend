@@ -3,6 +3,8 @@ import { plans } from '../../lib/api';
 import { invalidatePlan } from '../../lib/queryKeys';
 import { fmt, mLabel, mkOf, today, dLabel } from '../../lib/format';
 import { useUIStore } from '../../store';
+import { entryErrorMessage } from '../../lib/entryErrors';
+import { requestUnlock } from '../../store/security';
 import type { MonthlyPlan } from '../../types';
 
 /** Server-computed pending saving changes, in display shape. */
@@ -64,33 +66,48 @@ function MonthSection({ plan }: MonthSectionProps) {
   const pending = pendingOf(plan);
   const currentES = plan.approved_es_paise ?? plan.start_es_paise;
 
+  // HIS-35: send the amounts shown here; the server refuses any that changed meanwhile
   const approveMut = useMutation({
-    mutationFn: (keys: string[]) => plans.approve(mk, keys),
-    onSuccess: async (_, keys) => {
+    mutationFn: (seen: typeof pending) =>
+      plans.approve(mk, seen.map((c) => ({ id: c.changeId, es_delta_paise: c.esDelta }))),
+    onSuccess: async (r, seen) => {
       await invalidatePlan(qc, mk);
-      showToast(`${keys.length} change(s) approved for ${mLabel(mk)}`);
+      const n = seen.length - (r?.skipped?.length ?? 0);
+      showToast(r?.skipped?.length
+        ? `${n} approved. ${r.skipped.length} changed meanwhile: check and approve again.`
+        : `${n} change${n === 1 ? '' : 's'} approved for ${mLabel(mk)}`);
     },
-    onError: (error) => showToast(error instanceof Error ? error.message : "Approval failed. Please retry."),
+    onError: async (error) => {
+      await invalidatePlan(qc, mk);
+      showToast(entryErrorMessage(error, 'Approval failed. Please retry.'));
+    },
   });
 
-  if (pending.length === 0) return null;
+  const hiddenN = plan.hidden_pending_count;
+  if (pending.length === 0 && hiddenN === 0) return null;
 
-  const totalDelta = pending.reduce((s, c) => s + c.esDelta, 0);
+  const totalDelta = plan.pending_delta_paise;   // hidden changes included (BR-06)
   const afterES = currentES + totalDelta;
 
   return (
     <div>
       <div className="sh" style={{ padding: '0 0 8px' }}>
         <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>{mLabel(mk)}</h2>
-        <button className={'btn sm' + (approveMut.isPending ? ' off' : '')} onClick={() => approveMut.mutate(pending.map(c => c.changeId))} disabled={approveMut.isPending}>
+        <button className={'btn sm' + (approveMut.isPending ? ' off' : '')} onClick={() => approveMut.mutate(pending)} disabled={approveMut.isPending || pending.length === 0}>
           {approveMut.isPending ? 'Approving…' : 'Approve all'}
         </button>
       </div>
       <div className="list gap">
         {pending.map((c) => (
-          <ChangeRow key={c.changeId} cause={c.cause} itemName={c.itemName} esDelta={c.esDelta} changedAt={c.changedAt} onApprove={() => approveMut.mutate([c.changeId])} approving={approveMut.isPending} />
+          <ChangeRow key={c.changeId} cause={c.cause} itemName={c.itemName} esDelta={c.esDelta} changedAt={c.changedAt} onApprove={() => approveMut.mutate([c])} approving={approveMut.isPending} />
         ))}
       </div>
+      {hiddenN > 0 && (
+        <p className="note">
+          {hiddenN} hidden change{hiddenN === 1 ? '' : 's'} also wait{hiddenN === 1 ? 's' : ''} for approval.{' '}
+          <button className="link" onClick={() => requestUnlock({ reason: 'Unlock to review hidden changes.' }).catch(() => {})}>Unlock to review</button>
+        </p>
+      )}
       <div className="card">
         <div className="kv"><span>Current ES</span><b>{fmt(currentES)}</b></div>
         <div className="kv"><span>After approval</span><b className={afterES >= 0 ? 'pos' : 'neg'}>{fmt(afterES)}</b></div>
@@ -107,7 +124,7 @@ function ApprovedSection({ plan }: { plan: MonthlyPlan }) {
     <div className="card">
       <b>Approved ES for {mLabel(plan.month_key)}</b>
       <p className={'amt ' + (es >= 0 ? 'income' : 'expense')} style={{ fontSize: 22 }}>{fmt(es)}</p>
-      <p className="muted">To reverse a wrong approval, edit or delete the transaction that caused the change, then re-approve.</p>
+      <p className="muted">To reverse a wrong approval, edit or delete the entry that caused it. The reversal then waits here for approval.</p>
     </div>
   );
 }
@@ -124,7 +141,7 @@ export default function ApprovalsView({
   onBack,
 }: ApprovalsViewProps) {
   // Only show months that have pending changes
-  const plansWithPending = allPlans.filter((p) => p.pending_changes.length > 0);
+  const plansWithPending = allPlans.filter((p) => p.pending_count > 0);
   const currentMonthPlan = allPlans.find(p => p.month_key === mkOf(today())) ?? null;
 
   return (
