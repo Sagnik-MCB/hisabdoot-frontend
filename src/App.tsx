@@ -1,5 +1,5 @@
 import { QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useUIStore } from './store';
 import { useAuthStore } from './store/auth';
 import { queryClient } from './store/queryClient';
@@ -11,33 +11,40 @@ import AppBar from './components/layout/AppBar';
 import BottomNav from './components/layout/BottomNav';
 import { Sheet, Toast, Shield } from './components/ui';
 import Home from './pages/Home';
-import Entries from './pages/Entries';
-import PlanScreen from './pages/Plan';
-import { SavingApprovalsScreen } from './pages/Plan/ApprovalsView';
-import Reports from './pages/Reports';
+const Entries = lazy(() => import('./pages/Entries'));
+const PlanScreen = lazy(() => import('./pages/Plan'));
+const SavingApprovalsScreen = lazy(() => import('./pages/Plan/ApprovalsView').then((m) => ({ default: m.SavingApprovalsScreen })));
+const Reports = lazy(() => import('./pages/Reports'));
 import More from './pages/More';
 import AddTransactionSheet from './pages/Entries/AddTransactionSheet';
 import AuthModal from './pages/Auth/AuthModal';
 import LoginScreen from './pages/Auth/LoginScreen';
-import RegisterScreen from './pages/Auth/RegisterScreen';
+const RegisterScreen = lazy(() => import('./pages/Auth/RegisterScreen'));
 import LockScreen from './pages/LockScreen';
-import Onboarding from './pages/Onboarding';
+const Onboarding = lazy(() => import('./pages/Onboarding'));
 import { useAutoLock } from './components/security/useAutoLock';
 import { useReminderSync } from './components/reminders/useReminderSync';
+import { persistQueryCache, restoreQueryCache } from './store/persistCache';
+import { Preferences } from '@capacitor/preferences';
+
+// HIS-97 (NF-02): Home and the entry sheet are in the first download; the other screens load
+// when first opened, so the app starts on a smaller bundle.
 
 // More sub-screens
-import AccountsScreen from './pages/More/AccountsScreen';
-import CategoriesScreen from './pages/More/CategoriesScreen';
-import RecurringScreen from './pages/More/RecurringScreen';
-import ContactsScreen from './pages/More/ContactsScreen';
-import RemindersScreen from './pages/More/RemindersScreen';
-import SecurityScreen from './pages/More/SecurityScreen';
-import BackupScreen from './pages/More/BackupScreen';
-import AppearanceScreen from './pages/More/AppearanceScreen';
-import AboutScreen from './pages/More/AboutScreen';
-import PendingDaysScreen from './pages/More/PendingDaysScreen';
-import AlertsScreen from './pages/More/AlertsScreen';
-import WhatsAppSheet from './pages/Reports/WhatsAppSheet';
+const AccountsScreen = lazy(() => import('./pages/More/AccountsScreen'));
+const CategoriesScreen = lazy(() => import('./pages/More/CategoriesScreen'));
+const RecurringScreen = lazy(() => import('./pages/More/RecurringScreen'));
+const ContactsScreen = lazy(() => import('./pages/More/ContactsScreen'));
+const RemindersScreen = lazy(() => import('./pages/More/RemindersScreen'));
+const SecurityScreen = lazy(() => import('./pages/More/SecurityScreen'));
+const BackupScreen = lazy(() => import('./pages/More/BackupScreen'));
+const AppearanceScreen = lazy(() => import('./pages/More/AppearanceScreen'));
+const AboutScreen = lazy(() => import('./pages/More/AboutScreen'));
+const PendingDaysScreen = lazy(() => import('./pages/More/PendingDaysScreen'));
+const AlertsScreen = lazy(() => import('./pages/More/AlertsScreen'));
+const HelpScreen = lazy(() => import('./pages/Help'));
+const Tutorial = lazy(() => import('./pages/Tutorial'));
+const WhatsAppSheet = lazy(() => import('./pages/Reports/WhatsAppSheet'));
 
 import type { MonthlyPlan } from './types';
 
@@ -57,6 +64,7 @@ function SubScreen({ sub }: { sub: string }) {
     case 'about': return <AboutScreen />;
     case 'pending-days': return <PendingDaysScreen />;
     case 'alerts': return <AlertsScreen />;
+    case 'help': return <HelpScreen />;
     default: return <More />;
   }
 }
@@ -165,24 +173,62 @@ function AppShell() {
         <HiddenNotesBanner />
         <main style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
           {/* Sub-screens overlay the main tab content */}
-          {isSubScreen ? (
-            <SubScreen sub={sub} />
-          ) : (
-            <>
-              {tab === 'home' && <Home />}
-              {tab === 'entries' && <Entries />}
-              {tab === 'plan' && <PlanScreen />}
-              {tab === 'reports' && <Reports />}
-              {tab === 'more' && <More />}
-            </>
-          )}
+          <Suspense fallback={<Loading />}>
+            {isSubScreen ? (
+              <SubScreen sub={sub} />
+            ) : (
+              <>
+                {tab === 'home' && <Home />}
+                {tab === 'entries' && <Entries />}
+                {tab === 'plan' && <PlanScreen />}
+                {tab === 'reports' && <Reports />}
+                {tab === 'more' && <More />}
+              </>
+            )}
+          </Suspense>
         </main>
         <BottomNav />
       </div>
 
-      <GlobalSheet />
+      <Suspense fallback={null}><GlobalSheet /></Suspense>
+      <TutorialReplay />
       <Toast />
     </>
+  );
+}
+
+/** Sprint 9: the tutorial opened again from ? or More. */
+function TutorialReplay() {
+  const at = useUIStore((s) => s.tutorialAt);
+  const close = useUIStore((s) => s.closeTutorial);
+  if (at === null) return null;
+  return <Suspense fallback={null}><Tutorial start={at} onDone={close} /></Suspense>;
+}
+
+/** Sprint 9: every user goes through the tutorial once, on this phone, before using the app. */
+const tutorialKey = (userId: string) => `hd.tutorial.seen.${userId}`;
+function useFirstTutorial(): [boolean | null, () => void] {
+  const userId = useAuthStore((s) => s.user?.id ?? '');
+  const [seen, setSeen] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    void Preferences.get({ key: tutorialKey(userId) })
+      .then(({ value }) => { if (live) setSeen(value === '1'); })
+      .catch(() => { if (live) setSeen(true); });
+    return () => { live = false; };
+  }, [userId]);
+  const done = () => {
+    setSeen(true);
+    void Preferences.set({ key: tutorialKey(userId), value: '1' }).catch(() => undefined);
+  };
+  return [seen, done];
+}
+
+function Loading() {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'center', padding: '32px 0' }}>
+      <div style={{ width: 24, height: 24, border: '2px solid var(--brand)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.7s linear infinite' }} />
+    </div>
   );
 }
 
@@ -201,7 +247,7 @@ function AuthScreens() {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   return mode === 'login'
     ? <LoginScreen onRegister={() => setMode('register')} />
-    : <RegisterScreen onLogin={() => setMode('login')} />;
+    : <Suspense fallback={<Splash />}><RegisterScreen onLogin={() => setMode('login')} /></Suspense>;
 }
 
 function SignedIn() {
@@ -213,6 +259,7 @@ function SignedIn() {
   });
   const [onboarding, setOnboarding] = useState<null | 'new' | 'resume'>(null);
   const lockApplied = useRef(false);
+  const [tutorialSeen, tutorialDone] = useFirstTutorial();
 
   // Onboarding starts automatically and stays mounted until it completes
   // (settings.onboarded flips to true half-way, after the app password is saved).
@@ -244,10 +291,17 @@ function SignedIn() {
   if (onboarding) {
     return (
       <>
-        <Onboarding resume={onboarding === 'resume'} onComplete={() => { setOnboarding(null); void refetch(); }} />
+        <Suspense fallback={<Splash />}>
+          <Onboarding resume={onboarding === 'resume'} onComplete={() => { setOnboarding(null); void refetch(); }} />
+        </Suspense>
         <Toast />
       </>
     );
+  }
+
+  if (!appLocked && tutorialSeen === null) return <Splash />;
+  if (!appLocked && tutorialSeen === false) {
+    return <Suspense fallback={<Splash />}><Tutorial required onDone={tutorialDone} /></Suspense>;
   }
 
   return (
@@ -262,8 +316,21 @@ function SignedIn() {
 function Gate() {
   const hydrated = useAuthStore((s) => s.hydrated);
   const loggedIn = useAuthStore((s) => !!s.refreshToken);
+  const userId = useAuthStore((s) => s.user?.id ?? null);
+  const [cacheReady, setCacheReady] = useState(false);
   useEffect(() => { void useAuthStore.getState().hydrate(); }, []);
-  if (!hydrated) return <Splash />;
+  // HIS-97: show last time's figures at once (they refresh straight after), and keep them current
+  useEffect(() => {
+    if (!hydrated) return;
+    if (!userId) { setCacheReady(true); return; }
+    let stop: (() => void) | null = null;
+    void restoreQueryCache(queryClient, userId).finally(() => {
+      stop = persistQueryCache(queryClient, userId);
+      setCacheReady(true);
+    });
+    return () => { stop?.(); };
+  }, [hydrated, userId]);
+  if (!hydrated || !cacheReady) return <Splash />;
   return loggedIn ? <SignedIn /> : <AuthScreens />;
 }
 

@@ -4,6 +4,7 @@
  */
 
 import { fmt, short } from '../../lib/format';
+import { tapProps } from './tap';
 
 interface BarRow {
   k: string;
@@ -16,6 +17,8 @@ interface BarChartProps {
   seriesColors?: string[];
   hideAmounts?: boolean;
   label?: string;
+  /** HIS-93: tap a bar group to see its entries. */
+  onSelect?: (index: number) => void;
 }
 
 const DEFAULT_COLORS = ['#086B55', '#F4B740', '#E45D50', '#B9F0D8'];
@@ -26,6 +29,7 @@ export default function BarChart({
   seriesColors = DEFAULT_COLORS,
   hideAmounts = false,
   label,
+  onSelect,
 }: BarChartProps) {
   const W = 320;
   const H = 152;
@@ -100,7 +104,8 @@ export default function BarChart({
         {rows.map((row, gi) => {
           const gx = PAD_L + gi * groupW;
           return (
-            <g key={gi}>
+            <g key={gi} {...tapProps(onSelect, gi, row.k)}>
+              {onSelect && <rect x={gx} y={PAD_T} width={groupW} height={chartH} fill="transparent" />}
               {row.v.map((val, si) => {
                 // A zero day stays empty; tiny non-zero values stay visible.
                 const barH = val > 0 ? Math.max(2, (val / maxVal) * chartH) : 0;

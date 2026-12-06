@@ -25,15 +25,21 @@ export default function ReportOptionsSheet({ open, onClose, period }: ReportOpti
   const setReportIncHidden = useUIStore((s) => s.setReportIncHidden);
   const [confirmHidden, setConfirmHidden] = useState(false);
   const [busy, setBusy] = useState<'' | 'hidden' | 'preview' | 'share'>('');
-  const [pages, setPages] = useState<Set<number>>(() => new Set([0, 1, 2, 3, 4, 5]));
-  const [leaveAmounts, setLeaveAmounts] = useState(false);
-  const [leaveNotes, setLeaveNotes] = useState(false);
+  // HIS-95: the choices are kept for the Reports screen, so its WhatsApp button sends the same file
+  const options: ReportHtmlOptions = useUIStore((s) => s.reportOptions);
+  const setOptions = useUIStore((s) => s.setReportOptions);
+  const filters = useUIStore((s) => s.reportFilters);
+  const pages = new Set(options.pages);
+  const leaveAmounts = options.hide_amounts;
+  const leaveNotes = options.hide_notes;
+  const setLeaveAmounts = (v: boolean) => setOptions({ ...options, hide_amounts: v });
+  const setLeaveNotes = (v: boolean) => setOptions({ ...options, hide_notes: v });
   const [preview, setPreview] = useState<{ html: string; filename: string } | null>(null);
+  const [full, setFull] = useState(false);
   const [waOpen, setWaOpen] = useState(false);
 
   const label = periodLabel(period);
-  const options: ReportHtmlOptions = { pages: [...pages].sort((a, b) => a - b), hide_amounts: leaveAmounts, hide_notes: leaveNotes };
-  const key = JSON.stringify([period, options, incHidden]);
+  const key = JSON.stringify([period, options, incHidden, filters]);
   useEffect(() => { setPreview(null); }, [key]);           // options changed: the preview is stale
 
   // HD-07 (decision 06 Dec 2026): including hidden data needs a confirmation and the password or
@@ -57,11 +63,9 @@ export default function ReportOptionsSheet({ open, onClose, period }: ReportOpti
   }
 
   function togglePage(i: number) {
-    setPages((prev) => {
-      const next = new Set(prev);
-      if (next.has(i)) next.delete(i); else next.add(i);
-      return next;
-    });
+    const next = new Set(pages);
+    if (next.has(i)) next.delete(i); else next.add(i);
+    setOptions({ ...options, pages: [...next].sort((a, b) => a - b) });
   }
 
   async function showPreview() {
@@ -87,6 +91,9 @@ export default function ReportOptionsSheet({ open, onClose, period }: ReportOpti
     <>
       <Sheet open={open} onClose={onClose} title="Report options">
         <p className="muted">Period: {label}</p>
+        {(filters.cat || filters.acc || filters.tag) && (
+          <p className="muted">The report filter on the Reports screen applies to this file too.</p>
+        )}
         <fieldset style={{ border: 'none', padding: 0, margin: 0 }}>
           <legend style={{ fontSize: 12, fontWeight: 600, color: 'var(--mute)', padding: '0 0 4px' }}>Pages to include</legend>
           <div className="grid2">
@@ -125,9 +132,12 @@ export default function ReportOptionsSheet({ open, onClose, period }: ReportOpti
               </button>
             </div>
             {preview && (
-              // Scripts are blocked here (sandbox): the report must work without them (AT-08).
-              <iframe title="Report preview" sandbox="" srcDoc={preview.html}
-                style={{ width: '100%', height: 420, border: '1px solid var(--line)', borderRadius: 16, background: '#fff' }} />
+              <>
+                {/* Scripts are blocked here (sandbox): the report must work without them (AT-08). */}
+                <iframe title="Report preview" sandbox="" srcDoc={preview.html}
+                  style={{ width: '100%', height: '65vh', minHeight: 420, border: '1px solid var(--line)', borderRadius: 16, background: '#fff' }} />
+                <button className="btn sm ghost" onClick={() => setFull(true)}>Full screen preview</button>
+              </>
             )}
             <div className="acts">
               <button className="btn sm" disabled={busy === 'share'} onClick={() => void share()}>
@@ -142,6 +152,17 @@ export default function ReportOptionsSheet({ open, onClose, period }: ReportOpti
       </Sheet>
 
       <WhatsAppSheet open={waOpen} onClose={() => setWaOpen(false)} period={period} options={options} />
+
+      {full && preview && (
+        // HIS-95: the file as it will look, over the whole screen
+        <div role="dialog" aria-label="Report preview" style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'var(--page)', display: 'flex', flexDirection: 'column' }}>
+          <div className="sh" style={{ padding: '10px 12px' }}>
+            <span className="muted">{preview.filename} · {size}</span>
+            <button className="btn sm" onClick={() => setFull(false)}>Close</button>
+          </div>
+          <iframe title="Report preview, full screen" sandbox="" srcDoc={preview.html} style={{ flex: 1, width: '100%', border: 0, background: '#fff' }} />
+        </div>
+      )}
     </>
   );
 }

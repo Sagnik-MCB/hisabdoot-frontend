@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Transaction } from '../../types';
-import { hasValues, normRows, reportCharts, savingsRate, seriesFromTransactions } from './aggregate';
+import { drillFilters, hasValues, normRows, reportCharts, savingsRate, seriesFromTransactions } from './aggregate';
 
 function tx(p: Partial<Transaction> & Pick<Transaction, 'date' | 'type' | 'amount_paise'>): Transaction {
   return {
@@ -65,5 +65,21 @@ describe('report aggregation', () => {
     expect(savingsRate(200, 199)).toBe(1); // 0.5% → 1
     expect(savingsRate(200, 201)).toBe(-1); // −0.5% → −1
     expect(savingsRate(100, 50, 42)).toBe(42);
+  });
+});
+
+describe('drillFilters (HIS-93)', () => {
+  const opts = { from: '2026-12-01', to: '2026-12-31' };
+  it('opens a category slice for the whole period', () => {
+    expect(drillFilters({ k: 'Food', v: [5], id: 'c1', a: '2026-12-01', b: '2026-12-31' }, { ...opts, type: 'expense', by: 'category' }))
+      .toEqual({ from: '2026-12-01', to: '2026-12-31', type: 'expense', category_id: 'c1' });
+  });
+  it('opens one day of a bar chart, keeping the report filters', () => {
+    expect(drillFilters({ k: '6', v: [5], a: '2026-12-06', b: '2026-12-06' }, { ...opts, type: 'expense' }, { acc: 'a1', tag: 'office' }))
+      .toEqual({ from: '2026-12-06', to: '2026-12-06', type: 'expense', account_id: 'a1', tag: 'office' });
+  });
+  it('keeps server ids and dates when normalising rows', () => {
+    expect(normRows([{ k: 'Cash', v: [1], id: 'a1', a: '2026-12-01', b: '2026-12-31' }])[0])
+      .toEqual({ k: 'Cash', v: [1], id: 'a1', a: '2026-12-01', b: '2026-12-31' });
   });
 });

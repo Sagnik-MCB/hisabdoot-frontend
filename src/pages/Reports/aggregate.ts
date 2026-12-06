@@ -16,6 +16,10 @@ export interface Row {
   v: number[];
   c?: string;
   m?: number;
+  /** HIS-93: category / account id and the dates a tap opens */
+  id?: string;
+  a?: string;
+  b?: string;
 }
 
 type WireRow = ReportSeriesRow;
@@ -47,6 +51,9 @@ export function normRows(rows: WireRow[] | null | undefined): Row[] {
     const out: Row = { k: String(r.k), v: (r.v ?? []).map((n) => (Number.isFinite(n) ? n : 0)) };
     if (r.c) out.c = r.c;
     if (typeof r.m === 'number') out.m = r.m;
+    if (r.id) out.id = r.id;
+    if (r.a) out.a = r.a;
+    if (r.b) out.b = r.b;
     return out;
   });
 }
@@ -138,4 +145,21 @@ export function savingsRate(income: number, expense: number, serverRate?: number
   if (income <= 0) return null;
   const x = ((income - expense) * 100) / income;
   return x >= 0 ? Math.floor(x + 0.5) : -Math.floor(-x + 0.5);
+}
+
+/**
+ * HIS-93 (RP-05): the Entries filters that list the entries behind one chart part.
+ * `kind` limits the entries to the chart's own type (expense charts open expenses).
+ */
+export function drillFilters(row: Row, opts: { from: string; to: string; type?: 'expense' | 'income'; by?: 'category' | 'account' },
+  reportFilters: { cat?: string; acc?: string; tag?: string } = {}): Record<string, string> {
+  const f: Record<string, string> = { from: row.a ?? opts.from, to: row.b ?? opts.to };
+  if (opts.type) f.type = opts.type;
+  // the report's own filters stay on, so the list adds up to the figure that was tapped
+  if (reportFilters.cat) f.category_id = reportFilters.cat;
+  if (reportFilters.acc) f.account_id = reportFilters.acc;
+  if (reportFilters.tag) f.tag = reportFilters.tag;
+  if (opts.by === 'category' && row.id) f.category_id = row.id;
+  if (opts.by === 'account' && row.id) f.account_id = row.id;
+  return f;
 }

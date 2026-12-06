@@ -26,11 +26,13 @@ const MENU_ITEMS: MenuItem[] = [
   { id: 'security', icon: '🔒', title: 'Security and privacy', subtitle: 'Lock, hidden entries, recovery key' },
   { id: 'backup', icon: '☁️', title: 'Backup and restore', subtitle: 'Encrypted backup file' },
   { id: 'appearance', icon: '🌓', title: 'Appearance', subtitle: 'Light or dark' },
+  { id: 'help', icon: '❓', title: 'Help and FAQ', subtitle: 'How to use the app, how figures are worked out' },
+  { id: 'tutorial', icon: '▶️', title: 'Tutorial', subtitle: 'A short visual tour' },
   { id: 'about', icon: 'ℹ️', title: 'About', subtitle: 'No ads, no tracking' },
 ];
 
 export default function More() {
-  const { setSub } = useUIStore();
+  const { setSub, openTutorial } = useUIStore();
   const mk = mkOf(today());
 
   const { data: plan } = useQuery<MonthlyPlan | null>({
@@ -66,7 +68,7 @@ export default function More() {
           return (
             <button
               key={item.id}
-              onClick={() => setSub(item.id)}
+              onClick={() => (item.id === 'tutorial' ? openTutorial(0) : setSub(item.id))}
               className="row"
             >
               <span className="av">{item.icon}</span>

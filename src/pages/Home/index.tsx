@@ -5,6 +5,7 @@ import { fmt, today, mkOf, mLabel } from '../../lib/format';
 import { useUIStore } from '../../store';
 import ItemCard from '../../components/entries/ItemCard';
 import TransactionRow from '../../components/entries/TransactionRow';
+import PendingDaysWarning from '../../components/PendingDaysWarning';
 import type { MonthlyPlan, Transaction } from '../../types';
 
 export default function Home() {
@@ -40,7 +41,7 @@ export default function Home() {
       {/* Warning banner: pending changes */}
       {pendingCount > 0 && (
         <div className="banner warn">
-          <span>{pendingCount} pending day{pendingCount !== 1 ? 's' : ''}: saving changes waiting.</span>
+          <span>{pendingCount} saving change{pendingCount !== 1 ? 's' : ''} waiting for approval.</span>
           <button className="btn sm" onClick={() => setSub('saving-approvals')}>Review</button>
         </div>
       )}
@@ -77,6 +78,9 @@ export default function Home() {
           </div>
         </div>
       )}
+
+      {/* HIS-87: budgets and forecast may be off while a day is Pending */}
+      {plan && <PendingDaysWarning plan={plan} />}
 
       {/* HIS-40: item status at a glance */}
       {plan && counts.length > 0 && (

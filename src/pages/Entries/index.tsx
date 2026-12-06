@@ -117,7 +117,7 @@ function DateGroup({ date, items, todayDate }: { date: string; items: Transactio
 // ─── Entries screen ───────────────────────────────────────────────────────────
 
 export default function Entries() {
-  const { showFilters, setShowFilters, filters, setFilter, clearFilters } = useUIStore();
+  const { showFilters, setShowFilters, filters, setFilter, clearFilters, drillFromReport, setDrillFromReport, setTab } = useUIStore();
   const todayDate = today();
   const mk = mkOf(todayDate);
 
@@ -187,6 +187,15 @@ export default function Entries() {
           Filters{nFilters ? ` (${nFilters})` : ''}
         </button>
       </div>
+
+      {drillFromReport && (
+        // HIS-93: opened from a report graph; the filters show what was tapped
+        <div className="banner">
+          <span style={{ flex: 1 }}>Entries behind the report figure you tapped.</span>
+          <button type="button" className="btn sm ghost" onClick={() => { setDrillFromReport(false); clearFilters(); setTab('reports'); }}>Back to report</button>
+          <button type="button" className="btn sm ghost" onClick={() => { setDrillFromReport(false); clearFilters(); }}>Clear</button>
+        </div>
+      )}
 
       <input className="search" type="search" aria-label="Search entries"
         placeholder="Search note, category, account or tag" value={searchText}

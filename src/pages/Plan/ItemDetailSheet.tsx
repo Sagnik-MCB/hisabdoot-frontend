@@ -8,6 +8,7 @@ import StatusInfo from '../../components/entries/StatusInfo';
 import { Sheet } from '../../components/ui';
 import TransactionRow from '../../components/entries/TransactionRow';
 import ItemFormSheet from './ItemFormSheet';
+import PendingDaysWarning from '../../components/PendingDaysWarning';
 import type { PlanItem, MonthlyPlan, Transaction } from '../../types';
 
 // ─── Main sheet ───────────────────────────────────────────────────────────────
@@ -74,6 +75,7 @@ export default function ItemDetailSheet({
             </>
           )}
           <div className="kv"><span>Month-end forecast</span><b className={item.forecast_paise > item.budget_paise ? 'neg' : ''}>{fmt(item.forecast_paise)}</b></div>
+          {!plan.is_closed && <PendingDaysWarning plan={plan} compact />}
         </div>
         {item.hidden && (
           <p className="note">Hidden item: it and its entries are not counted in estimated saving, balances or any total.</p>

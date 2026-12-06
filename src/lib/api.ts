@@ -22,6 +22,7 @@ import type {
 import { useAuthStore, type AuthUser } from '../store/auth';
 import { useUIStore } from '../store';
 import { queryClient } from '../store/queryClient';
+import { clearPersistedCache } from '../store/persistCache';
 import { useSecurityStore, getUnlockToken, requestUnlock, resetSecurity } from '../store/security';
 import { encryptString, decryptString, type KeyBundle } from './crypto';
 
@@ -96,6 +97,7 @@ function refreshSession(): Promise<boolean> {
 export async function clearSession() {
   resetSecurity();
   queryClient.clear();
+  void clearPersistedCache();   // HIS-97: the fast-start copy goes with the session
   useUIStore.getState().reset();
   await useAuthStore.getState().clear();
 }
@@ -261,7 +263,47 @@ export const transactions = {
   delete: (id:string) => del(`/transactions/${id}`),
   /** HIS-26 Undo of a delete: the entry returns with the same id. */
   restore: async (id:string) => (await txOut([await post<Wire>(`/transactions/${id}/restore`)]))[0],
+  /** HIS-94: every tag on visible entries, for the report filter. */
+  tags: () => get<string[]>('/transactions/tags'),
+  /** HIS-86 (ES-07): the effect of this entry, from the server's engine; nothing is saved. */
+  preview: async (d:Partial<Transaction>, replaceId?:string): Promise<EntryPreview> => {
+    // a preview never needs the hidden note, so it is not encrypted (and nothing is stored)
+    const b = await txBody({ ...d, note: undefined });
+    return post<EntryPreview>('/transactions/preview', { ...b, note: undefined, enc_note: undefined, replace_id: replaceId });
+  },
+  /** HIS-79: the bill photo as a data URL; a hidden entry's photo is decrypted on the phone. */
+  getPhoto: async (id:string): Promise<string | null> => {
+    const r = await get<{ mime:string; data:string|null; enc_data:string|null }>(`/transactions/${id}/photo`);
+    if (r.data) return `data:${r.mime};base64,${r.data}`;
+    if (!r.enc_data) return null;
+    let dek = dekNow();
+    if (!dek) { await requestUnlock({ needDek: true, reason: 'Enter your app password to show this hidden photo.' }); dek = dekNow(); }
+    if (!dek) return null;
+    return decryptString(dek, r.enc_data);   // the plaintext is the data URL
+  },
+  /** HIS-79: `dataUrl` is the shrunk JPEG. Encrypted when the entry is (or is about to be) hidden. */
+  putPhoto: async (id:string, dataUrl:string, encrypt:boolean) => {
+    const mime = dataUrl.slice(5, dataUrl.indexOf(';')) || 'image/jpeg';
+    if (!encrypt) return put(`/transactions/${id}/photo`, { mime, data: dataUrl.slice(dataUrl.indexOf(',') + 1) });
+    let dek = dekNow();
+    if (!dek) {
+      try { await requestUnlock({ needDek: true, reason: 'Enter your app password to encrypt this hidden photo.' }); } catch { /* below */ }
+      dek = dekNow();
+    }
+    if (!dek) throw new ApiError(428, 'Not saved: hidden photos need your app password to be encrypted.', { detail: 'dek_required' });
+    return put(`/transactions/${id}/photo`, { mime, enc_data: await encryptString(dek, dataUrl) });
+  },
+  deletePhoto: (id:string) => del(`/transactions/${id}/photo`),
 };
+
+/** HIS-86: before/after of one entry, from POST /transactions/preview. */
+export interface PreviewItemSide { spent:number; remaining:number; limit:number; can:number; today_left:number; forecast:number; status:string }
+export interface EntryPreview {
+  month_key: string;
+  before: { formula_es:number; forecast_es:number };
+  after: { formula_es:number; forecast_es:number };
+  items: { id:string; name:string; before:PreviewItemSide; after:PreviewItemSide }[];
+}
 
 // ─── Plans ───────────────────────────────────────────────────────────────────
 
@@ -272,7 +314,8 @@ const itemOut = (i: Wire): PlanItem => ({...i,kind:i.type==='occasional'?'reserv
 async function planOut(p: Wire): Promise<MonthlyPlan> {
   const items: PlanItem[] = p.items.map(itemOut);
   // HIS-43/46: hidden items and entries make no pending change, so one list fits locked and unlocked
-  const pending = await get<Wire[]>(`/plans/${p.month_key}/pending`);
+  // HIS-97: the server sends the pending changes with the plan (older servers: one more request)
+  const pending: Wire[] = Array.isArray(p.pending) ? p.pending : await get<Wire[]>(`/plans/${p.month_key}/pending`);
   // HIS-43: a hidden item counts nowhere, also when it is shown after unlock
   const counted = items.filter((i) => !i.hidden && !i.removed);
   const days = new Date(Number(p.month_key.slice(0,4)),Number(p.month_key.slice(5)),0).getDate();
@@ -426,7 +469,9 @@ async function revealHidden(from: string, to: string): Promise<{ names: Record<s
 }
 
 async function reportBody(p: PeriodState): Promise<ReportBody & { inc_hidden: boolean; names?: Record<string, string>; notes?: Record<string, string> }> {
-  const body = periodBody(p);
+  // HIS-94: the report filters go with every report request (screen, preview and shared file)
+  const f = useUIStore.getState().reportFilters;
+  const body = { ...periodBody(p), cat: f.cat || undefined, acc: f.acc || undefined, tag: f.tag || undefined };
   const inc_hidden = reportIncHidden();
   if (!inc_hidden) return { ...body, inc_hidden };
   return { ...body, inc_hidden, ...(await revealHidden(body.from_date, body.to_date)) };
@@ -438,7 +483,7 @@ export const reports = {
     const inc_hidden = body.inc_hidden;
     const r=await post<Wire>('/reports/data',body);
     const rows=(a:Wire[]|null|undefined)=>(a??[]).map(x=>({label:x.k,value:(x.v??[]).reduce((n:number,v:number)=>n+v,0),color:x.c}));
-    return {...r,period:'custom',from:r.from_date,to:r.to_date,total_income_paise:r.inc,total_expense_paise:r.exp,net_paise:r.bal,by_category:rows(r.cats),expense_trend:rows(r.trend),by_account:rows(r.accts),top_transactions:await txOut(r.transactions??[]),inc_hidden,rate:r.rate,omitted:r.omitted,ive:r.ive,daily:r.daily,trend:r.trend,cats:r.cats,accts:r.accts,budget:r.budget};
+    return {...r,period:'custom',from:r.from_date,to:r.to_date,total_income_paise:r.inc,total_expense_paise:r.exp,net_paise:r.bal,by_category:rows(r.cats),expense_trend:rows(r.trend),by_account:rows(r.accts),top_transactions:await txOut(r.transactions??[]),inc_hidden,rate:r.rate,omitted:r.omitted,ive:r.ive,daily:r.daily,trend:r.trend,cats:r.cats,accts:r.accts,budget:r.budget,filter_label:r.filter_label ?? '',calendar:r.calendar ?? [],top:r.top ?? [],yoy:r.yoy ?? null,unusual:r.unusual ?? []};
   },
   /** EX-01..EX-06: the self-contained HTML file, built by the server with only the chosen pages. */
   getHtml: async (p: PeriodState, o: ReportHtmlOptions): Promise<{ html: string; filename: string }> => {

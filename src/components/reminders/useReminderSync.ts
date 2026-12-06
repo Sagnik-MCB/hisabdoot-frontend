@@ -54,6 +54,7 @@ export function useReminderSync(enabled: boolean) {
             await settings.updateDays(toServer).catch(() => undefined);
             void qc.invalidateQueries({ queryKey: ['settings'] });
             void qc.invalidateQueries({ queryKey: ['pending-days'] });
+            void qc.invalidateQueries({ queryKey: ['plan'] });   // HIS-87 warning
           }
         }
         const a = await alarm.takeAction();

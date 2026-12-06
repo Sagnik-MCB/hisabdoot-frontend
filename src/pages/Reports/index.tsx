@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { reports } from '../../lib/api';
-import { fmt, today } from '../../lib/format';
+import { accounts, categories, reports, transactions } from '../../lib/api';
+import { dFull, fmt, mkOf, addMonth, today } from '../../lib/format';
 import { ordered, periodDates, periodLabel, type PeriodKind, type PeriodState } from '../../lib/reportPeriod';
 import { useUIStore } from '../../store';
-import type { ReportData } from '../../types';
+import type { Account, Category, ReportData } from '../../types';
 import BarChart from '../../components/charts/BarChart';
 import DonutChart from '../../components/charts/DonutChart';
 import LineChart from '../../components/charts/LineChart';
 import HBarChart from '../../components/charts/HBarChart';
 import ReportOptionsSheet from './ReportOptionsSheet';
-import { hasValues, reportCharts, savingsRate, type ReportWire } from './aggregate';
+import { drillFilters, hasValues, reportCharts, savingsRate, type ReportWire, type Row } from './aggregate';
+import CalendarGrid from './CalendarGrid';
 import WhatsAppSheet from './WhatsAppSheet';
 
 // ─── Stat card ───────────────────────────────────────────────────────────
@@ -60,6 +61,86 @@ const PERIOD_OPTS: { id: PeriodKind; label: string }[] = [
   { id: 'custom', label: 'Custom' },
 ];
 
+// ─── HIS-108: calendar, top spends, last year, unusual spending ──────────
+
+function Extras({ data, from, to, onRange }: {
+  data: ReportData;
+  from: string;
+  to: string;
+  onRange: (a: string, b: string, catId?: string | null) => void;
+}) {
+  const days = Object.fromEntries((data.calendar ?? []).map((r) => [r.d, r.v]));
+  const months: string[] = [];
+  for (let mk = mkOf(from); mk <= mkOf(to) && months.length < 3; mk = addMonth(mk, 1)) months.push(mk);
+  const y = data.yoy;
+  const pct = (now: number, prev: number) => (prev ? `${now >= prev ? '+' : '−'}${Math.round((Math.abs(now - prev) * 100) / prev)}%` : '');
+  return (
+    <>
+      <ChartCard title="Calendar">
+        {months.length <= 2
+          ? months.map((mk) => <CalendarGrid key={mk} mk={mk} days={days} onDay={(d) => onRange(d, d)} />)
+          : <Empty text="Choose a month or a shorter range to see the calendar." />}
+      </ChartCard>
+
+      <ChartCard title="Top spends">
+        {(data.top ?? []).length ? (
+          <div className="list">
+            {(data.top ?? []).map((t) => (
+              <button key={t.id} type="button" className="row" onClick={() => onRange(t.date, t.date, t.cat_id)}>
+                <span className="mid"><b>{t.cat}</b><small>{dFull(t.date)}{t.note ? ` · ${t.note}` : ''}</small></span>
+                <b>{fmt(t.amt)}</b>
+              </button>
+            ))}
+          </div>
+        ) : <Empty text="No expenses in this period." />}
+      </ChartCard>
+
+      <ChartCard title="Compared with last year">
+        {y && (y.exp || y.inc) ? (
+          <>
+            <p className="muted" style={{ fontSize: 12 }}>{dFull(y.from_date)} to {dFull(y.to_date)}</p>
+            <div className="list">
+              <div className="row" style={{ pointerEvents: 'none' }}>
+                <span className="mid"><b>Expense</b><small>Last year {fmt(y.exp)}</small></span>
+                <b>{fmt(data.total_expense_paise)} <small>{pct(data.total_expense_paise, y.exp)}</small></b>
+              </div>
+              <div className="row" style={{ pointerEvents: 'none' }}>
+                <span className="mid"><b>Income</b><small>Last year {fmt(y.inc)}</small></span>
+                <b>{fmt(data.total_income_paise)} <small>{pct(data.total_income_paise, y.inc)}</small></b>
+              </div>
+              {y.cats.map((c) => (
+                <div key={c.id ?? c.k} className="row" style={{ pointerEvents: 'none' }}>
+                  <span className="mid"><b>{c.k}</b><small>Last year {fmt(c.prev)}</small></span>
+                  <b>{fmt(c.now)} <small>{pct(c.now, c.prev)}</small></b>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : <Empty text="Nothing recorded in the same period last year." />}
+      </ChartCard>
+
+      <ChartCard title="Unusual spending">
+        {(data.unusual ?? []).length ? (
+          <div className="list">
+            {(data.unusual ?? []).map((u, i) => (
+              <button key={i} type="button" className="row" onClick={() => onRange(u.a, u.b, u.id)}>
+                <span className="mid">
+                  <b>{u.k}</b>
+                  <small>{u.kind === 'category'
+                    ? `Well above the last 3 months: ${fmt(u.now)} against about ${fmt(u.avg)}`
+                    : `One large entry on ${dFull(u.a)}: ${fmt(u.now)}, usually about ${fmt(u.avg)}`}</small>
+                </span>
+                <span className="chip">Check</span>
+              </button>
+            ))}
+          </div>
+        ) : <Empty text="No unusual spending." />}
+        <p className="muted" style={{ fontSize: 11 }}>Unusual: a category at 1.5 times its 3-month average and ₹500 more, or one entry 3 times the usual.</p>
+      </ChartCard>
+    </>
+  );
+}
+
 // ─── Reports screen ──────────────────────────────────────────────────────
 
 export default function Reports() {
@@ -72,7 +153,7 @@ export default function Reports() {
   const [optionsOpen, setOptionsOpen] = useState(false);
 
   const label = periodLabel(period);
-  const { setTab, setSub, setReportIncHidden } = useUIStore();
+  const { setTab, setSub, setReportIncHidden, reportFilters, setReportFilters, reportOptions, drillToEntries } = useUIStore();
   const incHidden = useUIStore((s) => s.reportIncHidden && s.unlocked);
   // HD-07: hidden data is included only for the report being looked at; leaving Reports drops it.
   useEffect(() => () => setReportIncHidden(false), [setReportIncHidden]);
@@ -81,10 +162,22 @@ export default function Reports() {
   const [qFrom, qTo] = ordered(period);
 
   const { data, isLoading, isError } = useQuery<ReportData>({
-    queryKey: ['reports', period.kind, qFrom, qTo, incHidden],
+    queryKey: ['reports', period.kind, qFrom, qTo, incHidden, reportFilters],
     queryFn: () => reports.getData(period),
     enabled: Boolean(qFrom && qTo),
   });
+
+  // HIS-94: lists for the filter row
+  const catsQ = useQuery<Category[]>({ queryKey: ['categories'], queryFn: () => categories.list(), staleTime: 5 * 60_000 });
+  const accsQ = useQuery<Account[]>({ queryKey: ['accounts'], queryFn: () => accounts.list(), staleTime: 5 * 60_000 });
+  const tagsQ = useQuery<string[]>({ queryKey: ['tags'], queryFn: () => transactions.tags(), staleTime: 60_000 });
+  const filtered = !!(reportFilters.cat || reportFilters.acc || reportFilters.tag);
+  const setF = (k: 'cat' | 'acc' | 'tag', v: string) => setReportFilters({ ...reportFilters, [k]: v || undefined });
+
+  // HIS-93: tapping a chart part lists its entries
+  const drill = (row: Row | undefined, opts: { type?: 'expense' | 'income'; by?: 'category' | 'account' }) => {
+    if (row) drillToEntries(drillFilters(row, { from: qFrom, to: qTo, ...opts }, reportFilters));
+  };
 
   function handleKindChange(kind: PeriodKind) {
     if (kind === 'custom') {
@@ -159,6 +252,36 @@ export default function Reports() {
           <div className="span2"><b>{label}</b>{incHidden && <span className="chip">Includes hidden entries</span>}</div>
         </div>
 
+        {/* HIS-94: filters (they apply to the charts and to the shared file) */}
+        <div className="card">
+          <div className="grid2">
+            <label className="f">Category
+              <select value={reportFilters.cat ?? ''} onChange={(e) => setF('cat', e.target.value)}>
+                <option value="">All</option>
+                {(catsQ.data ?? []).filter((c) => c.type !== 'transfer').map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="f">Account
+              <select value={reportFilters.acc ?? ''} onChange={(e) => setF('acc', e.target.value)}>
+                <option value="">All</option>
+                {(accsQ.data ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </select>
+            </label>
+            <label className="f">Tag
+              <select value={reportFilters.tag ?? ''} onChange={(e) => setF('tag', e.target.value)}>
+                <option value="">All</option>
+                {(tagsQ.data ?? []).map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </label>
+            {filtered && (
+              <button type="button" className="btn sm ghost" onClick={() => setReportFilters({})}>Clear filters</button>
+            )}
+          </div>
+          {filtered && <p className="muted" style={{ fontSize: 12 }}>Filtered: {data?.filter_label || '…'}. Shared reports use this filter too.</p>}
+        </div>
+
         {/* Action buttons */}
         <button className="btn wide wa" onClick={() => setWaOpen(true)}>Share on WhatsApp</button>
         <div className="acts center">
@@ -209,13 +332,15 @@ export default function Reports() {
                       rows={charts.ive}
                       seriesNames={['Income', 'Expense']}
                       seriesColors={['#086B55', '#E45D50']}
+                      onSelect={(i) => drill(charts.ive[i], {})}
                     />
                   ) : <Empty />}
                 </ChartCard>
 
                 <ChartCard title="Category share">
                   {hasValues(charts.cats) ? (
-                    <DonutChart rows={charts.cats} label="Expenses by category" />
+                    <DonutChart rows={charts.cats} label="Expenses by category"
+                      onSelect={(i) => drill(charts.cats[i], { type: 'expense', by: 'category' })} />
                   ) : <Empty text="No expenses in this period." />}
                 </ChartCard>
 
@@ -225,6 +350,7 @@ export default function Reports() {
                       rows={charts.daily}
                       seriesColors={['#086B55']}
                       label={/^\d+$/.test(charts.daily[0]?.k ?? '') ? 'Spend per day' : 'Spend per month'}
+                      onSelect={(i) => drill(charts.daily[i], { type: 'expense' })}
                     />
                   ) : <Empty text="No expenses in this period." />}
                 </ChartCard>
@@ -236,6 +362,7 @@ export default function Reports() {
                       seriesNames={['Expense']}
                       seriesColors={['#086B55']}
                       label="Monthly expense trend (last 7 months)"
+                      onSelect={(i) => drill(charts.trend[i], { type: 'expense' })}
                     />
                   ) : <Empty text="No expenses in the last 7 months." />}
                 </ChartCard>
@@ -246,6 +373,7 @@ export default function Reports() {
                       rows={charts.accts}
                       label="Spending by account"
                       seriesColors={['#086B55', '#B9F0D8']}
+                      onSelect={(i) => drill(charts.accts[i], { type: 'expense', by: 'account' })}
                     />
                   ) : <Empty text="No expenses in this period." />}
                 </ChartCard>
@@ -262,13 +390,18 @@ export default function Reports() {
                     </>
                   ) : <Empty text="No estimate items planned for this period." />}
                 </ChartCard>
+
+                <Extras data={data} from={qFrom} to={qTo}
+                  onRange={(a, b, catId) => drillToEntries(drillFilters({ k: '', v: [], a, b, id: catId ?? undefined },
+                    { from: qFrom, to: qTo, type: 'expense', by: catId ? 'category' : undefined }, reportFilters))} />
+                <p className="muted" style={{ fontSize: 11, textAlign: 'center' }}>Tap a bar, slice or day to see its entries.</p>
               </>
             )}
           </>
         )}
       </div>
 
-      <WhatsAppSheet open={waOpen} onClose={() => setWaOpen(false)} period={period} />
+      <WhatsAppSheet open={waOpen} onClose={() => setWaOpen(false)} period={period} options={reportOptions} />
       <ReportOptionsSheet open={optionsOpen} onClose={() => setOptionsOpen(false)} period={period} />
     </>
   );
