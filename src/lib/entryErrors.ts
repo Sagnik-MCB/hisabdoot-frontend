@@ -25,6 +25,8 @@ const MESSAGES: Record<string, string> = {
   invalid_estimate: 'An estimate must be above zero.',
   pending_changed: 'Some changes were updated after you opened this list. Check them and approve again.',
   month_closed: 'This month is already closed.',
+  // Sprint 4
+  month_not_ended: 'A month can be closed only after it ends.',
 };
 
 function monthName(mk?: string): string {

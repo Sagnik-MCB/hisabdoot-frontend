@@ -23,6 +23,7 @@ import ItemDetailSheet from './ItemDetailSheet';
 import RecordSheet from './RecordSheet';
 import CloseMonthSheet from './CloseMonthSheet';
 import ApprovalsView from './ApprovalsView';
+import { suggestFor, type Suggestion } from '../../lib/suggest';
 import type { MonthlyPlan, PlanItem } from '../../types';
 
 // ─── Shared helpers ───────────────────────────────────────────────────────────
@@ -37,6 +38,8 @@ interface EstimateRow {
   budgetRupees: string;
   kind: PlanItem['kind'];
   due: string;
+  /** HIS-41: suggested estimate from the last 3 months (copied rows only) */
+  suggestion?: Suggestion;
 }
 
 const blankRow = (): EstimateRow => ({ id: crypto.randomUUID(), name: '', budgetRupees: '', kind: 'reserve', due: '' });
@@ -59,10 +62,11 @@ function rowProblem(r: EstimateRow): string | null {
 interface CreatePlanFormProps {
   monthKey: string;
   previousPlan: MonthlyPlan | null;
+  allPlans: MonthlyPlan[];
   onCreated: () => void;
 }
 
-function CreatePlanForm({ monthKey, previousPlan, onCreated }: CreatePlanFormProps) {
+function CreatePlanForm({ monthKey, previousPlan, allPlans, onCreated }: CreatePlanFormProps) {
   const qc = useQueryClient();
   const { showToast, setTab, setSub } = useUIStore();
   const [rows, setRows] = useState<EstimateRow[]>([blankRow()]);
@@ -111,12 +115,17 @@ function CreatePlanForm({ monthKey, previousPlan, onCreated }: CreatePlanFormPro
     });
   };
 
-  const copyLast = () => {
+  /** Copy last month's list; with `useSuggested`, each estimate is the suggested one (HIS-41). */
+  const copyLast = (useSuggested = false) => {
     if (!previousPlan) return;
-    setRows(previousPlan.items.filter((i) => !i.removed).map((item) => ({
-      id: crypto.randomUUID(), name: item.name, budgetRupees: paiseToRupeeStr(item.budget_paise),
-      kind: item.kind, due: item.kind === 'fixed' && item.due ? String(item.due) : '',
-    })));
+    setRows(previousPlan.items.filter((i) => !i.removed).map((item) => {
+      const suggestion = suggestFor(monthKey, item, allPlans);
+      return {
+        id: crypto.randomUUID(), name: item.name,
+        budgetRupees: paiseToRupeeStr(useSuggested ? suggestion.paise : item.budget_paise),
+        kind: item.kind, due: item.kind === 'fixed' && item.due ? String(item.due) : '', suggestion,
+      };
+    }));
   };
 
   const removeRow = (id: string) =>
@@ -148,9 +157,12 @@ function CreatePlanForm({ monthKey, previousPlan, onCreated }: CreatePlanFormPro
         <h3>Estimate list</h3>
         <span>
           {previousPlan && (
-            <button className="btn sm ghost" onClick={copyLast}>
-              Copy {mLabel(addMonth(monthKey, -1))}
-            </button>
+            <>
+              <button className="btn sm ghost" onClick={() => copyLast(false)}>
+                Copy {mLabel(addMonth(monthKey, -1))}
+              </button>{' '}
+              <button className="btn sm ghost" onClick={() => copyLast(true)}>Use suggestions</button>
+            </>
           )}
         </span>
       </div>
@@ -180,6 +192,15 @@ function CreatePlanForm({ monthKey, previousPlan, onCreated }: CreatePlanFormPro
                 <input id={`rd-${row.id}`} type="number" min="1" max="31" inputMode="numeric" placeholder="1–31" value={row.due} onChange={(e) => updateRow(row.id, 'due', e.target.value)} />
               </label>
             ) : <span />}
+            {row.suggestion && row.suggestion.months > 0 && (
+              <p className="muted" style={{ gridColumn: '1/-1', margin: 0 }}>
+                Suggested {fmt(row.suggestion.paise)} (median of {row.suggestion.months} month{row.suggestion.months === 1 ? '' : 's'})
+                {rupeeInputToPaise(row.budgetRupees) !== row.suggestion.paise && (
+                  <>{' '}<button className="link" onClick={() => updateRow(row.id, 'budgetRupees', paiseToRupeeStr(row.suggestion!.paise))}>Use</button></>
+                )}
+                {row.suggestion.flagged && <span className="hid" style={{ marginLeft: 6 }}>Exceeded in 2 of last 3 months</span>}
+              </p>
+            )}
             {submitted && problems[i] && <p className="err" style={{ gridColumn: '1/-1' }}>{problems[i]}</p>}
             <div style={{ gridColumn: '1/-1', display: 'flex', justifyContent: 'flex-end' }}>
               <button className="link" style={{ color: 'var(--neg)' }} onClick={() => removeRow(row.id)}>Remove</button>
@@ -344,7 +365,10 @@ function ExistingPlan({
                 <span className="av" style={{ background: 'var(--neg)', color: '#fff' }}>!</span>
                 <span className="mid">
                   <b>{r.item_name}</b>
-                  <small>Budget {fmt(r.budget_paise)} · spent {fmt(r.spent_paise)}</small>
+                  <small>
+                    First exceeded {dLabel(r.date)}
+                    {r.corrected && (r.now_over_paise > 0 ? ` · corrected, now ${fmt(r.now_over_paise)} over` : ' · corrected, no longer over')}
+                  </small>
                 </span>
                 <span className="amt expense">{fmt(r.over_paise)} over</span>
               </div>
@@ -457,6 +481,7 @@ export default function Plan() {
       <CreatePlanForm
         monthKey={mk}
         previousPlan={previousPlan}
+        allPlans={allPlans}
         onCreated={() => planQuery.refetch()}
       />
     );

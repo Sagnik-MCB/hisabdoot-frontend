@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { plans } from '../../lib/api';
-import { fmt, mLabel } from '../../lib/format';
+import { addMonth, fmt, mkOf, mLabel, today } from '../../lib/format';
 import { useUIStore } from '../../store';
 import { Sheet } from '../../components/ui';
 import { invalidatePlan } from '../../lib/queryKeys';
@@ -25,6 +25,8 @@ export default function CloseMonthSheet({ open, onClose, plan }: CloseMonthSheet
 
   const openItems = plan.items.filter((i) => !i.is_done);
   const pendingN = plan.pending_count;
+  // HIS-41 (decision 06 Dec 2026): a month can be closed only after it ends
+  const notEnded = mk >= mkOf(today());
 
   const closeMut = useMutation({
     mutationFn: () => plans.closeMonth(mk),
@@ -40,7 +42,15 @@ export default function CloseMonthSheet({ open, onClose, plan }: CloseMonthSheet
 
   return (
     <Sheet open={open} onClose={onClose} title={`Close ${mLabel(mk)}`}>
-      {openItems.length > 0 ? (
+      {notEnded ? (
+        <>
+          <p className="note">
+            You can close {mLabel(mk)} from 1 {mLabel(addMonth(mk, 1))}. Until then, keep recording entries and
+            approving changes.
+          </p>
+          <button className="btn wide" onClick={onClose}>OK</button>
+        </>
+      ) : openItems.length > 0 ? (
         <>
           <p className="note">Mark all items complete before closing the month.</p>
           <div className="list gap">
