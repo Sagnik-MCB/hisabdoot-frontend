@@ -37,7 +37,8 @@ export default function SecurityScreen() {
   async function guarded(key: string, fn: () => Promise<void>, opts: UnlockOptions = {}) {
     setBusy(key);
     try {
-      await requestUnlock({ reason: 'Enter your app password to change security settings.', ...opts });
+      // HIS-48: lock settings need the password or biometric; the pattern is not offered (needDek)
+      await requestUnlock({ needDek: true, reason: 'Enter your app password to change security settings.', ...opts });
       await fn();
       await qc.invalidateQueries({ queryKey: ['settings'] });
     } catch (e) {
@@ -82,7 +83,7 @@ export default function SecurityScreen() {
 
   async function openProtected(kind: Exclude<SheetKind, null>, opts: UnlockOptions = {}) {
     try {
-      await requestUnlock({ reason: 'Enter your app password to continue.', ...opts });
+      await requestUnlock({ needDek: true, reason: 'Enter your app password to continue.', ...opts });
       setSheet(kind);
     } catch { /* cancelled */ }
   }

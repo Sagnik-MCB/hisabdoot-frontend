@@ -40,6 +40,8 @@ interface EstimateRow {
   due: string;
   /** HIS-41: suggested estimate from the last 3 months (copied rows only) */
   suggestion?: Suggestion;
+  /** HIS-44: copied from a hidden item, stays hidden in the new month */
+  hidden?: boolean;
 }
 
 const blankRow = (): EstimateRow => ({ id: crypto.randomUUID(), name: '', budgetRupees: '', kind: 'reserve', due: '' });
@@ -111,6 +113,7 @@ function CreatePlanForm({ monthKey, previousPlan, allPlans, onCreated }: CreateP
         kind: r.kind,
         budget_paise: rupeeInputToPaise(r.budgetRupees),
         due: r.kind === 'fixed' ? Number(r.due) : null,
+        hidden: !!r.hidden,
       })),
     });
   };
@@ -124,6 +127,7 @@ function CreatePlanForm({ monthKey, previousPlan, allPlans, onCreated }: CreateP
         id: crypto.randomUUID(), name: item.name,
         budgetRupees: paiseToRupeeStr(useSuggested ? suggestion.paise : item.budget_paise),
         kind: item.kind, due: item.kind === 'fixed' && item.due ? String(item.due) : '', suggestion,
+        hidden: !!item.hidden,
       };
     }));
   };
@@ -192,6 +196,9 @@ function CreatePlanForm({ monthKey, previousPlan, allPlans, onCreated }: CreateP
                 <input id={`rd-${row.id}`} type="number" min="1" max="31" inputMode="numeric" placeholder="1–31" value={row.due} onChange={(e) => updateRow(row.id, 'due', e.target.value)} />
               </label>
             ) : <span />}
+            {row.hidden && (
+              <p className="muted" style={{ gridColumn: '1/-1', margin: 0 }}><span className="hid">Hidden</span> Not counted in any total.</p>
+            )}
             {row.suggestion && row.suggestion.months > 0 && (
               <p className="muted" style={{ gridColumn: '1/-1', margin: 0 }}>
                 Suggested {fmt(row.suggestion.paise)} (median of {row.suggestion.months} month{row.suggestion.months === 1 ? '' : 's'})

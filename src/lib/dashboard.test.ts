@@ -16,4 +16,11 @@ describe('dashboard (HIS-40)', () => {
       { status: 'Safe' }, { status: 'Watch' }, { status: 'Exceeded' }, { status: 'Safe' }, { status: 'Critical', removed: true },
     ])).toEqual([['Exceeded', 1], ['Watch', 1], ['Safe', 2]]);
   });
+  it('leaves hidden items out, also when they are shown after unlock (HIS-43)', () => {
+    expect(safeToSpend([
+      { kind: 'daily', is_done: false, today_can_paise: 27000 },
+      { kind: 'daily', is_done: false, hidden: true, today_can_paise: 9000 },
+    ])).toBe(27000);
+    expect(statusCounts([{ status: 'Safe' }, { status: 'Exceeded', hidden: true }])).toEqual([['Safe', 1]]);
+  });
 });

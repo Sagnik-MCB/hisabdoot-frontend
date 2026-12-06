@@ -132,10 +132,15 @@ async function send(method: string, url: string, body?: unknown, opts: SendOpts 
 
   if (res.status === 403 && !opts.unlockRetried) {
     const err = await errorFrom(res.clone());
-    if (err.message === 'unlock_required') {
+    // HIS-48: unhiding and lock settings need the password or biometric; a pattern unlock
+    // only reveals. The password prompt (needDek) does not offer the pattern.
+    const strong = err.message === 'password_required';
+    if (err.message === 'unlock_required' || strong) {
       useSecurityStore.setState({ unlockToken: null, unlockExpiresAt: 0 });
       try {
-        await requestUnlock({ reason: 'Unlock to continue.' });
+        await requestUnlock(strong
+          ? { needDek: true, reason: 'Enter your app password (or use your fingerprint) to continue.' }
+          : { reason: 'Unlock to continue.' });
       } catch {
         return res;
       }
@@ -263,13 +268,15 @@ const itemBody = (d: Wire) => ({name:d.name,E:d.budget_paise,type:d.kind==='rese
 const itemOut = (i: Wire): PlanItem => ({...i,kind:i.type==='occasional'?'reserve':i.type,budget_paise:i.E,spent_paise:i.spent,reserved_paise:i.remaining,can_paise:i.can,today_can_paise:i.can,daily_limit_paise:i.limit,today_left_paise:i.today_left ?? 0,forecast_over:!!i.forecast_over,today_spent_paise:i.today_spent,forecast_paise:i.forecast,spent_ratio:i.pct,is_done:i.done,transactions_count:0} as PlanItem);
 async function planOut(p: Wire): Promise<MonthlyPlan> {
   const items: PlanItem[] = p.items.map(itemOut);
-  // HIS-35: unlocked -> hidden changes are listed too, so they can be reviewed and approved
-  const pending = await get<Wire[]>(`/plans/${p.month_key}/pending`, getUnlockToken() ? {inc_hidden:true} : undefined);
+  // HIS-43/46: hidden items and entries make no pending change, so one list fits locked and unlocked
+  const pending = await get<Wire[]>(`/plans/${p.month_key}/pending`);
+  // HIS-43: a hidden item counts nowhere, also when it is shown after unlock
+  const counted = items.filter((i) => !i.hidden && !i.removed);
   const days = new Date(Number(p.month_key.slice(0,4)),Number(p.month_key.slice(5)),0).getDate();
   const td = localToday(); const curMk = monthKeyOf(td); const elapsed = p.month_key === curMk ? Number(td.slice(8,10)) : p.month_key < curMk ? days : 0;
   // Saving when the plan was saved = server start_es = M − Σ original estimates (plan_e).
   const startEs = p.closed_start_es ?? p.start_es ?? (p.M - (p.items as Wire[]).reduce((n,i)=>n+(i.plan_e ?? 0),0));
-  return {...p,items,created_at:p.created_at ?? p.saved_at,income_paise:p.M,total_budget_paise:items.reduce((n,i)=>n+i.budget_paise,0),total_spent_paise:p.closed_actual ?? items.reduce((n,i)=>n+i.spent_paise,0),estimated_saving_paise:p.formula_es,forecast_saving_paise:p.forecast_es,approved_es_paise:p.approved_es,start_es_paise:startEs,saved_money_paise:p.M0 ?? p.M,pending_count:p.pending_count ?? pending.length,pending_delta_paise:p.pending_delta ?? pending.reduce((n:number,c:Wire)=>n+c.amt,0),hidden_pending_count:Math.max(0,(p.pending_count ?? 0)-pending.length),actual_saving_paise:p.closed_end_es ?? null,is_closed:!!p.closed_date,closed_at:p.closed_date,pending_changes:pending.map(c=>({...c,id:c.key,plan_id:p.id,item_id:null,item_name:c.item,field:'estimated_saving',old_value:'0',new_value:String(c.amt),es_delta_paise:c.amt,changed_at:c.date})),exceeded:p.exceeded.map((e:Wire)=>({id:e.id,item_id:e.item_id,item_name:e.name,date:e.date,over_paise:e.over,now_over_paise:e.now_over ?? e.over,corrected:!!e.corrected,es_before_paise:e.before,es_after_paise:e.after})),alerts:(p.alerts ?? []).map((a:Wire)=>({id:a.id,item_id:a.item_id,item_name:a.item_name ?? '',level:a.level,date:a.date,read:!!a.read,amt_paise:a.amt ?? 0})),days_in_month:days,days_elapsed:elapsed,days_remaining:days-elapsed} as MonthlyPlan;
+  return {...p,items,created_at:p.created_at ?? p.saved_at,income_paise:p.M,total_budget_paise:counted.reduce((n,i)=>n+i.budget_paise,0),total_spent_paise:p.closed_actual ?? counted.reduce((n,i)=>n+i.spent_paise,0),estimated_saving_paise:p.formula_es,forecast_saving_paise:p.forecast_es,approved_es_paise:p.approved_es,start_es_paise:startEs,saved_money_paise:p.M0 ?? p.M,pending_count:p.pending_count ?? pending.length,pending_delta_paise:p.pending_delta ?? pending.reduce((n:number,c:Wire)=>n+c.amt,0),actual_saving_paise:p.closed_end_es ?? null,is_closed:!!p.closed_date,closed_at:p.closed_date,pending_changes:pending.map(c=>({...c,id:c.key,plan_id:p.id,item_id:null,item_name:c.item,field:'estimated_saving',old_value:'0',new_value:String(c.amt),es_delta_paise:c.amt,changed_at:c.date})),exceeded:p.exceeded.map((e:Wire)=>({id:e.id,item_id:e.item_id,item_name:e.name,date:e.date,over_paise:e.over,now_over_paise:e.now_over ?? e.over,corrected:!!e.corrected,es_before_paise:e.before,es_after_paise:e.after})),alerts:(p.alerts ?? []).map((a:Wire)=>({id:a.id,item_id:a.item_id,item_name:a.item_name ?? '',level:a.level,date:a.date,read:!!a.read,amt_paise:a.amt ?? 0})),days_in_month:days,days_elapsed:elapsed,days_remaining:days-elapsed} as MonthlyPlan;
 }
 // Hidden plan items (HIS-18): encrypt name/note on save, decrypt on read (wrappers around itemBody/itemOut).
 async function itemBodyEnc(d: Wire) {
@@ -290,7 +297,8 @@ async function planDec(p: MonthlyPlan): Promise<MonthlyPlan> {
 export const plans = {
   list: async () => Promise.all((await Promise.all((await get<Wire[]>('/plans')).map(planOut))).map(planDec)),
   get: async (mk:string) => planDec(await planOut(await get<Wire>(`/plans/${mk}`))),
-  create: async (d:{month_key:string;income_paise:number;items?:Array<{name:string;kind:PlanItem['kind'];budget_paise:number;due?:number|null;category_id?:string;subcategory_id?:string;note?:string}>}) => planOut(await post<Wire>('/plans',{month_key:d.month_key,M:d.income_paise,items:(d.items??[]).map(itemBody)})),
+  // HIS-44: a copied hidden item stays hidden, with its name encrypted like any hidden item
+  create: async (d:{month_key:string;income_paise:number;items?:Array<{name:string;kind:PlanItem['kind'];budget_paise:number;due?:number|null;hidden?:boolean;category_id?:string;subcategory_id?:string;note?:string}>}) => planOut(await post<Wire>('/plans',{month_key:d.month_key,M:d.income_paise,items:await Promise.all((d.items??[]).map((i)=>i.hidden ? itemBodyEnc(i) : itemBody(i)))})),
   update: async (mk:string,d:{income_paise?:number}) => planOut(await patch<Wire>(`/plans/${mk}`,{M:d.income_paise})),
   addItem: async (mk:string,d:Partial<PlanItem>) => itemDec(itemOut(await post<Wire>(`/plans/${mk}/items`,await itemBodyEnc(d)))),
   updateItem: async (mk:string,id:string,d:Partial<PlanItem>) => itemDec(itemOut(await put<Wire>(`/plans/${mk}/items/${id}`,await itemBodyEnc(d)))),
@@ -306,10 +314,11 @@ export const plans = {
   moneyInHand: async (mk:string) => (await get<{balance:number}>(`/plans/${mk}/money-in-hand`)).balance,
   closeMonth: async (mk:string) => planOut(await post<Wire>(`/plans/${mk}/close`)),
 };
-const recBody = (d:Wire) => ({name:d.name,type:d.type,amt:d.amount_paise,freq:d.frequency,start:d.start_date,acc:d.account_id,cat:d.category_id,active:d.is_active});
-const recOut = (r:Wire):RecurringEntry => ({...r,amount_paise:r.amt,frequency:r.freq,start_date:r.start,account_id:r.acc,category_id:r.cat,is_active:r.active,last_posted_date:r.last,next_due_date:r.next_due} as RecurringEntry);
+const recBody = (d:Wire) => ({name:d.name,type:d.type,amt:d.amount_paise,freq:d.frequency,start:d.start_date,acc:d.account_id,cat:d.category_id,active:d.is_active,hidden:d.is_hidden});
+const recOut = (r:Wire):RecurringEntry => ({...r,amount_paise:r.amt,frequency:r.freq,start_date:r.start,account_id:r.acc,category_id:r.cat,is_active:r.active,is_hidden:!!r.hidden,last_posted_date:r.last,next_due_date:r.next_due} as RecurringEntry);
 export const recurring = {
-  list: async () => (await get<Wire[]>('/recurring')).map(recOut),
+  // HIS-43: hidden recurring entries are listed only while unlocked
+  list: async () => (await get<Wire[]>('/recurring', getUnlockToken() ? {inc_hidden:true} : undefined)).map(recOut),
   create: async (d:Partial<RecurringEntry>) => recOut(await post<Wire>('/recurring',recBody(d))),
   update: async (id:string,d:Partial<RecurringEntry>) => recOut(await put<Wire>(`/recurring/${id}`,recBody(d))),
   delete: (id:string) => del(`/recurring/${id}`),

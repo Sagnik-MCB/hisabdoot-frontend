@@ -4,7 +4,6 @@ import { invalidatePlan } from '../../lib/queryKeys';
 import { fmt, mLabel, mkOf, today, dLabel } from '../../lib/format';
 import { useUIStore } from '../../store';
 import { entryErrorMessage } from '../../lib/entryErrors';
-import { requestUnlock } from '../../store/security';
 import type { MonthlyPlan } from '../../types';
 
 /** Server-computed pending saving changes, in display shape. */
@@ -83,10 +82,9 @@ function MonthSection({ plan }: MonthSectionProps) {
     },
   });
 
-  const hiddenN = plan.hidden_pending_count;
-  if (pending.length === 0 && hiddenN === 0) return null;
+  if (pending.length === 0) return null;
 
-  const totalDelta = plan.pending_delta_paise;   // hidden changes included (BR-06)
+  const totalDelta = plan.pending_delta_paise;   // HIS-43: nothing hidden is in it
   const afterES = currentES + totalDelta;
 
   return (
@@ -102,12 +100,6 @@ function MonthSection({ plan }: MonthSectionProps) {
           <ChangeRow key={c.changeId} cause={c.cause} itemName={c.itemName} esDelta={c.esDelta} changedAt={c.changedAt} onApprove={() => approveMut.mutate([c])} approving={approveMut.isPending} />
         ))}
       </div>
-      {hiddenN > 0 && (
-        <p className="note">
-          {hiddenN} hidden change{hiddenN === 1 ? '' : 's'} also wait{hiddenN === 1 ? 's' : ''} for approval.{' '}
-          <button className="link" onClick={() => requestUnlock({ reason: 'Unlock to review hidden changes.' }).catch(() => {})}>Unlock to review</button>
-        </p>
-      )}
       <div className="card">
         <div className="kv"><span>Current ES</span><b>{fmt(currentES)}</b></div>
         <div className="kv"><span>After approval</span><b className={afterES >= 0 ? 'pos' : 'neg'}>{fmt(afterES)}</b></div>

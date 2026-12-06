@@ -33,7 +33,7 @@ export default function RecurringFormSheet({ open, onClose, entry }: RecurringFo
   const [accountId, setAccountId] = useState<string>(entry?.account_id ?? '');
   const [categoryId, setCategoryId] = useState<string>(entry?.category_id ?? '');
   const [planItemId, setPlanItemId] = useState<string>(entry?.plan_item_id ?? '');
-  const [isHidden, setIsHidden] = useState(entry?.is_active === false ? true : false);
+  const [isHidden, setIsHidden] = useState(!!entry?.is_hidden);
   const [isActive, setIsActive] = useState(entry?.is_active ?? true);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -82,6 +82,7 @@ export default function RecurringFormSheet({ open, onClose, entry }: RecurringFo
         category_id: categoryId || undefined,
         plan_item_id: planItemId || undefined,
         is_active: isActive,
+        is_hidden: isHidden,
       };
       if (isEdit) {
         await recurring.update(entry.id, payload);

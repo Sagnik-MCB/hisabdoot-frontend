@@ -75,6 +75,9 @@ export default function ItemDetailSheet({
           )}
           <div className="kv"><span>Month-end forecast</span><b className={item.forecast_paise > item.budget_paise ? 'neg' : ''}>{fmt(item.forecast_paise)}</b></div>
         </div>
+        {item.hidden && (
+          <p className="note">Hidden item: it and its entries are not counted in estimated saving, balances or any total.</p>
+        )}
         {exceededRec && (
           <div className="card">
             <b>Exceeded record</b>
