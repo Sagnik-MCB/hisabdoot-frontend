@@ -11,6 +11,8 @@ export interface UnlockOptions {
   reason?: string;
   /** Needs the data key too (password or biometric; pattern cannot unwrap the DEK). */
   needDek?: boolean;
+  /** HIS-71 (HD-07): ask again even when already unlocked. */
+  force?: boolean;
 }
 
 export interface UnlockRequestState extends UnlockOptions { id: number; }
@@ -69,7 +71,7 @@ export function isUnlocked(needDek = false): boolean {
 
 /** Ask the user to unlock (shows the auth sheet or lock screen). Resolves on success, rejects with UnlockCancelled. */
 export function requestUnlock(opts: UnlockOptions = {}): Promise<void> {
-  if (isUnlocked(opts.needDek)) return Promise.resolve();
+  if (!opts.force && isUnlocked(opts.needDek)) return Promise.resolve();
   const cur = useSecurityStore.getState().request;
   useSecurityStore.setState({
     request: {

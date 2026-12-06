@@ -17,7 +17,6 @@ import type {
   DayStatus,
   PendingDay,
   ReminderSettings,
-  ReportPeriod,
   ReportData,
 } from '../types';
 import { useAuthStore, type AuthUser } from '../store/auth';
@@ -188,6 +187,7 @@ type Wire = Record<string, any>;
 // accountOut/planOut/itemOut adapters (HIS-19/HIS-12) use these helpers.
 import { accountTypeMeta } from './accountTypes';
 import { today as localToday, mkOf as monthKeyOf } from './format';
+import { periodBody, periodLabel, reportFileName, type PeriodState } from './reportPeriod';
 const accountOut = (a: Wire): Account => { const t = accountTypeMeta(a.type); return {...a, type: t.value, balance_paise: a.balance, opening_paise: a.opening, icon: t.icon, color: t.color, is_active: a.active ?? a.is_active ?? true} as Account; };
 const subOut = (s: Wire): Subcategory => ({...s, is_active: true, txn_count: s.txn_count ?? 0, in_use: !!s.in_use} as Subcategory);
 const categoryOut = (c: Wire): Category => ({...c, type: c.kind, subcategories: (c.subs ?? []).map(subOut), color: '#086B55', is_active: true, txn_count: c.txn_count ?? 0, in_use: !!c.in_use, sub_count: c.sub_count ?? (c.subs ?? []).length} as Category);
@@ -399,14 +399,51 @@ export const auth = {
 
 /** HD-07: hidden entries only when the user turned it on in report options AND the app is unlocked. */
 const reportIncHidden = () => useUIStore.getState().reportIncHidden && !!getUnlockToken();
+type ReportBody = ReturnType<typeof periodBody>;
+export interface ReportHtmlOptions { pages: number[]; hide_amounts: boolean; hide_notes: boolean; }
+
+/**
+ * HIS-71 (decision 06 Dec 2026): hidden item names and hidden notes are encrypted on the phone.
+ * When a report includes hidden data the phone decrypts them and sends them with that one
+ * request; the server uses them for the response only and never stores them.
+ */
+async function revealHidden(from: string, to: string): Promise<{ names: Record<string, string>; notes: Record<string, string> }> {
+  const dek = dekNow();
+  if (!dek) return { names: {}, notes: {} };
+  const r = await get<{ items: { id: string; enc: string }[]; notes: { id: string; enc: string }[] }>(
+    '/reports/hidden-refs', { from_date: from, to_date: to });
+  const open = async (rows: { id: string; enc: string }[]) => {
+    const out: Record<string, string> = {};
+    for (const x of rows.slice(0, 2000)) {
+      try { const v = (await decryptString(dek, x.enc)).slice(0, 200); if (v) out[x.id] = v; } catch { /* left as "Hidden item" */ }
+    }
+    return out;
+  };
+  return { names: await open(r.items), notes: await open(r.notes) };
+}
+
+async function reportBody(p: PeriodState): Promise<ReportBody & { inc_hidden: boolean; names?: Record<string, string>; notes?: Record<string, string> }> {
+  const body = periodBody(p);
+  const inc_hidden = reportIncHidden();
+  if (!inc_hidden) return { ...body, inc_hidden };
+  return { ...body, inc_hidden, ...(await revealHidden(body.from_date, body.to_date)) };
+}
+
 export const reports = {
-  getData: async (d:{period:ReportPeriod;from?:string;to?:string;account_id?:string;category_id?:string}):Promise<ReportData> => {
-    const inc_hidden = reportIncHidden();
-    const r=await post<Wire>('/reports/data',{kind:d.period==='custom'?'custom':'month',from_date:d.from,to_date:d.to,inc_hidden});
+  getData: async (p: PeriodState): Promise<ReportData> => {
+    const body = await reportBody(p);
+    const inc_hidden = body.inc_hidden;
+    const r=await post<Wire>('/reports/data',body);
     const rows=(a:Wire[]|null|undefined)=>(a??[]).map(x=>({label:x.k,value:(x.v??[]).reduce((n:number,v:number)=>n+v,0),color:x.c}));
-    return {...r,period:d.period,from:r.from_date,to:r.to_date,total_income_paise:r.inc,total_expense_paise:r.exp,net_paise:r.bal,by_category:rows(r.cats),expense_trend:rows(r.trend),by_account:rows(r.accts),top_transactions:await txOut(r.transactions??[]),inc_hidden,rate:r.rate,omitted:r.omitted,ive:r.ive,daily:r.daily,trend:r.trend,cats:r.cats,accts:r.accts,budget:r.budget};
+    return {...r,period:'custom',from:r.from_date,to:r.to_date,total_income_paise:r.inc,total_expense_paise:r.exp,net_paise:r.bal,by_category:rows(r.cats),expense_trend:rows(r.trend),by_account:rows(r.accts),top_transactions:await txOut(r.transactions??[]),inc_hidden,rate:r.rate,omitted:r.omitted,ive:r.ive,daily:r.daily,trend:r.trend,cats:r.cats,accts:r.accts,budget:r.budget};
   },
-  getHtml: async (d:{period:ReportPeriod;from?:string;to?:string}) => {const res=await send('POST',BASE+'/reports/html',{kind:'custom',from_date:d.from,to_date:d.to,inc_hidden:reportIncHidden()});if(!res.ok)throw await errorFrom(res);return {html:await res.text()};},
+  /** EX-01..EX-06: the self-contained HTML file, built by the server with only the chosen pages. */
+  getHtml: async (p: PeriodState, o: ReportHtmlOptions): Promise<{ html: string; filename: string }> => {
+    const q = new URLSearchParams({ pages: o.pages.join(','), hide_amounts: String(o.hide_amounts), hide_notes: String(o.hide_notes) });
+    const res = await send('POST', BASE + '/reports/html?' + q, await reportBody(p));
+    if (!res.ok) throw await errorFrom(res);
+    return { html: await res.text(), filename: res.headers.get('X-Filename') || reportFileName(periodLabel(p)) };
+  },
 };
 
 // ─── Backup ───────────────────────────────────────────────────────────────────

@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { reports } from '../../lib/api';
-import { fmt, dLabel, today, isoDate } from '../../lib/format';
+import { fmt, today } from '../../lib/format';
+import { ordered, periodDates, periodLabel, type PeriodKind, type PeriodState } from '../../lib/reportPeriod';
+import { useUIStore } from '../../store';
 import type { ReportData } from '../../types';
 import BarChart from '../../components/charts/BarChart';
 import DonutChart from '../../components/charts/DonutChart';
@@ -10,68 +12,6 @@ import HBarChart from '../../components/charts/HBarChart';
 import ReportOptionsSheet from './ReportOptionsSheet';
 import { hasValues, reportCharts, savingsRate, type ReportWire } from './aggregate';
 import WhatsAppSheet from './WhatsAppSheet';
-
-// ─── Period types ─────────────────────────────────────────────────────────
-
-type PeriodKind = 'day' | 'week' | 'month' | 'fy' | 'custom';
-
-interface PeriodState {
-  kind: PeriodKind;
-  date: string;
-  from: string;
-  to: string;
-}
-
-function getPeriodDates(kind: PeriodKind, date: string): { from: string; to: string } {
-  const d = new Date(date + 'T00:00:00');
-  if (kind === 'day') {
-    return { from: date, to: date };
-  }
-  if (kind === 'week') {
-    const day = d.getDay();
-    const mon = new Date(d);
-    mon.setDate(d.getDate() - day + (day === 0 ? -6 : 1));
-    const sun = new Date(mon);
-    sun.setDate(mon.getDate() + 6);
-    return {
-      from: isoDate(mon),
-      to: isoDate(sun),
-    };
-  }
-  if (kind === 'month') {
-    const y = d.getFullYear();
-    const m = d.getMonth();
-    const start = isoDate(new Date(y, m, 1));
-    const end = isoDate(new Date(y, m + 1, 0));
-    return { from: start, to: end };
-  }
-  if (kind === 'fy') {
-    const y = d.getFullYear();
-    const m = d.getMonth();
-    const fyStart = m >= 3 ? y : y - 1;
-    return {
-      from: `${fyStart}-04-01`,
-      to: `${fyStart + 1}-03-31`,
-    };
-  }
-  return { from: date, to: date };
-}
-
-function getPeriodLabel(state: PeriodState): string {
-  const { kind, from, to } = state;
-  if (kind === 'day') return dLabel(from);
-  if (kind === 'week') return `${dLabel(from)} – ${dLabel(to)}`;
-  if (kind === 'month') {
-    const d = new Date(from + 'T00:00:00');
-    return d.toLocaleString('en-IN', { month: 'long', year: 'numeric' });
-  }
-  if (kind === 'fy') {
-    const y1 = from.slice(0, 4);
-    const y2 = to.slice(2, 4);
-    return `FY ${y1}–${y2}`;
-  }
-  return `${dLabel(from)} – ${dLabel(to)}`;
-}
 
 // ─── Stat card ───────────────────────────────────────────────────────────
 
@@ -125,20 +65,24 @@ const PERIOD_OPTS: { id: PeriodKind; label: string }[] = [
 export default function Reports() {
   const todayStr = today();
   const [period, setPeriod] = useState<PeriodState>(() => {
-    const dates = getPeriodDates('month', todayStr);
+    const dates = periodDates('month', todayStr);
     return { kind: 'month', date: todayStr, ...dates };
   });
   const [waOpen, setWaOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
 
-  const periodLabel = getPeriodLabel(period);
+  const label = periodLabel(period);
+  const { setTab, setSub, setReportIncHidden } = useUIStore();
+  const incHidden = useUIStore((s) => s.reportIncHidden && s.unlocked);
+  // HD-07: hidden data is included only for the report being looked at; leaving Reports drops it.
+  useEffect(() => () => setReportIncHidden(false), [setReportIncHidden]);
 
   // Custom ranges may be entered backwards; the server swaps them too.
-  const [qFrom, qTo] = period.from <= period.to ? [period.from, period.to] : [period.to, period.from];
+  const [qFrom, qTo] = ordered(period);
 
   const { data, isLoading, isError } = useQuery<ReportData>({
-    queryKey: ['reports', qFrom, qTo],
-    queryFn: () => reports.getData({ period: 'custom', from: qFrom, to: qTo }),
+    queryKey: ['reports', period.kind, qFrom, qTo, incHidden],
+    queryFn: () => reports.getData(period),
     enabled: Boolean(qFrom && qTo),
   });
 
@@ -147,12 +91,12 @@ export default function Reports() {
       setPeriod((p) => ({ ...p, kind: 'custom' }));
       return;
     }
-    const dates = getPeriodDates(kind, todayStr);
+    const dates = periodDates(kind, todayStr);
     setPeriod({ kind, date: todayStr, ...dates });
   }
 
   function handleDateChange(val: string) {
-    const dates = getPeriodDates(period.kind, val);
+    const dates = periodDates(period.kind, val);
     setPeriod((p) => ({ ...p, date: val, ...dates }));
   }
 
@@ -163,8 +107,8 @@ export default function Reports() {
   const totalExpense = wire?.total_expense_paise ?? 0;
   const balance = totalIncome - totalExpense;
   const rate = savingsRate(totalIncome, totalExpense, wire?.rate);
-  // Like the shared report: with hidden entries left out, balance and savings
-  // rate would be misleading, so they are not shown.
+  // Decision 06 Dec 2026 (replaces OD-1): hidden counts nowhere, so balance and savings rate are
+  // always shown; the server keeps `omitted` false.
   const omitted = wire?.omitted === true;
   const charts = reportCharts(wire, qFrom, qTo, todayStr);
   const hasEntries = hasValues(charts.ive) || hasValues(charts.cats) || totalIncome > 0 || totalExpense > 0;
@@ -212,14 +156,14 @@ export default function Reports() {
               />
             </label>
           )}
-          <div className="span2"><b>{periodLabel}</b></div>
+          <div className="span2"><b>{label}</b>{incHidden && <span className="chip">Includes hidden entries</span>}</div>
         </div>
 
         {/* Action buttons */}
         <button className="btn wide wa" onClick={() => setWaOpen(true)}>Share on WhatsApp</button>
         <div className="acts center">
           <button className="btn sm ghost" onClick={() => setOptionsOpen(true)}>Report options and preview</button>
-          <button className="btn sm ghost" onClick={() => {}}>Contacts</button>
+          <button className="btn sm ghost" onClick={() => { setTab('more'); setSub('contacts'); }}>Contacts</button>
         </div>
 
         {/* Loading / error */}
@@ -324,12 +268,8 @@ export default function Reports() {
         )}
       </div>
 
-      <WhatsAppSheet open={waOpen} onClose={() => setWaOpen(false)} />
-      <ReportOptionsSheet
-        open={optionsOpen}
-        onClose={() => setOptionsOpen(false)}
-        periodLabel={periodLabel}
-      />
+      <WhatsAppSheet open={waOpen} onClose={() => setWaOpen(false)} period={period} />
+      <ReportOptionsSheet open={optionsOpen} onClose={() => setOptionsOpen(false)} period={period} />
     </>
   );
 }
