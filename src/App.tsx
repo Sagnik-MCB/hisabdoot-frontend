@@ -93,10 +93,12 @@ function GlobalSheet() {
   }
 
   if (sheet.type === 'whatsapp') {
+    const data = sheet.data as { contactId?: string } | undefined;
     return (
       <WhatsAppSheet
         open
         onClose={closeSheet}
+        contactId={data?.contactId}
       />
     );
   }
