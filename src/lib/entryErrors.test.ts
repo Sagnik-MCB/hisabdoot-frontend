@@ -19,8 +19,15 @@ describe('Sprint 3 error messages', () => {
   });
   it('explains a blocked close', () => {
     expect(entryErrorMessage(err(409, { detail: 'items_open', count: 2 }))).toBe('Complete all items first (2 still open).');
-    expect(entryErrorMessage(err(409, { detail: 'pending_changes', count: 3, hidden: 1 })))
-      .toBe('Approve the 3 pending changes first (1 hidden: unlock to see them).');
+    // HIS-46: no hidden count is ever shown
+    expect(entryErrorMessage(err(409, { detail: 'pending_changes', count: 3 })))
+      .toBe('Approve the 3 pending changes first.');
     expect(entryErrorMessage(err(409, { detail: 'pending_changed' }))).toMatch(/approve again/);
+  });
+});
+
+describe('Sprint 5 error messages', () => {
+  it('asks for the password when a pattern unlock is not enough (HIS-48)', () => {
+    expect(entryErrorMessage(err(403, { detail: 'password_required' }))).toMatch(/app password/);
   });
 });

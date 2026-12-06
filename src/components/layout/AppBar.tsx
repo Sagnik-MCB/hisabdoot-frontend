@@ -42,7 +42,7 @@ export default function AppBar({ plan, planMissing = false, unreadAlerts = 0, on
 
   const mk = mkOf(today());
   const approvedESVal = plan ? (plan.approved_es_paise ?? plan.estimated_saving_paise) : null;
-  // HIS-32: server totals include hidden changes (BR-06), so approved + pending = formula ES
+  // HIS-32/43: approved + pending = formula ES; nothing hidden is in any of them (decision 06 Dec 2026)
   const pendingCount = plan?.pending_count ?? 0;
   const pendingDelta = plan?.pending_delta_paise ?? 0;
   const openApprovals = () => useUIStore.getState().setSub('saving-approvals');

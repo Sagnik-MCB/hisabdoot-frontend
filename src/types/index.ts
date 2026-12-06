@@ -202,7 +202,6 @@ export interface MonthlyPlan {
   pending_count: number;
   pending_delta_paise: number;
   /** Pending changes not listed because the app is locked (HD-04). */
-  hidden_pending_count: number;
   is_closed: boolean;
   closed_at: string | null;
   items: PlanItem[];
@@ -241,6 +240,8 @@ export interface RecurringEntry {
   note: string | null;
   plan_item_id: string | null;
   is_active: boolean;
+  /** HIS-43: hidden entries it posts are hidden too (count nowhere) */
+  is_hidden?: boolean;
   last_posted_date: string | null;
   next_due_date: string | null;
   created_at: string;

@@ -27,6 +27,8 @@ const MESSAGES: Record<string, string> = {
   month_closed: 'This month is already closed.',
   // Sprint 4
   month_not_ended: 'A month can be closed only after it ends.',
+  // Sprint 5
+  password_required: 'Enter your app password (or use your fingerprint) to do this. A pattern unlock only shows hidden items.',
 };
 
 function monthName(mk?: string): string {
@@ -50,13 +52,13 @@ export function entryErrorMessage(e: unknown, fallback = 'Failed to save.'): str
         ? `${n} ${n === 1 ? 'entry uses' : 'entries use'} this ${what}. Move or delete them first.`
         : `This ${what} is in use. Move or delete its entries first.`;
     }
-    const x = (e.detail ?? {}) as { month?: string; balance?: number; count?: number; hidden?: number };
+    const x = (e.detail ?? {}) as { month?: string; balance?: number; count?: number };
     if (e.message === 'no_plan_for_month') return `Set up the plan for ${monthName(x.month)} first. Entries need the month's plan.`;
     if (e.message === 'money_mismatch' && typeof x.balance === 'number')
       return `Money in hand must match your accounts (${rupees(x.balance)}). Fix account balances in More → Accounts.`;
     if (e.message === 'items_open') return `Complete all items first (${x.count ?? 'some'} still open).`;
     if (e.message === 'pending_changes')
-      return `Approve the ${x.count ?? ''} pending change${x.count === 1 ? '' : 's'} first${x.hidden ? ` (${x.hidden} hidden: unlock to see them)` : ''}.`;
+      return `Approve the ${x.count ?? ''} pending change${x.count === 1 ? '' : 's'} first.`;
     if (MESSAGES[e.message]) return MESSAGES[e.message];
     if (e.status >= 500) return 'The server is having trouble. Try again in a moment.';
     return e.message || fallback;
