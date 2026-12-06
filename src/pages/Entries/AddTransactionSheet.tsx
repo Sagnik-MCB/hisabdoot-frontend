@@ -13,6 +13,7 @@ import { remember, undo, type UndoAction } from '../../lib/undo';
 import { useUIStore } from '../../store';
 import { Sheet, Numpad } from '../../components/ui';
 import type { Transaction, Category, Account, MonthlyPlan } from '../../types';
+import { NO_PHOTO_CHANGE, PhotoField, ServerPreview, TagChips, applyPhoto, useEntryPreview, type PhotoState } from './EntryExtras';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -143,6 +144,10 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
   const [draftReady, setDraftReady] = useState(false);
   const [draftRestored, setDraftRestored] = useState(false);
   const defaultsApplied = useRef(false);
+  // HIS-79: the photo change waits for Save (a new entry has no id before that)
+  const [photo, setPhoto] = useState<PhotoState>(NO_PHOTO_CHANGE);
+  const photoFailed = useRef(false);
+  useEffect(() => { if (open) { setPhoto(NO_PHOTO_CHANGE); photoFailed.current = false; } }, [open, txId]);
 
   // Reset when the sheet opens, then restore any saved draft
   useEffect(() => {
@@ -303,8 +308,16 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
     });
   };
 
+  /** The entry is saved first; a photo that then fails to upload is reported, the entry stays. */
+  const savePhotoAfter = async (tx: Transaction, hiddenBefore: boolean, hadPhoto: boolean) => {
+    try { await applyPhoto(tx, photo, hiddenBefore, hadPhoto, 'after'); }
+    catch { photoFailed.current = true; }
+    return tx;
+  };
+  const photoNote = (m: string) => (photoFailed.current ? `${m}. The photo was not saved, try again` : m);
+
   const createMut = useMutation({
-    mutationFn: (data: Partial<Transaction>) => transactions.create(data),
+    mutationFn: async (data: Partial<Transaction>) => savePhotoAfter(await transactions.create(data), false, false),
     onSuccess: (tx) => {
       setDraftReady(false);
       void clearDraft();
@@ -316,16 +329,23 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
         lc[`itemname:${tx.category_id}`] = it && !it.hidden ? it.name : '';   // never a hidden item's name
       }
       void settingsApi.updateLastChoice(lc).then(() => qc.invalidateQueries({ queryKey: ['settings'] })).catch(() => undefined);
-      afterChange({ kind: 'create', tx }, withAlerts('Entry saved', tx.new_alerts, items), mkOf(tx.date));
+      afterChange({ kind: 'create', tx }, withAlerts(photoNote('Entry saved'), tx.new_alerts, items), mkOf(tx.date));
       onClose();
     },
   });
 
   const updateMut = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Partial<Transaction> }) => transactions.update(id, data),
+    mutationFn: async ({ id, data }: { id: string; data: Partial<Transaction> }) => {
+      const prev = txQuery.data;
+      const hiddenBefore = !!prev?.is_hidden;
+      const hadPhoto = !!prev?.has_photo;
+      // HD-11: a photo is encrypted before its entry is hidden
+      await applyPhoto({ id, is_hidden: !!data.is_hidden }, photo, hiddenBefore, hadPhoto, 'before');
+      return savePhotoAfter(await transactions.update(id, data), hiddenBefore, hadPhoto);
+    },
     onSuccess: (tx) => {
       const before = txQuery.data;
-      if (before) afterChange({ kind: 'update', before, after: tx }, withAlerts('Entry updated', tx.new_alerts, items), mkOf(before.date), mkOf(tx.date));
+      if (before) afterChange({ kind: 'update', before, after: tx }, withAlerts(photoNote('Entry updated'), tx.new_alerts, items), mkOf(before.date), mkOf(tx.date));
       else void invalidateMoney(qc, mkOf(tx.date));
       onClose();
     },
@@ -420,6 +440,13 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
+
+  // HIS-86 (ES-07): the server works out the effect with its own engine; nothing is saved.
+  // Note and tags do not change any figure, so typing them does not ask again.
+  const previewBody = open && !noPlan && plan && amountPaise > 0 && !amountMsg && form.accountId
+    && form.type !== 'transfer' && form.date && form.date <= todayDate && mkOf(form.date) === plan.month_key
+    ? payload(form, { note: '', tags: [] }) : null;
+  const preview = useEntryPreview(previewBody, isEdit ? txId : undefined);
 
   const isBusy = createMut.isPending || updateMut.isPending || deleteMut.isPending || duplicateMut.isPending;
   // networkMode 'online': offline mutations pause and resume when the network returns.
@@ -536,6 +563,9 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
         <input id="etags" type="text" placeholder="Optional, separate with commas" value={form.tags}
           onChange={(e) => setF('tags', e.target.value)} maxLength={300} />
       </label>
+      <TagChips tags={parseTags(form.tags)} onChange={(t) => setF('tags', t.join(', '))} />
+
+      <PhotoField txId={txId} hasSaved={!!txQuery.data?.has_photo} hidden={form.isHidden} state={photo} onChange={setPhoto} />
 
       <label className="chk">
         <input type="checkbox" checked={form.isHidden} onChange={(e) => setF('isHidden', e.target.checked)} />
@@ -544,7 +574,9 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
 
       {msg && <p className="err">{msg}</p>}
 
-      <PreviewLine form={form} plan={plan} amountPaise={amountPaise} />
+      {previewBody
+        ? <ServerPreview data={preview.data} fallback={<PreviewLine form={form} plan={plan} amountPaise={amountPaise} />} />
+        : <PreviewLine form={form} plan={plan} amountPaise={amountPaise} />}
 
       {/* API error: sheet stays open, a new entry stays in the draft, user can retry */}
       {err && !isBusy && (

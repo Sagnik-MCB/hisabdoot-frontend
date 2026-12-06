@@ -10,6 +10,10 @@ export interface PerState {
   to: string;     // ISO date
 }
 
+export interface ReportFilters { cat?: string; acc?: string; tag?: string }
+export interface ReportOptions { pages: number[]; hide_amounts: boolean; hide_notes: boolean }
+export const DEFAULT_REPORT_OPTIONS: ReportOptions = { pages: [0, 1, 2, 3, 4, 5], hide_amounts: false, hide_notes: false };
+
 export interface ToastState {
   msg: string;
   undoFn?: () => void;
@@ -33,6 +37,12 @@ interface UIState {
   appLocked: boolean;
   /** HD-07: include hidden entries in reports (only honoured while unlocked; cleared on lock). */
   reportIncHidden: boolean;
+  /** HIS-94: report filters; they apply to the screen and to the shared file. */
+  reportFilters: ReportFilters;
+  /** HIS-95: pages and leave-outs chosen in Report options, used by every share from Reports. */
+  reportOptions: ReportOptions;
+  /** HIS-93: Entries was opened from a report graph (shows a way back). */
+  drillFromReport: boolean;
 
   // Period selector (entries / reports)
   per: PerState;
@@ -55,6 +65,11 @@ interface UIState {
   setUnlocked: (unlocked: boolean) => void;
   setAppLocked: (locked: boolean) => void;
   setReportIncHidden: (on: boolean) => void;
+  setReportFilters: (f: ReportFilters) => void;
+  setReportOptions: (o: ReportOptions) => void;
+  /** HIS-93: open Entries with these filters, remembering that it came from Reports. */
+  drillToEntries: (filters: Record<string, string>) => void;
+  setDrillFromReport: (on: boolean) => void;
   setPer: (per: Partial<PerState>) => void;
   setShowFilters: (show: boolean) => void;
   setFilters: (filters: Record<string, string>) => void;
@@ -89,6 +104,9 @@ const initialUI = () => ({
   unlocked: false,
   appLocked: false,
   reportIncHidden: false,
+  reportFilters: {} as ReportFilters,
+  reportOptions: DEFAULT_REPORT_OPTIONS,
+  drillFromReport: false,
   per: { kind: 'month' as const, date: isoToday(), from: monthStart(), to: monthEnd() },
   showFilters: false,
   filters: {},
@@ -103,6 +121,9 @@ export const useUIStore = create<UIState>((set, get) => ({
   unlocked: false,
   appLocked: false,
   reportIncHidden: false,
+  reportFilters: {},
+  reportOptions: DEFAULT_REPORT_OPTIONS,
+  drillFromReport: false,
   per: {
     kind: 'month',
     date: isoToday(),
@@ -114,7 +135,8 @@ export const useUIStore = create<UIState>((set, get) => ({
   contactSearch: '',
   toast: null,
 
-  setTab: (tab) => set({ tab, sub: null }),
+  // leaving Entries ends a report drill-down (HIS-93)
+  setTab: (tab) => set((st) => ({ tab, sub: null, drillFromReport: tab === 'entries' && st.drillFromReport })),
   setSub: (sub) => set({ sub }),
 
   setSheet: (sheet) => set({ sheet }),
@@ -123,6 +145,10 @@ export const useUIStore = create<UIState>((set, get) => ({
   setUnlocked: (unlocked) => set({ unlocked }),
   setAppLocked: (appLocked) => set({ appLocked }),
   setReportIncHidden: (reportIncHidden) => set({ reportIncHidden }),
+  setReportFilters: (reportFilters) => set({ reportFilters }),
+  setReportOptions: (reportOptions) => set({ reportOptions }),
+  drillToEntries: (filters) => set({ filters, showFilters: false, drillFromReport: true, tab: 'entries', sub: null }),
+  setDrillFromReport: (drillFromReport) => set({ drillFromReport }),
 
   setPer: (per) =>
     set((state) => ({ per: { ...state.per, ...per } })),

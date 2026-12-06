@@ -5,6 +5,7 @@
  */
 
 import { fmt } from '../../lib/format';
+import { tapProps } from './tap';
 
 interface HBarRow {
   k: string;
@@ -18,6 +19,8 @@ interface HBarChartProps {
   hideAmounts?: boolean;
   label?: string;
   seriesColors?: string[];
+  /** HIS-93: tap a row to see its entries. */
+  onSelect?: (index: number) => void;
 }
 
 const DEFAULT_COLORS = ['#086B55', '#B9F0D8', '#F4B740', '#E45D50'];
@@ -27,6 +30,7 @@ export default function HBarChart({
   hideAmounts = false,
   label,
   seriesColors = DEFAULT_COLORS,
+  onSelect,
 }: HBarChartProps) {
   const W = 320;
   const H = Math.max(100, rows.length * 26 + 16);
@@ -65,7 +69,8 @@ export default function HBarChart({
           const barY = midY - barH / 2;
 
           return (
-            <g key={ri}>
+            <g key={ri} {...tapProps(onSelect, ri, row.k)}>
+              {onSelect && <rect x={0} y={y} width={W} height={rowH} fill="transparent" />}
               {/* Row label */}
               <text
                 x={PAD_L - 4}

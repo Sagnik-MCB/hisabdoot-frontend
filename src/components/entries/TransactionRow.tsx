@@ -33,6 +33,9 @@ function getSubtitle(tx: Transaction): string {
     return `${tx.account_name} → ${tx.to_account_name}`;
   }
   if (tx.contact_name) parts.push(tx.contact_name);
+  // HIS-79: the note is the title; tags show here (the category moves here when a note is the title)
+  if (tx.note && tx.category_name) parts.push(tx.category_name);
+  if (tx.tags?.length) parts.push(tx.tags.map((t) => `#${t}`).join(' '));
   return parts.join(' · ');
 }
 
@@ -57,6 +60,7 @@ export default function TransactionRow({ tx }: TransactionRowProps) {
       <span className="mid">
         <b>
           {title}
+          {tx.has_photo && <span aria-label="Has a bill photo" title="Bill photo"> 📎</span>}
           {tx.is_hidden && <span className="hid">Hidden</span>}
         </b>
         {subtitle && <small>{subtitle}</small>}

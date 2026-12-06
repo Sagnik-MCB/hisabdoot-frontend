@@ -76,6 +76,8 @@ export interface Transaction {
   updated_at: string;
   /** HIS-38: alerts raised by this save (create/update/restore responses only). */
   new_alerts?: NewAlert[];
+  /** HIS-79: a bill photo is attached (fetched separately). */
+  has_photo?: boolean;
 }
 
 export interface TransactionFilters {
@@ -211,6 +213,9 @@ export interface MonthlyPlan {
   days_in_month: number;
   days_elapsed: number;
   days_remaining: number;
+  /** HIS-87 (RM-10): days marked Pending in this month (up to today) and in any month. */
+  pending_days?: number;
+  pending_days_total?: number;
   created_at: string;
   updated_at: string;
 }
@@ -342,7 +347,25 @@ export interface ReportData {
   cats?: ReportSeriesRow[] | null;
   accts?: ReportSeriesRow[] | null;
   budget?: ReportSeriesRow[] | null;
+  /** HIS-94: e.g. "Food · Cash · #office"; '' when nothing is filtered. */
+  filter_label?: string;
+  /** HIS-108 (RP-07) */
+  calendar?: { d: string; v: number }[];
+  top?: TopSpend[];
+  yoy?: YearOnYear | null;
+  unusual?: UnusualSpend[];
 }
+
+export interface TopSpend { id: string; date: string; cat: string; cat_id: string | null; amt: number; note: string }
+export interface YearOnYear {
+  from_date: string;
+  to_date: string;
+  inc: number;
+  exp: number;
+  cats: { k: string; id: string | null; now: number; prev: number }[];
+}
+/** Decision 06 Dec 2026: a category at 1.5x its 3-month average and ₹500 more, or one entry 3x the usual. */
+export interface UnusualSpend { kind: 'category' | 'entry'; k: string; id: string | null; txn_id?: string; now: number; avg: number; a: string; b: string }
 
 /** One chart row as sent by the server: key, values, optional colour and marker (budget). */
 export interface ReportSeriesRow {
@@ -350,4 +373,8 @@ export interface ReportSeriesRow {
   v: number[];
   c?: string | null;
   m?: number | null;
+  /** HIS-93: what a tap opens in Entries (category or account id, and the dates). */
+  id?: string | null;
+  a?: string | null;
+  b?: string | null;
 }

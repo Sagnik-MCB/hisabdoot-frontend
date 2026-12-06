@@ -4,6 +4,7 @@
  */
 
 import { fmt } from '../../lib/format';
+import { tapProps } from './tap';
 
 interface DonutRow {
   k: string;
@@ -15,6 +16,8 @@ interface DonutChartProps {
   rows: DonutRow[];
   hideAmounts?: boolean;
   label?: string;
+  /** HIS-93: tap a slice (or its legend row) to see its entries. */
+  onSelect?: (index: number) => void;
 }
 
 const COLORS = [
@@ -43,7 +46,7 @@ function arcPath(cx: number, cy: number, r: number, startDeg: number, endDeg: nu
   ].join(' ');
 }
 
-export default function DonutChart({ rows, hideAmounts = false, label }: DonutChartProps) {
+export default function DonutChart({ rows, hideAmounts = false, label, onSelect }: DonutChartProps) {
   const W = 320;
   const H = 152;
   const cx = 76;
@@ -96,6 +99,7 @@ export default function DonutChart({ rows, hideAmounts = false, label }: DonutCh
             key={i}
             d={arcPath(cx, cy, outerR, s.startDeg, s.endDeg)}
             fill={s.color}
+            {...tapProps(onSelect, i, s.row.k)}
           >
             <title>{`${s.row.k}: ${amount(s.row.v[0] ?? 0)} (${(s.pct * 100).toFixed(0)}%)`}</title>
           </path>
@@ -116,7 +120,8 @@ export default function DonutChart({ rows, hideAmounts = false, label }: DonutCh
           const lx = 150;
           const pctStr = `${(s.pct * 100).toFixed(0)}%`;
           return (
-            <g key={i}>
+            <g key={i} {...tapProps(onSelect, i, s.row.k)}>
+              {onSelect && <rect x={lx - 4} y={ly - 10} width={W - lx} height={18} fill="transparent" />}
               <rect x={lx} y={ly - 7} width={10} height={10} rx="2" fill={s.color} />
               <text x={lx + 14} y={ly + 1} fontSize="10" fill="var(--ink)">
                 {s.row.k.length > 14 ? s.row.k.slice(0, 14) + '…' : s.row.k}

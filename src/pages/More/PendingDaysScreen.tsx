@@ -27,6 +27,7 @@ export default function PendingDaysScreen() {
     onSuccess: (_d, v) => {
       void qc.invalidateQueries({ queryKey: ['pending-days'] });
       void qc.invalidateQueries({ queryKey: ['settings'] });
+      void qc.invalidateQueries({ queryKey: ['plan'] });   // HIS-87: the warning clears
       showToast(v.kind === 'none' ? `${dFull(v.date)}: no transactions` : `${dFull(v.date)} completed`);
     },
     onError: (e) => showToast(entryErrorMessage(e, 'Could not update the day.')),

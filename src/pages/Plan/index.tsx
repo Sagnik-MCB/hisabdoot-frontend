@@ -25,6 +25,7 @@ import CloseMonthSheet from './CloseMonthSheet';
 import ApprovalsView from './ApprovalsView';
 import { suggestFor, type Suggestion } from '../../lib/suggest';
 import type { MonthlyPlan, PlanItem } from '../../types';
+import PendingDaysWarning from '../../components/PendingDaysWarning';
 
 // ─── Shared helpers ───────────────────────────────────────────────────────────
 
@@ -330,6 +331,7 @@ function ExistingPlan({
           {!plan.is_closed && (
             <div className="kv"><span>Forecast at month end</span><b>{fmt(forecast)}</b></div>
           )}
+          {!plan.is_closed && <PendingDaysWarning plan={plan} compact />}
         </div>
 
         {/* Items list */}

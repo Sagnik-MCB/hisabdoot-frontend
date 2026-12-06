@@ -4,6 +4,7 @@
  */
 
 import { fmt, short } from '../../lib/format';
+import { tapProps } from './tap';
 
 interface LineRow {
   k: string;
@@ -16,6 +17,8 @@ interface LineChartProps {
   seriesColors?: string[];
   hideAmounts?: boolean;
   label?: string;
+  /** HIS-93: tap a point to see its entries. */
+  onSelect?: (index: number) => void;
 }
 
 const DEFAULT_COLORS = ['#086B55', '#F4B740', '#E45D50'];
@@ -26,6 +29,7 @@ export default function LineChart({
   seriesColors = DEFAULT_COLORS,
   hideAmounts = false,
   label,
+  onSelect,
 }: LineChartProps) {
   const W = 320;
   const H = 152;
@@ -174,6 +178,13 @@ export default function LineChart({
             </circle>
           ))
         )}
+
+        {/* HIS-93: a wide tap target per point */}
+        {onSelect && rows.map((row, ri) => (
+          <rect key={`hit-${ri}`} x={xOf(ri) - chartW / Math.max(rows.length, 1) / 2} y={PAD_T}
+            width={chartW / Math.max(rows.length, 1)} height={chartH} fill="transparent"
+            {...tapProps(onSelect, ri, row.k)} />
+        ))}
 
         {/* X-axis labels */}
         {rows.map((row, ri) => {
