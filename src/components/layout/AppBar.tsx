@@ -4,6 +4,7 @@ import { useUIStore } from '../../store';
 import { fmt, mLabel, today, mkOf } from '../../lib/format';
 import OfflineBanner from './OfflineBanner';
 import { queryClient } from '../../store/queryClient';
+import { slideFor } from '../../pages/Tutorial/slideFor';
 import { useSecurityStore, lockNow, requestUnlock, IDLE_LOCK_MS } from '../../store/security';
 import type { SettingsWithSecurity } from '../../lib/api';
 import type { MonthlyPlan } from '../../types';
@@ -25,6 +26,20 @@ export default function AppBar({ plan, planMissing = false, unreadAlerts = 0, on
   const unlocked = useUIStore((s) => s.unlocked);
   const lastActivity = useSecurityStore((s) => s.lastActivity);
   const [now, setNow] = useState(() => Date.now());
+  const [helpOpen, setHelpOpen] = useState(false);
+
+  // Sprint 9: help on every screen. The tutorial opens on the part about this screen.
+  function openTutorialHere() {
+    const st = useUIStore.getState();
+    setHelpOpen(false);
+    st.openTutorial(slideFor(st.tab, st.sub));
+  }
+  function openHelp() {
+    setHelpOpen(false);
+    const st = useUIStore.getState();
+    if (st.tab !== 'more') st.setTab('more');
+    st.setSub('help');
+  }
 
   // Countdown to the 1-minute idle auto-lock (the lock itself is done by useAutoLock).
   useEffect(() => {
@@ -73,6 +88,15 @@ export default function AppBar({ plan, planMissing = false, unreadAlerts = 0, on
           {unlocked && <span style={{ fontVariantNumeric: 'tabular-nums', fontSize: 12, fontWeight: 700 }}>{Math.max(0, countdown)}s</span>}
         </button>
 
+        <button className="hbtn" onClick={() => setHelpOpen((o) => !o)} aria-label="Help and tutorial"
+          aria-haspopup="menu" aria-expanded={helpOpen}>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/>
+            <path d="M12 17.5h.01"/>
+          </svg>
+        </button>
+
         <button
           className="hbtn"
           onClick={onBellClick}
@@ -85,6 +109,16 @@ export default function AppBar({ plan, planMissing = false, unreadAlerts = 0, on
           {unreadAlerts > 0 && <em>{unreadAlerts > 9 ? '9+' : unreadAlerts}</em>}
         </button>
       </div>
+
+      {helpOpen && (
+        <>
+          <button type="button" className="helpscrim" aria-label="Close menu" onClick={() => setHelpOpen(false)} />
+          <div className="helpmenu" role="menu">
+            <button type="button" role="menuitem" onClick={openTutorialHere}>▶ Tutorial</button>
+            <button type="button" role="menuitem" onClick={openHelp}>❓ Help and FAQ</button>
+          </div>
+        </>
+      )}
 
       {!hasPlan && planMissing && (
         <button className="es" onClick={() => useUIStore.getState().setTab('plan')}

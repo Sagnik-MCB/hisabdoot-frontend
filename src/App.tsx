@@ -25,6 +25,7 @@ const Onboarding = lazy(() => import('./pages/Onboarding'));
 import { useAutoLock } from './components/security/useAutoLock';
 import { useReminderSync } from './components/reminders/useReminderSync';
 import { persistQueryCache, restoreQueryCache } from './store/persistCache';
+import { Preferences } from '@capacitor/preferences';
 
 // HIS-97 (NF-02): Home and the entry sheet are in the first download; the other screens load
 // when first opened, so the app starts on a smaller bundle.
@@ -41,6 +42,8 @@ const AppearanceScreen = lazy(() => import('./pages/More/AppearanceScreen'));
 const AboutScreen = lazy(() => import('./pages/More/AboutScreen'));
 const PendingDaysScreen = lazy(() => import('./pages/More/PendingDaysScreen'));
 const AlertsScreen = lazy(() => import('./pages/More/AlertsScreen'));
+const HelpScreen = lazy(() => import('./pages/Help'));
+const Tutorial = lazy(() => import('./pages/Tutorial'));
 const WhatsAppSheet = lazy(() => import('./pages/Reports/WhatsAppSheet'));
 
 import type { MonthlyPlan } from './types';
@@ -61,6 +64,7 @@ function SubScreen({ sub }: { sub: string }) {
     case 'about': return <AboutScreen />;
     case 'pending-days': return <PendingDaysScreen />;
     case 'alerts': return <AlertsScreen />;
+    case 'help': return <HelpScreen />;
     default: return <More />;
   }
 }
@@ -187,9 +191,37 @@ function AppShell() {
       </div>
 
       <Suspense fallback={null}><GlobalSheet /></Suspense>
+      <TutorialReplay />
       <Toast />
     </>
   );
+}
+
+/** Sprint 9: the tutorial opened again from ? or More. */
+function TutorialReplay() {
+  const at = useUIStore((s) => s.tutorialAt);
+  const close = useUIStore((s) => s.closeTutorial);
+  if (at === null) return null;
+  return <Suspense fallback={null}><Tutorial start={at} onDone={close} /></Suspense>;
+}
+
+/** Sprint 9: every user goes through the tutorial once, on this phone, before using the app. */
+const tutorialKey = (userId: string) => `hd.tutorial.seen.${userId}`;
+function useFirstTutorial(): [boolean | null, () => void] {
+  const userId = useAuthStore((s) => s.user?.id ?? '');
+  const [seen, setSeen] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    void Preferences.get({ key: tutorialKey(userId) })
+      .then(({ value }) => { if (live) setSeen(value === '1'); })
+      .catch(() => { if (live) setSeen(true); });
+    return () => { live = false; };
+  }, [userId]);
+  const done = () => {
+    setSeen(true);
+    void Preferences.set({ key: tutorialKey(userId), value: '1' }).catch(() => undefined);
+  };
+  return [seen, done];
 }
 
 function Loading() {
@@ -227,6 +259,7 @@ function SignedIn() {
   });
   const [onboarding, setOnboarding] = useState<null | 'new' | 'resume'>(null);
   const lockApplied = useRef(false);
+  const [tutorialSeen, tutorialDone] = useFirstTutorial();
 
   // Onboarding starts automatically and stays mounted until it completes
   // (settings.onboarded flips to true half-way, after the app password is saved).
@@ -264,6 +297,11 @@ function SignedIn() {
         <Toast />
       </>
     );
+  }
+
+  if (!appLocked && tutorialSeen === null) return <Splash />;
+  if (!appLocked && tutorialSeen === false) {
+    return <Suspense fallback={<Splash />}><Tutorial required onDone={tutorialDone} /></Suspense>;
   }
 
   return (

@@ -54,6 +54,9 @@ interface UIState {
   // Contacts
   contactSearch: string;
 
+  /** Sprint 9: the tutorial is open at this page (null = closed). */
+  tutorialAt: number | null;
+
   // Toast
   toast: ToastState | null;
 
@@ -76,6 +79,8 @@ interface UIState {
   setFilter: (key: string, value: string) => void;
   clearFilters: () => void;
   setContactSearch: (q: string) => void;
+  openTutorial: (start?: number) => void;
+  closeTutorial: () => void;
   setToast: (toast: ToastState | null) => void;
   showToast: (msg: string, undoFn?: () => void) => void;
   /** Back to defaults (logout). */
@@ -111,6 +116,7 @@ const initialUI = () => ({
   showFilters: false,
   filters: {},
   contactSearch: '',
+  tutorialAt: null,
   toast: null,
 });
 
@@ -133,6 +139,7 @@ export const useUIStore = create<UIState>((set, get) => ({
   showFilters: false,
   filters: {},
   contactSearch: '',
+  tutorialAt: null,
   toast: null,
 
   // leaving Entries ends a report drill-down (HIS-93)
@@ -160,6 +167,8 @@ export const useUIStore = create<UIState>((set, get) => ({
   clearFilters: () => set({ filters: {} }),
 
   setContactSearch: (q) => set({ contactSearch: q }),
+  openTutorial: (start = 0) => set({ tutorialAt: start }),
+  closeTutorial: () => set({ tutorialAt: null }),
 
   setToast: (toast) => set({ toast }),
 
