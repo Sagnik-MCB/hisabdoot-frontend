@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { plans, transactions } from '../../lib/api';
+import { plans, transactions, ApiError } from '../../lib/api';
+import { safeToSpend as safeSum, statusCounts } from '../../lib/dashboard';
 import { fmt, today, mkOf, mLabel } from '../../lib/format';
 import { useUIStore } from '../../store';
 import ItemCard from '../../components/entries/ItemCard';
@@ -14,7 +15,7 @@ export default function Home() {
   const planQuery = useQuery<MonthlyPlan | null>({
     queryKey: ['plan', mk],
     queryFn: async () => {
-      try { return await plans.get(mk); } catch { return null; }
+      try { return await plans.get(mk); } catch (e) { if (e instanceof ApiError && e.status === 404) return null; throw e; }
     },
   });
 
@@ -26,8 +27,8 @@ export default function Home() {
   const plan = planQuery.data ?? null;
   const todayTxs = txQuery.data ?? [];
 
-  const dailyItems = plan?.items.filter((i) => i.kind === 'daily') ?? [];
-  const safeToSpend = dailyItems.reduce((s, i) => s + Math.max(0, i.today_can_paise), 0);
+  const safeToSpend = safeSum(plan?.items ?? []);
+  const counts = statusCounts(plan?.items ?? []);
   const forecastSaving = plan ? plan.forecast_saving_paise : 0;
   const forecastNeg = forecastSaving < 0;
   const pendingCount = plan?.pending_count ?? 0;
@@ -75,6 +76,17 @@ export default function Home() {
             <small>at month end</small>
           </div>
         </div>
+      )}
+
+      {/* HIS-40: item status at a glance */}
+      {plan && counts.length > 0 && (
+        <button type="button" className="card status-row" onClick={() => setTab('plan')}
+          style={{ display: 'flex', flexWrap: 'wrap', gap: 6, width: '100%', textAlign: 'left', marginTop: 10 }}
+          aria-label={'Item status: ' + counts.map(([s, n]) => `${n} ${s}`).join(', ') + '. Open Plan'}>
+          {counts.map(([s, n]) => (
+            <span key={s} className={'pill s-' + s.replaceAll(' ', '-')}>{n} {s}</span>
+          ))}
+        </button>
       )}
 
       {/* Quick actions */}

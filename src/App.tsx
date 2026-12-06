@@ -4,6 +4,7 @@ import { useUIStore } from './store';
 import { useAuthStore } from './store/auth';
 import { queryClient } from './store/queryClient';
 import { isUnlocked, useSecurityStore, requestUnlock } from './store/security';
+import { autoBackup } from './lib/drive';
 import { plans, settings, auth, type SettingsWithSecurity } from './lib/api';
 import { today, mkOf } from './lib/format';
 import AppBar from './components/layout/AppBar';
@@ -119,6 +120,10 @@ function AppShell() {
   const { tab, sub, appLocked, setSub, setTab } = useUIStore();
   const mk = mkOf(today());
 
+  // HIS-42: daily encrypted Google Drive backup once the data key is unlocked
+  const dek = useSecurityStore((s) => s.dek);
+  useEffect(() => { if (dek && !appLocked) void autoBackup(dek); }, [dek, appLocked]);
+
   const planQuery = useQuery<MonthlyPlan | null>({
     queryKey: ['plan', mk],
     queryFn: async () => {
@@ -132,7 +137,7 @@ function AppShell() {
   });
 
   const plan = planQuery.data ?? null;
-  const alertCount = plan?.alerts?.length ?? 0;
+  const alertCount = plan?.alerts?.filter((a) => !a.read).length ?? 0;   // HIS-38: unread only
 
   // Show sub-screen (from More tab only for now)
   const isSubScreen = sub !== null;

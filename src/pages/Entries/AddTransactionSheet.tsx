@@ -6,6 +6,7 @@ import type { SettingsWithSecurity } from '../../lib/api';
 import { fmt, today, mkOf, mLabel } from '../../lib/format';
 import { paiseToRupeeStr, previewEsDelta } from '../../lib/calc';
 import { amountError, evaluateExpr, exprToPaise, pressKey } from '../../lib/amountExpr';
+import { withAlerts } from '../../lib/alerts';
 import { entryErrorMessage } from '../../lib/entryErrors';
 import { invalidateMoney } from '../../lib/queryKeys';
 import { remember, undo, type UndoAction } from '../../lib/undo';
@@ -313,7 +314,7 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
         lc[`itemname:${tx.category_id}`] = it && !it.hidden ? it.name : '';   // never a hidden item's name
       }
       void settingsApi.updateLastChoice(lc).then(() => qc.invalidateQueries({ queryKey: ['settings'] })).catch(() => undefined);
-      afterChange({ kind: 'create', tx }, 'Entry saved', mkOf(tx.date));
+      afterChange({ kind: 'create', tx }, withAlerts('Entry saved', tx.new_alerts, items), mkOf(tx.date));
       onClose();
     },
   });
@@ -322,7 +323,7 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
     mutationFn: ({ id, data }: { id: string; data: Partial<Transaction> }) => transactions.update(id, data),
     onSuccess: (tx) => {
       const before = txQuery.data;
-      if (before) afterChange({ kind: 'update', before, after: tx }, 'Entry updated', mkOf(before.date), mkOf(tx.date));
+      if (before) afterChange({ kind: 'update', before, after: tx }, withAlerts('Entry updated', tx.new_alerts, items), mkOf(before.date), mkOf(tx.date));
       else void invalidateMoney(qc, mkOf(tx.date));
       onClose();
     },

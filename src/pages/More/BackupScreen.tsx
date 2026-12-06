@@ -9,6 +9,7 @@ import { today } from '../../lib/format';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import DriveBackupCard from './DriveBackupCard';
 
 /**
  * Save a file. Native (Android): write to the cache dir and open the share sheet.
@@ -127,16 +128,7 @@ export default function BackupScreen() {
           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setErr(''); setPending(f); } }} />
         {err && <p className="err" role="alert">{err}</p>}
       </div>
-      <div className="card">
-        <div className="kv">
-          <span>Google Drive backup</span>
-          <small>Coming soon</small>
-        </div>
-        <div className="kv">
-          <span>Automatic backup</span>
-          <small>Coming soon</small>
-        </div>
-      </div>
+      <DriveBackupCard />
 
       <Sheet open={!!pending} onClose={() => !restoring && setPending(null)} title="Restore this backup?">
         <p><b>{pending?.name}</b></p>

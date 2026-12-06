@@ -74,6 +74,8 @@ export interface Transaction {
   oneoff: boolean;
   created_at: string;
   updated_at: string;
+  /** HIS-38: alerts raised by this save (create/update/restore responses only). */
+  new_alerts?: NewAlert[];
 }
 
 export interface TransactionFilters {
@@ -146,19 +148,40 @@ export interface PlanChange {
   es_delta_paise: number;
 }
 
+/** HIS-39: kept for good, even after the overspend is corrected (decision 06 Dec 2026). */
 export interface ExceededRecord {
+  id: string;
   item_id: string;
   item_name: string;
-  budget_paise: number;
-  spent_paise: number;
+  /** Date first exceeded */
+  date: string;
+  /** Largest amount over the estimate */
   over_paise: number;
+  /** Amount over the estimate now (0 when no longer over) */
+  now_over_paise: number;
+  /** An entry was deleted or reduced after the item exceeded */
+  corrected: boolean;
+  es_before_paise: number;
+  es_after_paise: number;
 }
 
+export type AlertLevel = 'Overspend Risk' | 'Watch' | 'Critical' | 'Exceeded';
+
+/** HIS-38: each level alerts once per item. */
 export interface Alert {
-  type: 'warning' | 'info' | 'error';
-  message: string;
-  item_id?: string;
-  item_name?: string;
+  id: string;
+  item_id: string;
+  item_name: string;
+  level: AlertLevel;
+  date: string;
+  read: boolean;
+  /** Exceeded: the item's pending saving change (negative), else 0 */
+  amt_paise: number;
+}
+
+export interface NewAlert {
+  item_id: string;
+  level: AlertLevel;
 }
 
 export interface MonthlyPlan {

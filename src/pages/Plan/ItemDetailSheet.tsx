@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { transactions, plans } from '../../lib/api';
 import { invalidatePlan } from '../../lib/queryKeys';
-import { fmt, daysIn } from '../../lib/format';
+import { dLabel, fmt, daysIn } from '../../lib/format';
 import { useUIStore } from '../../store';
 import StatusInfo from '../../components/entries/StatusInfo';
 import { Sheet } from '../../components/ui';
@@ -76,7 +76,14 @@ export default function ItemDetailSheet({
           <div className="kv"><span>Month-end forecast</span><b className={item.forecast_paise > item.budget_paise ? 'neg' : ''}>{fmt(item.forecast_paise)}</b></div>
         </div>
         {exceededRec && (
-          <div className="card"><b>Exceeded record</b><p>Over {fmt(exceededRec.over_paise)} · Budget {fmt(exceededRec.budget_paise)} · Spent {fmt(exceededRec.spent_paise)}</p></div>
+          <div className="card">
+            <b>Exceeded record</b>
+            <p>First exceeded {dLabel(exceededRec.date)} · over by {fmt(exceededRec.over_paise)}</p>
+            {!item.hidden && <p className="muted">Saving {fmt(exceededRec.es_before_paise)} → {fmt(exceededRec.es_after_paise)}</p>}
+            {exceededRec.corrected && (
+              <p className="muted">Corrected · {exceededRec.now_over_paise > 0 ? `now over by ${fmt(exceededRec.now_over_paise)}` : 'no longer over'}</p>
+            )}
+          </div>
         )}
         <div className="acts">
           <button className="btn sm" onClick={() => toggleMut.mutate()} disabled={toggleMut.isPending}>

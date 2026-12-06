@@ -156,6 +156,24 @@ jobs:
             --splashBackgroundColor "#08765D" \
             --splashBackgroundColorDark "#08765D"
 
+      - name: Google sign-in config (HIS-42)
+        env:
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          # The Web OAuth client ID is not a secret, but it lives in a repo secret so that it
+          # can be changed without a commit. Without it the app builds; Drive sign-in fails.
+          if [ -z "$GOOGLE_WEB_CLIENT_ID" ]; then
+            echo "::warning::GOOGLE_WEB_CLIENT_ID is not set: Google Drive backup will not sign in"
+            exit 0
+          fi
+          node -e '
+            const fs = require("fs");
+            const c = JSON.parse(fs.readFileSync("capacitor.config.json", "utf8"));
+            c.plugins = c.plugins || {};
+            c.plugins.GoogleAuth = { ...(c.plugins.GoogleAuth || {}), clientId: process.env.GOOGLE_WEB_CLIENT_ID };
+            fs.writeFileSync("capacitor.config.json", JSON.stringify(c, null, 2));
+          '
+
       - name: Sync Capacitor
         run: |
           rm -rf android/app/src/main/assets/public
@@ -177,6 +195,22 @@ jobs:
 
           echo "Latest frontend assets synced successfully"
 
+      - name: Fixed signing key (HIS-42)
+        env:
+          ANDROID_DEBUG_KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          # Google sign-in checks the APK's signing certificate (SHA-1). Every runner makes a
+          # new random debug key, so the same key is restored here from a repo secret.
+          # Debug keystore convention: alias androiddebugkey, passwords "android".
+          if [ -z "$ANDROID_DEBUG_KEYSTORE_B64" ]; then
+            echo "::warning::ANDROID_DEBUG_KEYSTORE_B64 is not set: APK uses a random key, Google Drive sign-in will fail"
+            exit 0
+          fi
+          mkdir -p ~/.android
+          echo "$ANDROID_DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey \
+            | grep -E "Alias name|SHA1"
+
       - name: Build Debug APK
         working-directory: android
         run: |
@@ -197,6 +231,9 @@ jobs:
             assets/public/build-version.txt > /tmp/apk-version.txt
 
           cmp dist/build-version.txt /tmp/apk-version.txt
+
+          echo "APK signing certificate (must match the SHA-1 in Google Cloud):"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$APK" | grep -E "SHA-1|DN"
 
           echo "APK contains commit:"
           cat /tmp/apk-version.txt
