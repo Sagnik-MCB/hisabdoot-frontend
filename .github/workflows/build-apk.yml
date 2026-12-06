@@ -200,16 +200,38 @@ jobs:
           ANDROID_DEBUG_KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
         run: |
           # Google sign-in checks the APK's signing certificate (SHA-1). Every runner makes a
-          # new random debug key, so the same key is restored here from a repo secret.
+          # new random debug key, so the same key is restored here from a repo secret and
+          # build.gradle is pointed at it directly (Gradle does not always read ~/.android).
           # Debug keystore convention: alias androiddebugkey, passwords "android".
           if [ -z "$ANDROID_DEBUG_KEYSTORE_B64" ]; then
             echo "::warning::ANDROID_DEBUG_KEYSTORE_B64 is not set: APK uses a random key, Google Drive sign-in will fail"
             exit 0
           fi
-          mkdir -p ~/.android
-          echo "$ANDROID_DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
-          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey \
-            | grep -E "Alias name|SHA1"
+          KS="$RUNNER_TEMP/hisabdoot-debug.keystore"
+          echo "$ANDROID_DEBUG_KEYSTORE_B64" | base64 -d > "$KS"
+          SHA1=$(keytool -list -v -keystore "$KS" -storepass android -alias androiddebugkey \
+            | sed -n 's/.*SHA1: *//p' | tr -d ':' | tr 'A-F' 'a-f')
+          test -n "$SHA1"
+          echo "Signing key SHA-1: $SHA1"
+          echo "EXPECTED_SHA1=$SHA1" >> "$GITHUB_ENV"
+          KS="$KS" node -e '
+            const fs = require("fs");
+            const f = "android/app/build.gradle";
+            let g = fs.readFileSync(f, "utf8");
+            const block = `android {
+              signingConfigs {
+                  debug {
+                      storeFile file("${process.env.KS}")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }`;
+            if (!/^android \{/m.test(g)) { console.error("android { block not found"); process.exit(1); }
+            g = g.replace(/^android \{/m, block);
+            fs.writeFileSync(f, g);
+          '
+          grep -n -A7 "signingConfigs" android/app/build.gradle
 
       - name: Build Debug APK
         working-directory: android
@@ -234,6 +256,12 @@ jobs:
 
           echo "APK signing certificate (must match the SHA-1 in Google Cloud):"
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$APK" | grep -E "SHA-1|DN"
+          if [ -n "$EXPECTED_SHA1" ]; then
+            "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$APK" \
+              | grep -q "SHA-1 digest: $EXPECTED_SHA1" \
+              || { echo "ERROR: APK is not signed with the fixed key ($EXPECTED_SHA1)"; exit 1; }
+            echo "APK is signed with the fixed key"
+          fi
 
           echo "APK contains commit:"
           cat /tmp/apk-version.txt
