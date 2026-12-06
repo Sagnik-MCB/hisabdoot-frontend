@@ -14,6 +14,9 @@ import type {
   RecurringEntry,
   Contact,
   AppSettings,
+  DayStatus,
+  PendingDay,
+  ReminderSettings,
   ReportPeriod,
   ReportData,
 } from '../types';
@@ -350,11 +353,12 @@ export interface KeysOut { kdf_iter: number | null; salt_pw: string | null; wrap
 export interface UnlockOut { unlock_token: string; expires_in: number; }
 export type UnlockMethod = 'password' | 'pattern' | 'bio';
 
-const settingsOut = (s:Wire):SettingsWithSecurity => ({...s,app_lock:!!s.app_lock,finger:!!s.finger,face:!!s.face,has_password:!!s.has_password,has_pattern:!!s.has_pattern,has_recovery:s.has_recovery ?? true,bio_enabled:!!s.bio_enabled,has_keys:!!s.has_keys,onboarded:s.onboarded!==false,reminder:{enabled:s.rem_count>0,time:s.rem_start,days:[0,1,2,3,4,5,6]},security:{lock_enabled:!!s.app_lock,pattern_set:!!s.has_pattern,lock_timeout_minutes:1,recovery_key_set:!!s.has_recovery},last_choice:s.last_choice ?? {},last_choice_account_id:s.last_choice?.acc??null,last_choice_category_id:s.last_choice?.cat??null} as SettingsWithSecurity);
+const settingsOut = (s:Wire):SettingsWithSecurity => ({...s,app_lock:!!s.app_lock,finger:!!s.finger,face:!!s.face,has_password:!!s.has_password,has_pattern:!!s.has_pattern,has_recovery:s.has_recovery ?? true,bio_enabled:!!s.bio_enabled,has_keys:!!s.has_keys,onboarded:s.onboarded!==false,reminder:{count:s.rem_count??10,start:s.rem_start??'21:00',gap:s.rem_gap??15,morning:s.rem_morning??'09:00',tone:s.rem_tone??'',tone_name:s.rem_tone_name??'Default alarm'},days:s.days??{},security:{lock_enabled:!!s.app_lock,pattern_set:!!s.has_pattern,lock_timeout_minutes:1,recovery_key_set:!!s.has_recovery},last_choice:s.last_choice ?? {},last_choice_account_id:s.last_choice?.acc??null,last_choice_category_id:s.last_choice?.cat??null} as SettingsWithSecurity);
 export const settings = {
   get: async () => settingsOut(await get<Wire>('/settings')),
   setTheme: (theme:AppSettings['theme']) => patch('/settings/theme?'+new URLSearchParams({theme})),
-  updateReminders: (d:AppSettings['reminder']) => patch('/settings/reminders',{rem_count:d.enabled?1:0,rem_start:d.time}),
+  /** HIS-51/52/57/60: 422 min_reminders below 10. */
+  updateReminders: (d:ReminderSettings) => patch('/settings/reminders',{rem_count:d.count,rem_start:d.start,rem_gap:d.gap,rem_morning:d.morning,rem_tone:d.tone,rem_tone_name:d.tone_name}),
   /** PATCH /settings/security — unlock required (HD-10). */
   updateSecurity: (d:{app_lock?:boolean;finger?:boolean;face?:boolean}) => patch<Wire>('/settings/security',d),
   /** Unlock with password / pattern (digits 1–9) / bio secret → unlock token. */
@@ -370,7 +374,9 @@ export const settings = {
   putKeys: (k:KeyBundle|KeysPut) => put<void>('/settings/keys',k),
   bioEnable: (secret:string) => post<void>('/settings/bio',{secret}),
   bioDisable: () => del('/settings/bio'),
-  updateDays: (d:{work_days:number[]}) => patch('/settings/days',d),
+  /** HIS-54/57/58: "none" on a day with visible entries is stored as "done". */
+  updateDays: (d:Record<string,DayStatus>) => patch<Record<string,DayStatus>>('/settings/days',d),
+  pendingDays: () => get<PendingDay[]>('/settings/pending-days'),
 /** HIS-24: remember the last account and, per entry type, the last category (keys acc, cat_expense, cat_income). */
   updateLastChoice: (d:Record<string,string>) => patch('/settings/last-choice',d),
 };

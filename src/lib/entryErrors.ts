@@ -18,6 +18,8 @@ const MESSAGES: Record<string, string> = {
   already_exists: 'This entry is already back.',
   not_found: 'This entry no longer exists.',
   validation_error: 'Check the highlighted fields.',
+  // Sprint 6 (HIS-51)
+  min_reminders: 'At least 10 reminders are needed each day.',
   // Sprint 3 (HIS-29..HIS-36)
   future_month: 'A plan can be made for this month or an earlier one only.',
   plan_exists: 'This month already has a plan.',

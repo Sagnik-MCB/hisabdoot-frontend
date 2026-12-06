@@ -23,6 +23,7 @@ import RegisterScreen from './pages/Auth/RegisterScreen';
 import LockScreen from './pages/LockScreen';
 import Onboarding from './pages/Onboarding';
 import { useAutoLock } from './components/security/useAutoLock';
+import { useReminderSync } from './components/reminders/useReminderSync';
 
 // More sub-screens
 import AccountsScreen from './pages/More/AccountsScreen';
@@ -68,12 +69,13 @@ function GlobalSheet() {
   if (!sheet) return null;
 
   if (sheet.type === 'add-transaction') {
-    const data = sheet.data as { defaultType?: 'expense' | 'income' | 'transfer' } | undefined;
+    const data = sheet.data as { defaultType?: 'expense' | 'income' | 'transfer'; defaultDate?: string } | undefined;
     return (
       <AddTransactionSheet
         open
         onClose={closeSheet}
         defaultType={data?.defaultType ?? 'expense'}
+        defaultDate={data?.defaultDate}
       />
     );
   }
@@ -123,6 +125,9 @@ function AppShell() {
   // HIS-42: daily encrypted Google Drive backup once the data key is unlocked
   const dek = useSecurityStore((s) => s.dek);
   useEffect(() => { if (dek && !appLocked) void autoBackup(dek); }, [dek, appLocked]);
+
+  // Sprint 6: keep the phone's day-end reminders in step with the server
+  useReminderSync(!appLocked);
 
   const planQuery = useQuery<MonthlyPlan | null>({
     queryKey: ['plan', mk],

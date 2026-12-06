@@ -1,0 +1,13 @@
+{
+  "name": "hisab-alarm",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HisabDoot day-end reminder alarms (Android, Sprint 6). Local Capacitor plugin.",
+  "license": "UNLICENSED",
+  "files": ["android/src/", "android/build.gradle"],
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  }
+}
