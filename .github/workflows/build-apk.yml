@@ -200,6 +200,11 @@ jobs:
             || { echo "ERROR: hisab-alarm plugin not synced"; exit 1; }
           echo "hisab-alarm plugin registered"
 
+          # Sprint 8: contact picker and WhatsApp share plugin
+          grep -q "dev.sagnikstudio.hisabshare.HisabSharePlugin" android/app/src/main/assets/capacitor.plugins.json \
+            || { echo "ERROR: hisab-share plugin not synced"; exit 1; }
+          echo "hisab-share plugin registered"
+
       - name: Fixed signing key (HIS-42)
         env:
           ANDROID_DEBUG_KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
@@ -247,7 +252,7 @@ jobs:
 
       - name: Reminder rules unit tests (Sprint 6)
         working-directory: android
-        run: ./gradlew :hisab-alarm:testDebugUnitTest
+        run: ./gradlew :hisab-alarm:testDebugUnitTest :hisab-share:testDebugUnitTest
 
       - name: Verify APK
         run: |

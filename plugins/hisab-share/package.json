@@ -1,0 +1,13 @@
+{
+  "name": "hisab-share",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HisabDoot contact picker and WhatsApp file share (Android, Sprint 8). Local Capacitor plugin.",
+  "license": "UNLICENSED",
+  "files": ["android/src/", "android/build.gradle"],
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  }
+}

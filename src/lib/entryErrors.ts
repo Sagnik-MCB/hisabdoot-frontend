@@ -30,6 +30,9 @@ const MESSAGES: Record<string, string> = {
   // Sprint 4
   month_not_ended: 'A month can be closed only after it ends.',
   // Sprint 5
+  // Sprint 8 (HIS-73, HIS-76)
+  invalid_phone: 'Enter a WhatsApp number: 10 digits for India, or + and the country code.',
+  duplicate_contact: 'A contact with this number is already saved.',
   password_required: 'Enter your app password (or use your fingerprint) to do this. A pattern unlock only shows hidden items.',
 };
 

@@ -4,6 +4,8 @@ import Sheet from '../../components/ui/Sheet';
 import { contacts } from '../../lib/api';
 import { useUIStore } from '../../store';
 import { dFull } from '../../lib/format';
+import { phoneLabel } from '../../lib/phone';
+import { entryErrorMessage } from '../../lib/entryErrors';
 import type { Contact } from '../../types';
 
 interface ContactDetailSheetProps {
@@ -13,33 +15,30 @@ interface ContactDetailSheetProps {
   onEdit: (c: Contact) => void;
 }
 
-export default function ContactDetailSheet({
-  open,
-  onClose,
-  contact,
-  onEdit,
-}: ContactDetailSheetProps) {
+/** HIS-74 / HIS-77: one contact, its share history, edit and delete. */
+export default function ContactDetailSheet({ open, onClose, contact, onEdit }: ContactDetailSheetProps) {
   const qc = useQueryClient();
-  const { showToast } = useUIStore();
+  const { showToast, setSheet } = useUIStore();
   const [deleting, setDeleting] = useState(false);
 
   async function handleDelete() {
-    if (!confirm(`Delete contact "${contact.name}"?`)) return;
+    // Decision 06 Dec 2026: the share history goes with the contact.
+    if (!confirm(`Delete "${contact.name}"? Its share history will be deleted too.`)) return;
     setDeleting(true);
     try {
       await contacts.delete(contact.id);
-      qc.invalidateQueries({ queryKey: ['contacts'] });
+      void qc.invalidateQueries({ queryKey: ['contacts'] });
       showToast(`"${contact.name}" deleted.`);
       onClose();
     } catch (e: unknown) {
-      showToast(e instanceof Error ? e.message : 'Failed to delete.');
+      showToast(entryErrorMessage(e, 'Could not delete the contact.'));
     } finally {
       setDeleting(false);
     }
   }
 
   function handleShareReport() {
-    useUIStore.getState().setSheet({ type: 'whatsapp', data: { contactName: contact.name } });
+    setSheet({ type: 'whatsapp', data: { contactId: contact.id } });
     onClose();
   }
 
@@ -47,7 +46,7 @@ export default function ContactDetailSheet({
     <Sheet open={open} onClose={onClose} title={contact.name}>
       <div className="mid" style={{ textAlign: 'center', padding: '12px 0' }}>
         <span className="av" style={{ display: 'inline-flex', width: 56, height: 56, fontSize: 24, marginBottom: 6 }}>{contact.name.charAt(0)}</span>
-        {contact.phone && <p className="muted">{contact.phone}</p>}
+        <p className="muted">{phoneLabel(contact.phone)}</p>
       </div>
       <div className="acts">
         <button className="btn sm wa" onClick={handleShareReport}>Share report</button>
@@ -55,21 +54,23 @@ export default function ContactDetailSheet({
         <button className="btn sm danger ghost" onClick={handleDelete} disabled={deleting}>{deleting ? '…' : 'Delete'}</button>
       </div>
       <h3 style={{ padding: '12px 16px 4px', margin: 0 }}>Share history</h3>
-      {(!contact.history || contact.history.length === 0) ? (
-        <p className="none" style={{ margin: '0 16px' }}>No share history yet.</p>
+      {contact.history.length === 0 ? (
+        <p className="none" style={{ margin: '0 16px' }}>No report shared yet.</p>
       ) : (
         <div className="list">
           {contact.history.map((h) => (
             <div className="row" key={h.id} style={{ pointerEvents: 'none' }}>
               <span className="mid">
-                <b>Report shared</b>
-                <small>{dFull(h.date)}</small>
+                <b>{h.period}</b>
+                <small>{dFull(h.date)} · {h.pages} page{h.pages !== 1 ? 's' : ''}</small>
               </span>
-              <span className="chev" style={{ fontSize: 12 }}>{h.direction}</span>
+              {/* CT-06: WhatsApp does not report delivery */}
+              <span className="chip">Share started</span>
             </div>
           ))}
         </div>
       )}
+      <p className="muted" style={{ padding: '8px 16px' }}>"Share started" means WhatsApp was opened with the report. WhatsApp does not tell the app if it was sent.</p>
       <div style={{ height: 24 }} />
     </Sheet>
   );

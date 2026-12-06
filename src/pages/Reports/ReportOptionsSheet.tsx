@@ -74,7 +74,7 @@ export default function ReportOptionsSheet({ open, onClose, period }: ReportOpti
   async function share() {
     setBusy('share');
     try {
-      const r = await shareReport(period, options, `HisabDoot report · ${label}`);
+      const r = await shareReport(period, options, { caption: `HisabDoot report · ${label}` });
       if (r === 'downloaded') showToast('Report downloaded.');
     } catch (e) { showToast(entryErrorMessage(e, 'Could not make the report.')); }
     finally { setBusy(''); }

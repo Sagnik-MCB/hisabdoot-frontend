@@ -327,13 +327,16 @@ export const recurring = {
   delete: (id:string) => del(`/recurring/${id}`),
   postDue: (_id:string) => post('/recurring/post-due'),
 };
-const contactOut = (c:Wire):Contact => ({...c,avatar_color:'#086B55',history:c.history??[]} as Contact);
+const contactOut = (c:Wire):Contact => ({id:c.id,name:c.name,phone:c.phone,history:c.history??[]});
+/** Sprint 8 (HIS-72..HIS-77): contacts, matched by number; shares recorded as "started". */
 export const contacts = {
-  list: async (search?:string) => (await get<Wire[]>('/contacts')).map(contactOut).filter(c=>!search||c.name.toLowerCase().includes(search.toLowerCase())),
-  create: async (d:{name:string;phone?:string;avatar_color?:string}) => contactOut(await post<Wire>('/contacts',{name:d.name,phone:d.phone??''})),
-  update: async (id:string,d:Partial<Contact>) => contactOut(await put<Wire>(`/contacts/${id}`,d)),
+  list: async (search?:string) => (await get<Wire[]>('/contacts', search?.trim() ? {search:search.trim()} : undefined)).map(contactOut),
+  create: async (d:{name:string;phone:string}) => contactOut(await post<Wire>('/contacts',d)),
+  update: async (id:string,d:{name?:string;phone?:string}) => contactOut(await put<Wire>(`/contacts/${id}`,d)),
   delete: (id:string) => del(`/contacts/${id}`),
-  recordShare: (id:string,d:{period:string;pages?:number}) => post(`/contacts/${id}/share?`+new URLSearchParams({period:d.period,pages:String(d.pages??6)})),
+  /** Record a share as started; a picked or typed contact not yet listed is saved (no duplicates). */
+  shareTo: async (to:{contact_id:string}|{name:string;phone:string}, d:{period:string;pages:number}) =>
+    contactOut(await post<Wire>('/contacts/share',{...to,...d})),
 };
 /** Security flags from GET /settings (Sprint 1 contract). */
 export interface SecurityFlags {

@@ -249,29 +249,20 @@ export interface RecurringEntry {
 
 // ─── Contacts ───────────────────────────────────────────────────────────────
 
+/** Sprint 8 (CT-06): one report share. WhatsApp reports no delivery, so it is always "started". */
 export interface ShareHistory {
   id: string;
-  contact_id: string;
-  amount_paise: number;
-  direction: 'lent' | 'borrowed';
-  date: string;
-  note: string | null;
-  transaction_id: string | null;
-  settled_at: string | null;
-  created_at: string;
+  date: string;      // YYYY-MM-DD
+  period: string;    // report label, e.g. "Dec 2026"
+  pages: number;
+  status: 'started';
 }
 
 export interface Contact {
   id: string;
   name: string;
-  phone: string | null;
-  avatar_color: string;
-  total_lent_paise: number;
-  total_borrowed_paise: number;
-  net_paise: number; // positive = they owe you, negative = you owe them
-  history: ShareHistory[];
-  created_at: string;
-  updated_at: string;
+  phone: string;     // +<digits>, e.g. +919876543210
+  history: ShareHistory[];   // newest first
 }
 
 // ─── Settings ───────────────────────────────────────────────────────────────
