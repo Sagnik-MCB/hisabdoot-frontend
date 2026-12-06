@@ -277,9 +277,20 @@ export interface Contact {
 // ─── Settings ───────────────────────────────────────────────────────────────
 
 export interface ReminderSettings {
-  enabled: boolean;
-  time: string; // "HH:MM"
-  days: number[]; // 0=Sun..6=Sat
+  /** Sprint 6 (HIS-50..60): day-end reminders, 10 or more, every `gap` minutes from `start`. */
+  count: number;
+  start: string; // "HH:MM"
+  gap: number; // minutes
+  morning: string; // "HH:MM", reminder after a Pending day (HIS-57)
+  tone: string; // phone tone URI; "" = default alarm (HIS-60)
+  tone_name: string;
+}
+
+export type DayStatus = 'done' | 'none' | 'pending';
+
+export interface PendingDay {
+  date: string;
+  count: number; // visible entries on that date
 }
 
 export interface SecuritySettings {
@@ -294,6 +305,8 @@ export interface AppSettings {
   theme: 'light' | 'dark' | 'system';
   currency: string;
   reminder: ReminderSettings;
+  /** Day states (HIS-54/57/58): done, none (no transactions) or pending. */
+  days: Record<string, DayStatus>;
   security: SecuritySettings;
   onboarded: boolean;
   last_choice: Record<string, string>;

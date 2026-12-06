@@ -1,48 +1,36 @@
-import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useUIStore } from '../../store';
-import { dFull, addDays, today } from '../../lib/format';
+import { dFull } from '../../lib/format';
+import { settings } from '../../lib/api';
+import { alarm } from '../../lib/alarm';
+import { entryErrorMessage } from '../../lib/entryErrors';
+import type { PendingDay } from '../../types';
 
-interface PendingDay {
-  date: string;
-  entryCount: number;
-  confirmed: boolean;
-  skipped: boolean;
-}
-
-function buildPendingDays(): PendingDay[] {
-  const days: PendingDay[] = [];
-  const t = today();
-  for (let i = 7; i >= 1; i--) {
-    const date = addDays(t, -i);
-    days.push({
-      date,
-      entryCount: Math.floor(Math.random() * 5),
-      confirmed: false,
-      skipped: false,
-    });
-  }
-  return days;
-}
-
+/**
+ * HIS-58: days whose reminders were all ignored stay here until their entries are confirmed
+ * or the day is marked as having none. Decision 06 Dec 2026: a day that has entries cannot
+ * be marked "no transactions"; it is completed instead (nothing is deleted).
+ */
 export default function PendingDaysScreen() {
-  const { setSub, showToast } = useUIStore();
-  const [days, setDays] = useState<PendingDay[]>(buildPendingDays);
+  const { setSub, showToast, setSheet } = useUIStore();
+  const qc = useQueryClient();
+  const { data: days = [], isLoading, error } = useQuery<PendingDay[]>({
+    queryKey: ['pending-days'],
+    queryFn: () => settings.pendingDays(),
+  });
 
-  function confirmDay(date: string) {
-    setDays((prev) =>
-      prev.map((d) => (d.date === date ? { ...d, confirmed: true } : d))
-    );
-    showToast('Day confirmed.');
-  }
-
-  function skipDay(date: string) {
-    setDays((prev) =>
-      prev.map((d) => (d.date === date ? { ...d, skipped: true } : d))
-    );
-    showToast('Day marked with no transactions.');
-  }
-
-  const pendingDays = days.filter((d) => !d.confirmed && !d.skipped);
+  const mark = useMutation({
+    mutationFn: async ({ date, kind }: { date: string; kind: 'done' | 'none' }) => {
+      await settings.updateDays({ [date]: kind });
+      await alarm.confirmDay(date, kind);     // no morning reminder for it any more
+    },
+    onSuccess: (_d, v) => {
+      void qc.invalidateQueries({ queryKey: ['pending-days'] });
+      void qc.invalidateQueries({ queryKey: ['settings'] });
+      showToast(v.kind === 'none' ? `${dFull(v.date)}: no transactions` : `${dFull(v.date)} completed`);
+    },
+    onError: (e) => showToast(entryErrorMessage(e, 'Could not update the day.')),
+  });
 
   return (
     <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '14px 16px 28px' }}>
@@ -51,32 +39,38 @@ export default function PendingDaysScreen() {
         <h2 style={{ flex: 1, fontSize: 20, fontWeight: 800, margin: 0 }}>Pending days</h2>
       </div>
 
-      {pendingDays.length === 0 && (
-        <p className="none">All days confirmed! You're up to date.</p>
+      <p className="muted">A day becomes Pending when all its day-end reminders are ignored.</p>
+
+      {isLoading && <p className="muted">Loading…</p>}
+      {error && <p className="err">{entryErrorMessage(error, 'Could not load pending days.')}</p>}
+      {!isLoading && !error && days.length === 0 && (
+        <p className="none">No pending days. You're up to date.</p>
       )}
 
       <div className="list gap">
         {days.map((day) => (
-          <div className="card" key={day.date} style={{ opacity: day.confirmed || day.skipped ? 0.6 : 1 }}>
+          <div className="card" key={day.date}>
             <div className="sh">
               <span>
                 <b>{dFull(day.date)}</b>
-                <small>{day.entryCount > 0 ? `${day.entryCount} entr${day.entryCount !== 1 ? 'ies' : 'y'} recorded` : 'No entries recorded'}</small>
+                <small>{day.count > 0 ? `${day.count} entr${day.count === 1 ? 'y' : 'ies'} recorded` : 'No entries recorded'}</small>
               </span>
-              {day.confirmed && <span className="chip on">Confirmed</span>}
-              {day.skipped && <span className="chip">No transactions</span>}
+              <span className="chip">Pending</span>
             </div>
-            {!day.confirmed && !day.skipped && (
-              <div className="acts">
-                {day.entryCount > 0 && (
-                  <button className="btn sm ghost" onClick={() => useUIStore.getState().setSheet({ type: 'add-transaction', data: { defaultType: 'expense' } })}>Add entry</button>
-                )}
-                <button className="btn sm" onClick={() => confirmDay(day.date)}>Confirm done</button>
-                {day.entryCount === 0 && (
-                  <button className="btn sm ghost" onClick={() => skipDay(day.date)}>No transactions</button>
-                )}
-              </div>
-            )}
+            <div className="acts">
+              <button className="btn sm ghost"
+                onClick={() => setSheet({ type: 'add-transaction', data: { defaultType: 'expense', defaultDate: day.date } })}>
+                Add entry
+              </button>
+              <button className="btn sm" disabled={mark.isPending} onClick={() => mark.mutate({ date: day.date, kind: 'done' })}>
+                Entries are complete
+              </button>
+              {day.count === 0 && (
+                <button className="btn sm ghost" disabled={mark.isPending} onClick={() => mark.mutate({ date: day.date, kind: 'none' })}>
+                  No transactions
+                </button>
+              )}
+            </div>
           </div>
         ))}
       </div>

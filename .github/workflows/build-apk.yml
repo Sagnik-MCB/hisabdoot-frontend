@@ -195,6 +195,11 @@ jobs:
 
           echo "Latest frontend assets synced successfully"
 
+          # Sprint 6: the local reminder plugin must be registered with the app
+          grep -q "dev.sagnikstudio.hisabalarm.HisabAlarmPlugin" android/app/src/main/assets/capacitor.plugins.json \
+            || { echo "ERROR: hisab-alarm plugin not synced"; exit 1; }
+          echo "hisab-alarm plugin registered"
+
       - name: Fixed signing key (HIS-42)
         env:
           ANDROID_DEBUG_KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
@@ -239,6 +244,10 @@ jobs:
           chmod +x gradlew
 
           ./gradlew clean assembleDebug --no-build-cache
+
+      - name: Reminder rules unit tests (Sprint 6)
+        working-directory: android
+        run: ./gradlew :hisab-alarm:testDebugUnitTest
 
       - name: Verify APK
         run: |

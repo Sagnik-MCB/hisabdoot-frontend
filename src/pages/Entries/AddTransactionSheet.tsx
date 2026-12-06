@@ -39,9 +39,9 @@ const nowTime = () => {
   return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 };
 
-function defaultForm(type: TxType): FormState {
+function defaultForm(type: TxType, date?: string): FormState {
   return {
-    type, expr: '', date: today(), time: nowTime(), categoryId: '', subcategoryId: '',
+    type, expr: '', date: date && date <= today() ? date : today(), time: nowTime(), categoryId: '', subcategoryId: '',
     accountId: '', toAccountId: '', planItemId: '', note: '', tags: '', isHidden: false, isOneOff: false,
   };
 }
@@ -128,15 +128,17 @@ interface AddTransactionSheetProps {
   onClose: () => void;
   txId?: string; // if editing
   defaultType?: TxType;
+  /** HIS-58: a backdated entry for a Pending day. */
+  defaultDate?: string;
 }
 
-export default function AddTransactionSheet({ open, onClose, txId, defaultType = 'expense' }: AddTransactionSheetProps) {
+export default function AddTransactionSheet({ open, onClose, txId, defaultType = 'expense', defaultDate }: AddTransactionSheetProps) {
   const isEdit = !!txId;
   const qc = useQueryClient();
   const { showToast, setSheet } = useUIStore();
   const todayDate = today();
 
-  const [form, setForm] = useState<FormState>(() => defaultForm(defaultType));
+  const [form, setForm] = useState<FormState>(() => defaultForm(defaultType, defaultDate));
   const [submitted, setSubmitted] = useState(false);
   const [draftReady, setDraftReady] = useState(false);
   const [draftRestored, setDraftRestored] = useState(false);
@@ -149,7 +151,7 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
       return;
     }
     let cancelled = false;
-    setForm(defaultForm(defaultType));
+    setForm(defaultForm(defaultType, defaultDate));
     setSubmitted(false);
     setDraftRestored(false);
     setDraftReady(false);
@@ -157,13 +159,13 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
     loadDraft().then((draft) => {
       if (cancelled) return;
       if (draft) {
-        setForm({ ...defaultForm(defaultType), ...draft, date: draft.date && draft.date <= today() ? draft.date : today() });
+        setForm({ ...defaultForm(defaultType, defaultDate), ...draft, date: defaultDate && defaultDate <= today() ? defaultDate : draft.date && draft.date <= today() ? draft.date : today() });
         setDraftRestored(true);
       }
       setDraftReady(true);
     });
     return () => { cancelled = true; };
-  }, [open, isEdit, defaultType]);
+  }, [open, isEdit, defaultType, defaultDate]);
 
   // Autosave the in-progress new entry
   useEffect(() => {
@@ -174,7 +176,7 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
 
   const discardDraft = () => {
     void clearDraft();
-    setForm(defaultForm(defaultType));
+    setForm(defaultForm(defaultType, defaultDate));
     defaultsApplied.current = false;
     setDraftRestored(false);
     setSubmitted(false);
