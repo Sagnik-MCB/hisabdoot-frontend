@@ -287,6 +287,9 @@ function ExistingPlan({
   const accountsMoney = moneyQuery.data;
   const moneyDiffers = !plan.is_closed && accountsMoney !== undefined && accountsMoney !== plan.income_paise;
 
+  // Decision 07 Dec 2026: money in hand can be edited to any amount, applied at once
+  const [editMoney, setEditMoney] = useState(false);
+  const [moneyText, setMoneyText] = useState('');
   const updateInHandMut = useMutation({
     mutationFn: async (paise: number) => {
       const updated = await plansApi.update(mk, { income_paise: paise });
@@ -312,10 +315,32 @@ function ExistingPlan({
 
         {/* Summary card */}
         <div className="card">
-          <div className="kv">
-            <span>Money in hand</span>
-            <b>{fmt(plan.income_paise)}</b>
-          </div>
+          {editMoney ? (
+            <div className="money-edit">
+              <label className="f" htmlFor="mih-edit">Money in hand (₹)
+                <input id="mih-edit" type="number" inputMode="decimal" min="0" step="0.01" autoFocus
+                  value={moneyText} onChange={(e) => setMoneyText(e.target.value)} />
+              </label>
+              <div className="row-btns">
+                <button className="btn sm ghost" onClick={() => setEditMoney(false)} disabled={updateInHandMut.isPending}>Cancel</button>
+                <button className="btn sm" disabled={updateInHandMut.isPending || !/^\s*\d*(\.\d*)?\s*$/.test(moneyText) || !moneyText.trim()}
+                  onClick={() => updateInHandMut.mutate(rupeeInputToPaise(moneyText), { onSuccess: () => setEditMoney(false) })}>
+                  {updateInHandMut.isPending ? 'Saving…' : 'Save'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="kv">
+              <span>Money in hand</span>
+              <span className="kv-end">
+                <b>{fmt(plan.income_paise)}</b>
+                {!plan.is_closed && (
+                  <button className="link" aria-label="Edit money in hand"
+                    onClick={() => { setMoneyText(paiseToRupeeStr(plan.income_paise)); setEditMoney(true); }}>Edit</button>
+                )}
+              </span>
+            </div>
+          )}
           {moneyDiffers && accountsMoney !== undefined && (
             <div className="note">
               Your accounts now show {fmt(accountsMoney)} on 1 {mLabel(mk)}.{' '}

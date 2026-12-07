@@ -225,7 +225,7 @@ export const SLIDES: Slide[] = [
   {
     id: 'hidden', title: '12. Private (hidden) entries',
     body: [
-      'Hidden entries and items are not counted in saving, balances or reports, and their notes and photos are encrypted on your phone.',
+      'While hidden, entries and items are not counted anywhere; shown with the lock button, every figure counts them. Their notes and photos are encrypted on your phone.',
       'Tap 🔒 at the top to show them for 1 minute (the countdown shows next to it); tap again to hide them. This never locks the app.',
     ],
     visual: (
