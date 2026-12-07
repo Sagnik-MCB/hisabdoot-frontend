@@ -31,7 +31,7 @@ export const FAQ: FaqSection[] = [
   {
     id: 'plan', title: 'Monthly plan and estimates', icon: '🗓️', items: [
       { id: 'mih', q: 'What is "money in hand"?', a: [
-        'The money you hold at the start of the month across all accounts (cash, bank, UPI, wallet...). In More → Accounts (or on Plan) tap "Use … as money in hand" to take your accounts\' total on the 1st. The estimated saving, forecast and every figure that depends on it update at once.',
+        'The money you hold at the start of the month across all accounts (cash, bank, UPI, wallet...). In More → Accounts (or on Plan) tap "Use … as money in hand" to take your accounts\' total on the 1st, or tap Edit next to Money in hand on Plan to type any amount. The estimated saving, forecast and every figure that depends on it update at once.',
       ] },
       { id: 'estimate', q: 'What is an estimate item?', a: [
         'One line of your plan, such as Rent ₹10,000 or Food ₹6,000. Each expense you add is linked to an item, so the app knows how much of that estimate is used.',
@@ -158,7 +158,7 @@ export const FAQ: FaqSection[] = [
   {
     id: 'accounts', title: 'Accounts and balances', icon: '🏦', items: [
       { id: 'balance', q: 'How is an account balance worked out?', a: [
-        'Opening balance + income − expenses ± transfers on that account. Hidden entries are not counted in any balance.',
+        'Opening balance + income − expenses ± transfers on that account. Hidden entries are not counted in any balance while hidden; while you show them (lock button) they are.',
       ] },
       { id: 'mismatch', q: 'My balance does not match my bank. Why?', a: [
         'Usually an entry is missing or has the wrong account, or a day is still pending. Check Entries for that account, or adjust the opening balance in More → Accounts.',
@@ -190,7 +190,7 @@ export const FAQ: FaqSection[] = [
   {
     id: 'privacy', title: 'Hidden entries, lock and security', icon: '🔒', items: [
       { id: 'hidden', q: 'What is a hidden entry or hidden item?', a: [
-        'Something private you still want to record. Hidden entries and items are not counted in your estimated saving, balances, reports or any total, and they only show while unlocked. Their notes and photos are encrypted on your phone before they are sent.',
+        'Something private you still want to record. While hidden, entries and items are not counted in your estimated saving, balances, reports or any total. Tap the lock button to show them for 1 minute: then they show and every figure counts them, as if they were never hidden. Their notes and photos are encrypted on your phone before they are sent.',
       ] },
       { id: 'unlock', q: 'How do I see hidden entries?', a: [
         'Tap the lock at the top and enter your password, pattern or fingerprint. They show for 1 minute (the countdown is next to the lock) and hide again after that, or when you tap the lock again. The lock button only shows or hides hidden entries; it never locks the app.',
