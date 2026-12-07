@@ -31,7 +31,7 @@ export const FAQ: FaqSection[] = [
   {
     id: 'plan', title: 'Monthly plan and estimates', icon: '🗓️', items: [
       { id: 'mih', q: 'What is "money in hand"?', a: [
-        'The money you hold at the start of the month across all accounts (cash, bank, UPI, wallet...). In More → Accounts (or on Plan) tap "Use … as money in hand" to take your accounts\' total on the 1st, or tap Edit next to Money in hand on Plan to type any amount. The estimated saving, forecast and every figure that depends on it update at once.',
+        'The money you hold at the start of the month across all accounts (cash, bank, UPI, wallet...). In More → Accounts (or on Plan) tap "Use … as money in hand" to take your accounts\' total on the 1st. The estimated saving, forecast and every figure that depends on it update at once.',
       ] },
       { id: 'estimate', q: 'What is an estimate item?', a: [
         'One line of your plan, such as Rent ₹10,000 or Food ₹6,000. Each expense you add is linked to an item, so the app knows how much of that estimate is used.',

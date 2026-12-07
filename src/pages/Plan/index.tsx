@@ -334,10 +334,12 @@ function ExistingPlan({
               <span>Money in hand</span>
               <span className="kv-end">
                 <b>{fmt(plan.income_paise)}</b>
+                {/* Edit money in hand: turned off for now (07 Dec 2026); remove the comment to bring it back
                 {!plan.is_closed && (
                   <button className="link" aria-label="Edit money in hand"
                     onClick={() => { setMoneyText(paiseToRupeeStr(plan.income_paise)); setEditMoney(true); }}>Edit</button>
                 )}
+                */}
               </span>
             </div>
           )}
