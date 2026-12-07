@@ -183,7 +183,7 @@ export const FAQ: FaqSection[] = [
         'Tap Share on WhatsApp on Reports and pick a saved contact, a phone contact or type a number: WhatsApp opens that chat with the report attached. If the number is not on WhatsApp, WhatsApp\'s own chat list opens instead, so you never end up in SMS. Report options let you choose pages and leave out amounts or notes; preview the file (full screen too) before sending. The file stays under 5 MB.',
       ] },
       { id: 'rate', q: 'What is the savings rate?', a: [
-        'Savings rate = (income − expenses) ÷ income for the period, as a percentage.',
+        'Savings rate = (income − expenses) ÷ income, as a percentage. On Reports, income is the money in hand from that month\'s plan, and Balance = that income − expenses.',
       ] },
     ],
   },
