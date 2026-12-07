@@ -253,7 +253,7 @@ export const SLIDES: Slide[] = [
   {
     id: 'reports', title: '14. Reports',
     body: [
-      'Pick a day, week, month, financial year or custom period. See money in hand, expense, balance and savings rate, then graphs by category, account, day and month.',
+      'Pick a day, week, month, financial year or custom period. See income (your plan\'s money in hand), expense, balance and savings rate, then graphs by category, account, day and month.',
       'Tap any bar, slice or calendar day to see its entries. Filter by category, account or tag. The calendar, top spends, last year\'s comparison and unusual spending are at the bottom.',
     ],
     visual: (

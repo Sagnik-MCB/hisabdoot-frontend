@@ -168,7 +168,7 @@ export const FAQ: FaqSection[] = [
   {
     id: 'reports', title: 'Reports and sharing', icon: '📈', items: [
       { id: 'reports', q: 'What is in Reports?', a: [
-        'Money in hand at the start of the period, expense, balance and savings rate, spending by category and account, daily and monthly trends, a calendar of spending (for up to 2 months), top spends, a comparison with the same period last year, and unusual spending.',
+        'Income (the money in hand from that month\'s plan), expense, balance and savings rate, spending by category and account, daily and monthly trends, a calendar of spending (for up to 2 months), top spends, a comparison with the same period last year, and unusual spending.',
       ] },
       { id: 'drill', q: 'Can I see the entries behind a graph?', a: [
         'Yes. Tap a bar, slice, point or calendar day: Entries opens with exactly those entries. "Back to report" returns you.',

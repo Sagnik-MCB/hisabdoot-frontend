@@ -295,8 +295,6 @@ export interface ReportData {
   from: string;
   to: string;
   total_income_paise: number;
-  /** Money in hand when the period starts (null while a category or tag filter is on). */
-  mih?: number | null;
   total_expense_paise: number;
   net_paise: number;
   by_category: ChartRow[];
