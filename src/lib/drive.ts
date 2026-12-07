@@ -14,6 +14,7 @@ import { GoogleAuth } from '@codetrix-studio/capacitor-google-auth';
 import { backup } from './api';
 import { encryptBackup, decryptBackup } from './crypto';
 import { today } from './format';
+import { allowAway } from '../store/security';
 
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 export const FOLDER_NAME = 'Hisabdoot backups';
@@ -80,7 +81,7 @@ async function token(): Promise<string> {
   try {
     return (await GoogleAuth.refresh()).accessToken;
   } catch {
-    const u = await GoogleAuth.signIn();   // the signed-in account is gone: ask again
+    allowAway(); const u = await GoogleAuth.signIn();   // the signed-in account is gone: ask again
     await setP(K.email, u.email);
     return u.authentication.accessToken;
   }
@@ -88,7 +89,7 @@ async function token(): Promise<string> {
 
 export async function connectDrive(): Promise<string> {
   await init();
-  const u = await GoogleAuth.signIn();
+  allowAway(); const u = await GoogleAuth.signIn();
   await setP(K.email, u.email);
   await setP(K.folder, null);
   return u.email;

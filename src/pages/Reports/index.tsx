@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { accounts, categories, reports, transactions } from '../../lib/api';
+import { accounts, categories, plans, reports, transactions } from '../../lib/api';
 import { dFull, fmt, mkOf, addMonth, today } from '../../lib/format';
 import { ordered, periodDates, periodLabel, type PeriodKind, type PeriodState } from '../../lib/reportPeriod';
 import { useUIStore } from '../../store';
-import type { Account, Category, ReportData } from '../../types';
+import type { Account, Category, MonthlyPlan, ReportData } from '../../types';
 import BarChart from '../../components/charts/BarChart';
 import DonutChart from '../../components/charts/DonutChart';
 import LineChart from '../../components/charts/LineChart';
@@ -168,6 +168,13 @@ export default function Reports() {
   });
 
   // HIS-94: lists for the filter row
+  // Income card = the money in hand on the Plan screen for the report's month
+  const planMk = mkOf(period.to || period.date);
+  const planQ = useQuery<MonthlyPlan | null>({
+    queryKey: ['plan', planMk],
+    queryFn: async () => { try { return await plans.get(planMk); } catch { return null; } },
+  });
+  const planMoney = planQ.data ? planQ.data.income_paise : null;
   const catsQ = useQuery<Category[]>({ queryKey: ['categories'], queryFn: () => categories.list(), staleTime: 5 * 60_000 });
   const accsQ = useQuery<Account[]>({ queryKey: ['accounts'], queryFn: () => accounts.list(), staleTime: 5 * 60_000 });
   const tagsQ = useQuery<string[]>({ queryKey: ['tags'], queryFn: () => transactions.tags(), staleTime: 60_000 });
@@ -306,7 +313,8 @@ export default function Reports() {
           <>
             {/* Summary cards */}
             <div className="duo">
-              <StatCard label="Income" value={fmt(totalIncome)} cls="pos" />
+              {/* Decision 07 Dec 2026: Income shows the Plan screen's money in hand for the month */}
+              <StatCard label="Income" value={fmt(planMoney ?? totalIncome)} cls="pos" />
               <StatCard label="Expense" value={fmt(totalExpense)} />
               {!omitted && (
                 <>

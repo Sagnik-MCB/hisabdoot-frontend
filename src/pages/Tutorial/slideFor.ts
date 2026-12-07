@@ -1,7 +1,7 @@
 import type { TabName } from '../../store';
 
 /** Slide ids in order (kept apart from the slide pictures so the ? button stays light). */
-export const SLIDE_IDS = ['welcome', 'plan', 'kinds', 'entry', 'limit', 'status', 'saving', 'days', 'hidden', 'reports', 'help'] as const;
+export const SLIDE_IDS = ['welcome', 'accounts', 'plan', 'kinds', 'home', 'entry', 'entries', 'limit', 'status', 'saving', 'close', 'days', 'hidden', 'security', 'reports', 'share', 'categories', 'backup', 'help'] as const;
 
 const at = (id: string) => Math.max(0, SLIDE_IDS.indexOf(id as typeof SLIDE_IDS[number]));
 
@@ -9,9 +9,10 @@ const at = (id: string) => Math.max(0, SLIDE_IDS.indexOf(id as typeof SLIDE_IDS[
 export function slideFor(tab: TabName, sub: string | null): number {
   const bySub: Record<string, string> = {
     'saving-approvals': 'saving', alerts: 'status', 'pending-days': 'days', reminders: 'days',
-    security: 'hidden', backup: 'help', recurring: 'entry', accounts: 'plan', categories: 'entry',
+    security: 'security', backup: 'backup', appearance: 'backup', accounts: 'accounts',
+    categories: 'categories', contacts: 'share', help: 'help', about: 'welcome',
   };
   if (sub && bySub[sub]) return at(bySub[sub]);
-  const byTab: Record<TabName, string> = { home: 'welcome', plan: 'plan', entries: 'entry', reports: 'reports', more: 'welcome' };
+  const byTab: Record<TabName, string> = { home: 'home', plan: 'plan', entries: 'entries', reports: 'reports', more: 'accounts' };
   return at(byTab[tab]);
 }

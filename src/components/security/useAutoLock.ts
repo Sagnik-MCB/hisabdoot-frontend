@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { useSecurityStore, lockNow, IDLE_LOCK_MS } from '../../store/security';
+import { useSecurityStore, lockNow, IDLE_LOCK_MS, isAwayAllowed, endAway } from '../../store/security';
 import { useUIStore } from '../../store';
 
 /**
@@ -26,16 +26,23 @@ export function useAutoLock(appLock: boolean) {
     };
 
     const tick = setInterval(() => {
-      if (!shouldLock()) return;
+      if (!shouldLock() || isAwayAllowed()) return;
       if (Date.now() - useSecurityStore.getState().lastActivity >= IDLE_LOCK_MS) lockNow(appLock);
     }, 1000);
 
-    const onVis = () => { if (document.visibilityState === 'hidden' && shouldLock()) lockNow(appLock); };
+    // A short task outside the app (contact picker, camera, WhatsApp) does not lock it.
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') { if (shouldLock() && !isAwayAllowed()) lockNow(appLock); }
+      else setTimeout(endAway, 1500);
+    };
     document.addEventListener('visibilitychange', onVis);
 
     let removeNative: (() => void) | undefined;
     if (Capacitor.isNativePlatform()) {
-      const h = CapApp.addListener('appStateChange', ({ isActive }) => { if (!isActive && shouldLock()) lockNow(appLock); });
+      const h = CapApp.addListener('appStateChange', ({ isActive }) => {
+        if (!isActive) { if (shouldLock() && !isAwayAllowed()) lockNow(appLock); }
+        else setTimeout(endAway, 1500);
+      });
       removeNative = () => { void h.then((x) => x.remove()); };
     }
 

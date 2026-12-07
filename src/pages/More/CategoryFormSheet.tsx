@@ -117,9 +117,9 @@ export default function CategoryFormSheet({ open, onClose, category, subcategory
     : isEdit ? 'Edit category' : 'New category';
 
   return (
-    <Sheet open={open} onClose={onClose} title={title} noPad>
+    <Sheet open={open} onClose={onClose} title={title}>
       {!isSub && !isEdit && (
-        <div className="seg" style={{ margin: '12px 16px 0' }} role="group" aria-label="Type">
+        <div className="seg" style={{ margin: '12px 0 0' }} role="group" aria-label="Type">
           {(['expense', 'income'] as const).map((k) => (
             <button key={k} type="button" className={kind === k ? 'on' : ''} aria-pressed={kind === k}
               onClick={() => setKind(k)} style={{ textTransform: 'capitalize' }}>{k}</button>
@@ -130,8 +130,8 @@ export default function CategoryFormSheet({ open, onClose, category, subcategory
         <input id="cfn" type="text" value={name} maxLength={NAME_MAX} onChange={(e) => setName(e.target.value)} autoFocus
           placeholder={isSub ? 'e.g. Lunch' : 'e.g. Food & Dining'} />
       </label>
-      <p style={{ padding: '0 16px 4px', fontSize: 12, color: 'var(--mute)', fontWeight: 600 }}>Icon</p>
-      <div className="icons" style={{ display: 'grid', gridTemplateColumns: 'repeat(10,1fr)', gap: 4, padding: '0 16px 8px' }}>
+      <p style={{ padding: '0 0 4px', fontSize: 12, color: 'var(--mute)', fontWeight: 600 }}>Icon</p>
+      <div className="icons" style={{ display: 'grid', gridTemplateColumns: 'repeat(10,1fr)', gap: 4, padding: '0 0 8px' }}>
         {EMOJI_OPTIONS.map((e) => (
           <button key={e} type="button" aria-label={`Icon ${e}`} aria-pressed={icon === e && !custom}
             onClick={() => { setIcon(e); setCustomEmoji(''); }}
@@ -141,19 +141,19 @@ export default function CategoryFormSheet({ open, onClose, category, subcategory
       <label className="f" htmlFor="cfe">Or type any emoji
         <input id="cfe" type="text" value={customEmoji} onChange={(e) => setCustomEmoji(e.target.value)} placeholder="Paste emoji…" maxLength={16} />
       </label>
-      {customBad && <p className="err" style={{ padding: '0 16px' }}>Type a single emoji.</p>}
-      {error && <p className="err" role="alert" style={{ padding: '0 16px' }}>{error}</p>}
+      {customBad && <p className="err">Type a single emoji.</p>}
+      {error && <p className="err" role="alert">{error}</p>}
 
       {confirmDelete ? (
-        <div className="acts" style={{ padding: '8px 16px 32px', alignItems: 'center' }}>
+        <div className="acts" style={{ padding: '8px 0 32px', alignItems: 'center' }}>
           <span style={{ flex: 1, fontSize: 14 }}>Delete “{target?.name}”?</span>
           <button type="button" className="btn ghost" onClick={() => setConfirmDelete(false)} disabled={busy}>Cancel</button>
           <button type="button" className="btn danger" onClick={handleDelete} disabled={busy}>{busy ? 'Deleting…' : 'Delete'}</button>
         </div>
       ) : (
         <>
-          {isEdit && blockReason && <p className="note" style={{ padding: '0 16px' }}>Can't delete: {blockReason}</p>}
-          <div className="acts" style={{ padding: '8px 16px 32px' }}>
+          {isEdit && blockReason && <p className="note">Can't delete: {blockReason}</p>}
+          <div className="acts" style={{ padding: '8px 0 32px' }}>
             {isEdit && (
               <button type="button" className="btn danger ghost" onClick={() => setConfirmDelete(true)} disabled={busy || !!blockReason}>Delete</button>
             )}

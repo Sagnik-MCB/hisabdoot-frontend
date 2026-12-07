@@ -1,3 +1,4 @@
+import { allowAway } from '../store/security';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
@@ -35,6 +36,7 @@ export async function shareReport(p: PeriodState, o: ReportHtmlOptions, t: Share
   const { uri } = await Filesystem.writeFile({ path: filename, data: html, directory: Directory.Cache, encoding: Encoding.UTF8 });
   if (t.whatsapp && (await shareToWhatsApp(uri, t.phone, caption)) !== 'none') return 'whatsapp';
   try {
+    allowAway();
     await Share.share({ title: 'HisabDoot report', text: caption, files: [uri], dialogTitle: 'Share the report' });
     return 'shared';
   } catch {

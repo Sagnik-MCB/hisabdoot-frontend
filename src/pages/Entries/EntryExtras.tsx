@@ -4,6 +4,7 @@ import { transactions, type EntryPreview } from '../../lib/api';
 import { fmt } from '../../lib/format';
 import { shrinkPhoto } from '../../lib/photo';
 import type { Transaction } from '../../types';
+import { allowAway } from '../../store/security';
 
 // ─── HIS-79: bill photo ──────────────────────────────────────────────────────
 
@@ -58,12 +59,12 @@ export function PhotoField({ txId, hasSaved, hidden, state, onChange }: {
         {has ? (
           <>
             <button type="button" className="btn sm ghost" disabled={busy} onClick={() => void show()}>📎 View photo</button>
-            <button type="button" className="btn sm ghost" disabled={busy} onClick={() => input.current?.click()}>Replace</button>
+            <button type="button" className="btn sm ghost" disabled={busy} onClick={() => { allowAway(); input.current?.click(); }}>Replace</button>
             <button type="button" className="btn sm ghost" disabled={busy}
               onClick={() => onChange({ added: null, removed: hasSaved })}>Remove</button>
           </>
         ) : (
-          <button type="button" className="btn sm ghost" disabled={busy} onClick={() => input.current?.click()}>
+          <button type="button" className="btn sm ghost" disabled={busy} onClick={() => { allowAway(); input.current?.click(); }}>
             {busy ? 'Preparing…' : '+ Add bill photo'}
           </button>
         )}

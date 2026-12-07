@@ -4,7 +4,7 @@ import type { QueryClient } from '@tanstack/react-query';
  * Invalidate every query whose data depends on money movement: transactions,
  * the month's plan (stats/ES/pending), all plans, account balances, reports and
  * category usage counts (HIS-24: a saved entry shows everywhere at once).
- * Call after creating/updating/deleting a transaction, transfer or recurring post.
+ * Call after creating/updating/deleting a transaction or transfer.
  * @param mk month key of the affected entry ("2026-11"); pass several when an
  *           edit moves an entry between months.
  */

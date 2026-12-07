@@ -6,6 +6,10 @@ public final class Wa {
 
     public static final String[] PACKAGES = {"com.whatsapp", "com.whatsapp.w4b"};
 
+    /** Contact data rows WhatsApp (and Business) add for numbers that are on WhatsApp. */
+    public static final String MIME_PROFILE = "vnd.android.cursor.item/vnd.com.whatsapp.profile";
+    public static final String MIME_PROFILE_W4B = "vnd.android.cursor.item/vnd.com.whatsapp.w4b.profile";
+
     /** Digits only: "+91 98765-43210" -> "919876543210"; null when too short to be a number. */
     public static String digits(String phone) {
         if (phone == null) return null;

@@ -21,17 +21,17 @@ export default function HelpScreen() {
         <span><b>Watch the tutorial</b><small>A short visual tour of the app</small></span>
       </button>
 
-      <label className="fld" style={{ marginTop: 12 }}>
+      <label className="fld" style={{ marginTop: 14 }}>
         <span>Search questions</span>
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)}
           placeholder="e.g. today's limit, saving, photo" />
       </label>
-      {q && <p className="muted" role="status">{count} answer{count !== 1 ? 's' : ''} found</p>}
+      {q && <p className="muted" role="status" style={{ margin: '8px 0 0' }}>{count} answer{count !== 1 ? 's' : ''} found</p>}
 
       {sections.map((s) => (
-        <section key={s.id} aria-labelledby={`faq-${s.id}`}>
-          <div className="sh"><h3 id={`faq-${s.id}`}>{s.icon} {s.title}</h3></div>
-          <div className="list faq">
+        <section key={s.id} className="faq-sec" aria-labelledby={`faq-${s.id}`}>
+          <h3 id={`faq-${s.id}`}><span aria-hidden="true">{s.icon}</span> {s.title}</h3>
+          <div className="faq">
             {s.items.map((f) => (
               <details key={f.id} open={!!q && count <= 3}>
                 <summary>{f.q}</summary>
@@ -43,7 +43,7 @@ export default function HelpScreen() {
       ))}
 
       {count === 0 && (
-        <div className="none">
+        <div className="none" style={{ marginTop: 16 }}>
           <p>No answer matches "{q}". Try fewer words, or watch the tutorial.</p>
         </div>
       )}

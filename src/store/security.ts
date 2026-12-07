@@ -112,6 +112,40 @@ export function lockNow(appLock: boolean) {
   if (had) queryClient.resetQueries();
 }
 
+/**
+ * Hide hidden entries again (lock button in the top bar, or 1 minute without use).
+ * Never locks the whole app; that is lockNow(true).
+ */
+export function hideHidden() {
+  const ui = useUIStore.getState();
+  if (!ui.unlocked) return;
+  ui.setUnlocked(false);
+  ui.setReportIncHidden(false);
+  queryClient.resetQueries();   // cached rows may hold hidden data
+}
+
+/** Show hidden entries: always asks for the password, pattern or fingerprint. */
+export async function showHidden(): Promise<void> {
+  await requestUnlock({ force: true, reason: 'Unlock to show hidden entries for 1 minute.' });
+  useUIStore.getState().setUnlocked(true);
+  useSecurityStore.getState().touch();
+}
+
+// ── Leaving the app on purpose (contact picker, camera, WhatsApp, Google sign-in) ──
+// Phone testing 07 Dec 2026: picking a contact sent the app to the background, the app
+// locked, and the share in progress was lost. While the user is away for such a task the
+// app does not lock; it locks as usual if they stay away longer than AWAY_MAX_MS.
+const AWAY_MAX_MS = 5 * 60_000;
+let awayUntil = 0;
+export function allowAway(ms = AWAY_MAX_MS) { awayUntil = Date.now() + ms; }
+export function isAwayAllowed(): boolean { return Date.now() < awayUntil; }
+/** Back in the app: the next leave locks again; the idle timer starts fresh. */
+export function endAway() {
+  if (!awayUntil) return;
+  awayUntil = 0;
+  useSecurityStore.getState().touch();
+}
+
 /** Full reset on logout. */
 export function resetSecurity() {
   cancelUnlock();

@@ -263,8 +263,7 @@ function ExistingPlan({
   const savedOn = (plan.created_at ?? '').slice(0, 10);
   const isMidMonth = !!savedOn && savedOn > `${mk}-01`;
 
-  const es = plan.start_es_paise;
-  const appES = plan.approved_es_paise ?? es;
+  const appES = plan.approved_es_paise ?? plan.start_es_paise;
   const forecast = plan.forecast_saving_paise;
 
   // Closed plans (previous months)
@@ -289,16 +288,18 @@ function ExistingPlan({
   const moneyDiffers = !plan.is_closed && accountsMoney !== undefined && accountsMoney !== plan.income_paise;
 
   const updateInHandMut = useMutation({
-    mutationFn: (paise: number) => plansApi.update(mk, { income_paise: paise }),
+    mutationFn: async (paise: number) => {
+      const updated = await plansApi.update(mk, { income_paise: paise });
+      // Phone testing 07 Dec 2026: the user chose this figure, so it applies at once
+      const chg = updated.pending_changes.find((c) => c.id === 'm:plan');
+      if (chg) await plansApi.approve(mk, [chg]);
+    },
     onSuccess: () => {
       void invalidatePlan(qc, mk);
-      showToast('Money in hand updated. The difference waits for your approval.');
+      showToast('Money in hand updated. Estimated saving and forecast now use it.');
     },
     onError: (e) => { void moneyQuery.refetch(); showToast(entryErrorMessage(e, 'Could not update money in hand.')); },
   });
-
-  // Format saved-at date as "1 Nov"
-  const savedLabel = savedOn ? dLabel(savedOn) : mLabel(mk);
 
   return (
     <>
@@ -312,7 +313,7 @@ function ExistingPlan({
         {/* Summary card */}
         <div className="card">
           <div className="kv">
-            <span>Money in hand on {savedLabel}</span>
+            <span>Money in hand</span>
             <b>{fmt(plan.income_paise)}</b>
           </div>
           {moneyDiffers && accountsMoney !== undefined && (
@@ -323,11 +324,8 @@ function ExistingPlan({
               </button>
             </div>
           )}
-          <div className="kv"><span>Estimates at start</span><b>{fmt(plan.total_budget_paise)}</b></div>
-          <div className="kv"><span>Saving when plan was saved</span><b>{fmt(es)}</b></div>
-          {appES !== es && (
-            <div className="kv"><span>Approved saving</span><b>{fmt(appES)}</b></div>
-          )}
+          <div className="kv"><span>Total estimate</span><b>{fmt(plan.total_budget_paise)}</b></div>
+          <div className="kv"><span>Estimated saving</span><b className={appES < 0 ? 'neg' : ''}>{fmt(appES)}</b></div>
           {!plan.is_closed && (
             <div className="kv"><span>Forecast at month end</span><b>{fmt(forecast)}</b></div>
           )}
