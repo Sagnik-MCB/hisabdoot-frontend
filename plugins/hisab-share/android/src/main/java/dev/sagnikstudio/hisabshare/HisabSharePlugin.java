@@ -1,5 +1,6 @@
 package dev.sagnikstudio.hisabshare;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
@@ -14,12 +15,18 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import java.io.File;
 import java.io.IOException;
 
 /** Sprint 8: phone contact picker (HIS-73) and one-button WhatsApp share (HIS-75). See src/lib/shareNative.ts. */
-@CapacitorPlugin(name = "HisabShare")
+@CapacitorPlugin(
+    name = "HisabShare",
+    permissions = { @Permission(alias = "contacts", strings = { Manifest.permission.READ_CONTACTS }) }
+)
 public class HisabSharePlugin extends Plugin {
 
     /** Android's own picker: the user picks one contact, the app only gets that name and number. */
@@ -108,6 +115,51 @@ public class HisabSharePlugin extends Plugin {
         }
         JSObject ret = new JSObject();
         ret.put("opened", "none");
+        call.resolve(ret);
+    }
+
+    /**
+     * {phone} -> {status: yes|no|unknown}. Whether WhatsApp (or Business) lists this number in the
+     * phone's contacts, so a number that is not on WhatsApp is not sent to a chat that WhatsApp
+     * would turn into an SMS invite (phone testing 07 Dec 2026). Asks for contacts access once;
+     * "unknown" when it is refused.
+     */
+    @PluginMethod
+    public void hasWhatsApp(PluginCall call) {
+        if (getPermissionState("contacts") != PermissionState.GRANTED) {
+            requestPermissionForAlias("contacts", call, "contactsPermission");
+            return;
+        }
+        answerWhatsApp(call);
+    }
+
+    @PermissionCallback
+    private void contactsPermission(PluginCall call) {
+        if (getPermissionState("contacts") != PermissionState.GRANTED) {
+            JSObject ret = new JSObject();
+            ret.put("status", "unknown");
+            call.resolve(ret);
+            return;
+        }
+        answerWhatsApp(call);
+    }
+
+    private void answerWhatsApp(PluginCall call) {
+        JSObject ret = new JSObject();
+        String jid = Wa.jid(call.getString("phone"));
+        if (jid == null) {
+            ret.put("status", "unknown");
+            call.resolve(ret);
+            return;
+        }
+        String sel = ContactsContract.Data.MIMETYPE + " IN (?, ?) AND " + ContactsContract.Data.DATA1 + " = ?";
+        String[] args = { Wa.MIME_PROFILE, Wa.MIME_PROFILE_W4B, jid };
+        try (Cursor c = getContext().getContentResolver().query(
+                ContactsContract.Data.CONTENT_URI, new String[] { ContactsContract.Data._ID }, sel, args, null)) {
+            ret.put("status", c != null && c.moveToFirst() ? "yes" : "no");
+        } catch (RuntimeException e) {
+            ret.put("status", "unknown");
+        }
         call.resolve(ret);
     }
 

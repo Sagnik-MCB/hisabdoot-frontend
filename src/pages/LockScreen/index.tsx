@@ -12,6 +12,8 @@ export default function LockScreen() {
   const setAppLocked = useUIStore((s) => s.setAppLocked);
 
   function unlocked() {
+    // Opening the app does not show hidden entries; the lock button in the top bar does.
+    useUIStore.getState().setUnlocked(false);
     setAppLocked(false);
     resolveUnlock();
   }

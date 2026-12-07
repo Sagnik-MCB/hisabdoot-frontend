@@ -12,9 +12,10 @@ export const FAQ: FaqSection[] = [
         'It helps you plan each month before you spend. You enter the money you hold and a list of estimates (rent, food, travel...). Hisabdoot works out how much you should save, then tracks every entry against the plan and tells you early when something is going over.',
       ] },
       { id: 'first', q: 'What should I do first?', a: [
-        '1. Open Plan and create this month\'s plan: enter your money in hand and add your estimate items.',
-        '2. Add each expense or income as it happens with + Add expense / + Add income on Home.',
-        '3. At day end, confirm the day when the alarm rings (or mark "no transactions").',
+        '1. Add your accounts (More → Accounts) with their balances.',
+        '2. Open Plan and create this month\'s plan: money in hand (your accounts\' total) and your estimate items.',
+        '3. Add each expense or income as it happens with + Add expense / + Add income on Home.',
+        '4. At day end, confirm the day when the alarm rings (or mark "no transactions").',
       ] },
       { id: 'noplan', q: 'Why can\'t I add an entry?', a: [
         'An entry can only be saved in a month that has a plan. Create the plan for that month first (Plan tab). The app then lets you add entries for any day of it.',
@@ -30,7 +31,7 @@ export const FAQ: FaqSection[] = [
   {
     id: 'plan', title: 'Monthly plan and estimates', icon: '🗓️', items: [
       { id: 'mih', q: 'What is "money in hand"?', a: [
-        'The money you hold at the start of the month across all accounts (cash, bank, UPI, wallet...). The app suggests it from your account balances; you can change it.',
+        'The money you hold at the start of the month across all accounts (cash, bank, UPI, wallet...). In More → Accounts (or on Plan) tap "Use … as money in hand" to take your accounts\' total on the 1st. The estimated saving, forecast and every figure that depends on it update at once.',
       ] },
       { id: 'estimate', q: 'What is an estimate item?', a: [
         'One line of your plan, such as Rent ₹10,000 or Food ₹6,000. Each expense you add is linked to an item, so the app knows how much of that estimate is used.',
@@ -83,7 +84,7 @@ export const FAQ: FaqSection[] = [
         'Daily items: what you spent so far + the rest of the estimate, scaled by your pace. People usually spend more early in the month, so the app expects about 65% of a daily item in the first 18 days and 35% after. If you are ahead of that pattern the forecast goes up; behind it, down. In the first week your pace is blended with the plan, so one big day does not swing it too much.',
       ] },
       { id: 'oneoff', q: 'What is a "one-off" expense?', a: [
-        'Tick one-off for an unusual payment on a daily item (for example a party dinner on Food). It still counts as spent, but it is left out of your pace, so it does not make the forecast think every day will be that expensive.',
+        'Tick "One-off" in the entry form for an unusual payment on a daily item (for example a party dinner on Food). It still counts as spent, but it is left out of your pace, so it does not make the forecast think every day will be that expensive.',
       ] },
       { id: 'negative', q: 'My saving is negative / says "Shortfall". What does it mean?', a: [
         'Your estimates plus overspending are more than the money you hold. Reduce an estimate, mark finished items done, or add income you expect. The red figure is the amount you are short.',
@@ -136,9 +137,6 @@ export const FAQ: FaqSection[] = [
       { id: 'backdate', q: 'Can I add an entry for an earlier day?', a: [
         'Yes, change the date in the form. Figures for that month (and a closed month\'s record) update. Future dates are not allowed.',
       ] },
-      { id: 'recurring', q: 'How do recurring entries work?', a: [
-        'Set up salary, rent or subscriptions once in More → Recurring entries. On each due date the entry is posted for you and counts like any other entry.',
-      ] },
       { id: 'filter', q: 'How do I find old entries?', a: [
         'Open Entries, choose the period and use Filters (type, category, account, tag, text). Tapping a part of a report graph also opens the matching entries.',
       ] },
@@ -170,7 +168,7 @@ export const FAQ: FaqSection[] = [
   {
     id: 'reports', title: 'Reports and sharing', icon: '📈', items: [
       { id: 'reports', q: 'What is in Reports?', a: [
-        'Income and expense totals, savings rate, spending by category and account, daily and monthly trends, a calendar of spending (for up to 2 months), top spends, a comparison with the same period last year, and unusual spending.',
+        'Money in hand at the start of the period, expense, balance and savings rate, spending by category and account, daily and monthly trends, a calendar of spending (for up to 2 months), top spends, a comparison with the same period last year, and unusual spending.',
       ] },
       { id: 'drill', q: 'Can I see the entries behind a graph?', a: [
         'Yes. Tap a bar, slice, point or calendar day: Entries opens with exactly those entries. "Back to report" returns you.',
@@ -182,7 +180,7 @@ export const FAQ: FaqSection[] = [
         'A category is flagged when it is at least 1.5 times its average of the previous 3 months and at least ₹500 more. A single entry is flagged when it is at least 3 times that category\'s usual entry (and ₹500 more).',
       ] },
       { id: 'share', q: 'How do I share a report on WhatsApp?', a: [
-        'Tap Share on WhatsApp on Reports. Report options let you choose pages and leave out amounts or notes; preview the file (full screen too) before sending. The file stays under 5 MB.',
+        'Tap Share on WhatsApp on Reports and pick a saved contact, a phone contact or type a number: WhatsApp opens that chat with the report attached. If the number is not on WhatsApp, WhatsApp\'s own chat list opens instead, so you never end up in SMS. Report options let you choose pages and leave out amounts or notes; preview the file (full screen too) before sending. The file stays under 5 MB.',
       ] },
       { id: 'rate', q: 'What is the savings rate?', a: [
         'Savings rate = (income − expenses) ÷ income for the period, as a percentage.',
@@ -195,7 +193,7 @@ export const FAQ: FaqSection[] = [
         'Something private you still want to record. Hidden entries and items are not counted in your estimated saving, balances, reports or any total, and they only show while unlocked. Their notes and photos are encrypted on your phone before they are sent.',
       ] },
       { id: 'unlock', q: 'How do I see hidden entries?', a: [
-        'Tap the lock at the top and enter your password, pattern or fingerprint. They lock again after 1 minute without use (the countdown shows next to the lock).',
+        'Tap the lock at the top and enter your password, pattern or fingerprint. They show for 1 minute (the countdown is next to the lock) and hide again after that, or when you tap the lock again. The lock button only shows or hides hidden entries; it never locks the app.',
       ] },
       { id: 'recovery', q: 'I forgot my password. What now?', a: [
         'On the unlock screen tap "Forgot password?" and enter the recovery key you saved during setup, then set a new password. Without the password or the recovery key, hidden notes and photos cannot be read by anyone, including us.',

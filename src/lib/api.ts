@@ -11,7 +11,6 @@ import type {
   TransactionFilters,
   MonthlyPlan,
   PlanItem,
-  RecurringEntry,
   Contact,
   AppSettings,
   DayStatus,
@@ -102,10 +101,12 @@ export async function clearSession() {
   await useAuthStore.getState().clear();
 }
 
-interface SendOpts { auth?: boolean; retried?: boolean; unlockRetried?: boolean }
+interface SendOpts { auth?: boolean; retried?: boolean; unlockRetried?: boolean; /** send the unlock token even while hidden entries are not shown (backup) */ unlock?: boolean }
 
 const SESSION_ERRORS = new Set(['not_authenticated', 'token_expired', 'invalid_token', 'Not authenticated', 'Could not validate credentials']);
 const isSessionError = (code: string) => SESSION_ERRORS.has(code) || /token|authenticat/i.test(code);
+
+const hiddenShown = () => useUIStore.getState().unlocked;
 
 /** fetch with Bearer + X-Unlock, 401 → refresh once, 403 unlock_required → ask to unlock once. */
 async function send(method: string, url: string, body?: unknown, opts: SendOpts = {}): Promise<Response> {
@@ -113,8 +114,10 @@ async function send(method: string, url: string, body?: unknown, opts: SendOpts 
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const access = useAuthStore.getState().accessToken;
   if (opts.auth !== false && access) headers['Authorization'] = `Bearer ${access}`;
+  // Hidden entries come back only while the user chose to show them (lock button in the
+  // top bar); unlocking the whole app alone does not show them.
   const unlock = getUnlockToken();
-  if (opts.auth !== false && unlock) headers['X-Unlock'] = unlock;
+  if (opts.auth !== false && unlock && (hiddenShown() || opts.unlock)) headers['X-Unlock'] = unlock;
 
   let res: Response;
   try {
@@ -360,16 +363,6 @@ export const plans = {
   moneyInHand: async (mk:string) => (await get<{balance:number}>(`/plans/${mk}/money-in-hand`)).balance,
   closeMonth: async (mk:string) => planOut(await post<Wire>(`/plans/${mk}/close`)),
 };
-const recBody = (d:Wire) => ({name:d.name,type:d.type,amt:d.amount_paise,freq:d.frequency,start:d.start_date,acc:d.account_id,cat:d.category_id,active:d.is_active,hidden:d.is_hidden});
-const recOut = (r:Wire):RecurringEntry => ({...r,amount_paise:r.amt,frequency:r.freq,start_date:r.start,account_id:r.acc,category_id:r.cat,is_active:r.active,is_hidden:!!r.hidden,last_posted_date:r.last,next_due_date:r.next_due} as RecurringEntry);
-export const recurring = {
-  // HIS-43: hidden recurring entries are listed only while unlocked
-  list: async () => (await get<Wire[]>('/recurring', getUnlockToken() ? {inc_hidden:true} : undefined)).map(recOut),
-  create: async (d:Partial<RecurringEntry>) => recOut(await post<Wire>('/recurring',recBody(d))),
-  update: async (id:string,d:Partial<RecurringEntry>) => recOut(await put<Wire>(`/recurring/${id}`,recBody(d))),
-  delete: (id:string) => del(`/recurring/${id}`),
-  postDue: (_id:string) => post('/recurring/post-due'),
-};
 const contactOut = (c:Wire):Contact => ({id:c.id,name:c.name,phone:c.phone,history:c.history??[]});
 /** Sprint 8 (HIS-72..HIS-77): contacts, matched by number; shares recorded as "started". */
 export const contacts = {
@@ -444,7 +437,7 @@ export const auth = {
 };
 
 /** HD-07: hidden entries only when the user turned it on in report options AND the app is unlocked. */
-const reportIncHidden = () => useUIStore.getState().reportIncHidden && !!getUnlockToken();
+const reportIncHidden = () => useUIStore.getState().reportIncHidden && !!getUnlockToken() && hiddenShown();
 type ReportBody = ReturnType<typeof periodBody>;
 export interface ReportHtmlOptions { pages: number[]; hide_amounts: boolean; hide_notes: boolean; }
 
@@ -483,7 +476,7 @@ export const reports = {
     const inc_hidden = body.inc_hidden;
     const r=await post<Wire>('/reports/data',body);
     const rows=(a:Wire[]|null|undefined)=>(a??[]).map(x=>({label:x.k,value:(x.v??[]).reduce((n:number,v:number)=>n+v,0),color:x.c}));
-    return {...r,period:'custom',from:r.from_date,to:r.to_date,total_income_paise:r.inc,total_expense_paise:r.exp,net_paise:r.bal,by_category:rows(r.cats),expense_trend:rows(r.trend),by_account:rows(r.accts),top_transactions:await txOut(r.transactions??[]),inc_hidden,rate:r.rate,omitted:r.omitted,ive:r.ive,daily:r.daily,trend:r.trend,cats:r.cats,accts:r.accts,budget:r.budget,filter_label:r.filter_label ?? '',calendar:r.calendar ?? [],top:r.top ?? [],yoy:r.yoy ?? null,unusual:r.unusual ?? []};
+    return {...r,period:'custom',from:r.from_date,to:r.to_date,total_income_paise:r.inc,total_expense_paise:r.exp,net_paise:r.bal,by_category:rows(r.cats),expense_trend:rows(r.trend),by_account:rows(r.accts),top_transactions:await txOut(r.transactions??[]),inc_hidden,rate:r.rate,omitted:r.omitted,ive:r.ive,daily:r.daily,trend:r.trend,cats:r.cats,accts:r.accts,budget:r.budget,filter_label:r.filter_label ?? '',calendar:r.calendar ?? [],top:r.top ?? [],yoy:r.yoy ?? null,unusual:r.unusual ?? [],mih:r.mih ?? null};
   },
   /** EX-01..EX-06: the self-contained HTML file, built by the server with only the chosen pages. */
   getHtml: async (p: PeriodState, o: ReportHtmlOptions): Promise<{ html: string; filename: string }> => {
@@ -498,8 +491,8 @@ export const reports = {
 // Server returns/accepts plain JSON (unlock required); the .hdbak wrapper is encrypted client-side.
 
 export const backup = {
-  export: () => post<Wire>('/backup/export'),
-  import: (data: unknown) => post<Wire | undefined>('/backup/import', data),
+  export: () => request<Wire>('POST', '/backup/export', undefined, undefined, { unlock: true }),
+  import: (data: unknown) => request<Wire | undefined>('POST', '/backup/import', data, undefined, { unlock: true }),
 };
 
 export { ApiError };

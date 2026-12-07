@@ -31,6 +31,7 @@ describe('Tutorial', () => {
   it('opens on the page about the current screen', () => {
     expect(SLIDES[slideFor('reports', null)].id).toBe('reports');
     expect(SLIDES[slideFor('more', 'pending-days')].id).toBe('days');
-    expect(SLIDES[slideFor('home', null)].id).toBe('welcome');
+    expect(SLIDES[slideFor('home', null)].id).toBe('home');
+    expect(SLIDES[slideFor('more', 'contacts')].id).toBe('share');
   });
 });

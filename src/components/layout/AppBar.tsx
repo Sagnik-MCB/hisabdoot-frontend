@@ -3,10 +3,8 @@ import { Shield } from '../ui';
 import { useUIStore } from '../../store';
 import { fmt, mLabel, today, mkOf } from '../../lib/format';
 import OfflineBanner from './OfflineBanner';
-import { queryClient } from '../../store/queryClient';
 import { slideFor } from '../../pages/Tutorial/slideFor';
-import { useSecurityStore, lockNow, requestUnlock, IDLE_LOCK_MS } from '../../store/security';
-import type { SettingsWithSecurity } from '../../lib/api';
+import { useSecurityStore, hideHidden, showHidden, IDLE_LOCK_MS } from '../../store/security';
 import type { MonthlyPlan } from '../../types';
 
 interface AppBarProps {
@@ -15,11 +13,6 @@ interface AppBarProps {
   planMissing?: boolean;
   unreadAlerts?: number;
   onBellClick?: () => void;
-}
-
-/** App-lock state from the settings cache (no extra fetch here). */
-function appLockOn(): boolean {
-  return !!queryClient.getQueryData<SettingsWithSecurity>(['settings'])?.app_lock;
 }
 
 export default function AppBar({ plan, planMissing = false, unreadAlerts = 0, onBellClick }: AppBarProps) {
@@ -50,9 +43,9 @@ export default function AppBar({ plan, planMissing = false, unreadAlerts = 0, on
   const countdown = Math.ceil((IDLE_LOCK_MS - (now - lastActivity)) / 1000);
 
   function toggleLock() {
-    // Locking needs nothing; showing hidden entries always goes through the unlock dialog.
-    if (unlocked) lockNow(appLockOn());
-    else requestUnlock({ reason: 'Unlock to show hidden entries.' }).catch(() => {});
+    // Only shows / hides hidden entries; it never locks the whole app.
+    if (unlocked) hideHidden();
+    else showHidden().catch(() => {});
   }
 
   const mk = mkOf(today());

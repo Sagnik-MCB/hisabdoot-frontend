@@ -306,7 +306,10 @@ export default function Reports() {
           <>
             {/* Summary cards */}
             <div className="duo">
-              <StatCard label="Income" value={fmt(totalIncome)} cls="pos" />
+              {/* Phone testing 07 Dec 2026: money in hand first, like the plan; income is in the note */}
+              {wire?.mih != null
+                ? <StatCard label="Money in hand" value={fmt(wire.mih)} note={`at the start · income ${fmt(totalIncome)}`} />
+                : <StatCard label="Income" value={fmt(totalIncome)} cls="pos" />}
               <StatCard label="Expense" value={fmt(totalExpense)} />
               {!omitted && (
                 <>

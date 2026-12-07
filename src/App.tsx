@@ -33,7 +33,6 @@ import { Preferences } from '@capacitor/preferences';
 // More sub-screens
 const AccountsScreen = lazy(() => import('./pages/More/AccountsScreen'));
 const CategoriesScreen = lazy(() => import('./pages/More/CategoriesScreen'));
-const RecurringScreen = lazy(() => import('./pages/More/RecurringScreen'));
 const ContactsScreen = lazy(() => import('./pages/More/ContactsScreen'));
 const RemindersScreen = lazy(() => import('./pages/More/RemindersScreen'));
 const SecurityScreen = lazy(() => import('./pages/More/SecurityScreen'));
@@ -43,6 +42,7 @@ const AboutScreen = lazy(() => import('./pages/More/AboutScreen'));
 const PendingDaysScreen = lazy(() => import('./pages/More/PendingDaysScreen'));
 const AlertsScreen = lazy(() => import('./pages/More/AlertsScreen'));
 const HelpScreen = lazy(() => import('./pages/Help'));
+const ItemDetailSheet = lazy(() => import('./pages/Plan/ItemDetailSheet'));
 const Tutorial = lazy(() => import('./pages/Tutorial'));
 const WhatsAppSheet = lazy(() => import('./pages/Reports/WhatsAppSheet'));
 
@@ -55,7 +55,6 @@ function SubScreen({ sub }: { sub: string }) {
     case 'saving-approvals': return <SavingApprovalsScreen />;
     case 'accounts': return <AccountsScreen />;
     case 'categories': return <CategoriesScreen />;
-    case 'recurring': return <RecurringScreen />;
     case 'contacts': return <ContactsScreen />;
     case 'reminders': return <RemindersScreen />;
     case 'security': return <SecurityScreen />;
@@ -100,6 +99,12 @@ function GlobalSheet() {
     );
   }
 
+  // Home → tap an estimate item: the same item sheet as on Plan
+  if (sheet.type === 'item-detail') {
+    const data = sheet.data as { itemId?: string } | undefined;
+    return <ItemDetailFromHome itemId={data?.itemId} onClose={closeSheet} />;
+  }
+
   if (sheet.type === 'whatsapp') {
     const data = sheet.data as { contactId?: string } | undefined;
     return (
@@ -119,6 +124,18 @@ function GlobalSheet() {
       </div>
     </Sheet>
   );
+}
+
+function ItemDetailFromHome({ itemId, onClose }: { itemId?: string; onClose: () => void }) {
+  const mk = mkOf(today());
+  const { data: plan } = useQuery<MonthlyPlan | null>({
+    queryKey: ['plan', mk],
+    queryFn: async () => { try { return await plans.get(mk); } catch { return null; } },
+  });
+  const item = plan?.items.find((i) => i.id === itemId);
+  useEffect(() => { if (plan && !item) onClose(); }, [plan, item, onClose]);
+  if (!plan || !item) return null;
+  return <ItemDetailSheet open onClose={onClose} item={item} plan={plan} />;
 }
 
 // ─── Dev debug hook — expose store for Playwright capture ─────────────────

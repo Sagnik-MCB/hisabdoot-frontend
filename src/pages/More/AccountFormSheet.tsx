@@ -92,7 +92,7 @@ export default function AccountFormSheet({ open, onClose, account }: AccountForm
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title={isEdit ? 'Edit account' : 'New account'} noPad>
+    <Sheet open={open} onClose={onClose} title={isEdit ? 'Edit account' : 'New account'}>
       <label className="f" htmlFor="afn">Account name<input id="afn" type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. SBI Savings" autoFocus /></label>
       <label className="f" htmlFor="aft">Type
         <select id="aft" value={type} onChange={(e) => setType(e.target.value as AccountType)}>
@@ -102,12 +102,12 @@ export default function AccountFormSheet({ open, onClose, account }: AccountForm
       <label className="f" htmlFor="afb">Opening balance (₹)
         <input id="afb" type="number" inputMode="decimal" value={openingBalance} onChange={(e) => setOpeningBalance(e.target.value)} min="0" step="0.01" />
       </label>
-      {error && <p className="err" role="alert" style={{ padding: '0 16px' }}>{error}</p>}
-      <button className="btn wide" onClick={handleSave} disabled={saving} style={{ margin: '8px 16px 8px' }}>
+      {error && <p className="err" role="alert">{error}</p>}
+      <button className="btn wide" onClick={handleSave} disabled={saving} style={{ margin: '8px 0' }}>
         {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Create account'}
       </button>
       {isEdit && (
-        <button className="btn ghost wide" onClick={() => handleArchive(!account.is_active)} disabled={saving} style={{ margin: '0 16px 32px' }}>
+        <button className="btn ghost wide" onClick={() => handleArchive(!account.is_active)} disabled={saving} style={{ margin: '0 0 32px' }}>
           {account.is_active ? 'Archive account' : 'Restore account'}
         </button>
       )}

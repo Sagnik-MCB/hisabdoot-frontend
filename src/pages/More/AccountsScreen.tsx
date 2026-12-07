@@ -1,14 +1,19 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { accounts } from '../../lib/api';
-import { fmt } from '../../lib/format';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { accounts, plans, ApiError } from '../../lib/api';
+import { fmt, mLabel, mkOf, today } from '../../lib/format';
+import { invalidateMoney } from '../../lib/queryKeys';
+import { entryErrorMessage } from '../../lib/entryErrors';
+import type { MonthlyPlan } from '../../types';
 import { useUIStore } from '../../store';
 import type { Account } from '../../types';
 import AccountFormSheet from './AccountFormSheet';
 import { accountTypeMeta } from '../../lib/accountTypes';
 
 export default function AccountsScreen() {
-  const { setSub } = useUIStore();
+  const { setSub, showToast } = useUIStore();
+  const qc = useQueryClient();
+  const mk = mkOf(today());
   const [formOpen, setFormOpen] = useState(false);
   const [editAccount, setEditAccount] = useState<Account | undefined>();
   // New key per open so the form never shows a previous account's values.
@@ -23,6 +28,30 @@ export default function AccountsScreen() {
   const active = accs.filter((a) => a.is_active);
   const archived = accs.filter((a) => !a.is_active);
   const totalBalance = active.reduce((s, a) => s + a.balance_paise, 0);
+
+  // Phone testing 07 Dec 2026: the accounts' total can be taken as this month's money in hand.
+  // Money in hand is what the accounts held when the month started (this month's entries are
+  // counted against the estimates), so that is the figure used.
+  const { data: plan } = useQuery<MonthlyPlan | null>({
+    queryKey: ['plan', mk],
+    queryFn: async () => { try { return await plans.get(mk); } catch (e) { if (e instanceof ApiError && e.status === 404) return null; throw e; } },
+  });
+  const { data: startTotal } = useQuery({
+    queryKey: ['money-in-hand', mk],
+    queryFn: () => plans.moneyInHand(mk),
+    enabled: !!plan && !plan.is_closed,
+  });
+  const differs = !!plan && !plan.is_closed && startTotal !== undefined && startTotal !== plan.income_paise;
+  const useAsMoneyInHand = useMutation({
+    mutationFn: async (paise: number) => {
+      const updated = await plans.update(mk, { income_paise: paise });
+      // The user chose this figure themselves, so its saving change is approved at once.
+      const chg = updated.pending_changes.find((c) => c.id === 'm:plan');
+      if (chg) await plans.approve(mk, [chg]);
+    },
+    onSuccess: () => { void invalidateMoney(qc, mk); showToast('Money in hand updated. Estimated saving and forecast now use it.'); },
+    onError: (e) => showToast(entryErrorMessage(e, 'Could not update money in hand.')),
+  });
 
   const row = (acc: Account) => {
     const meta = accountTypeMeta(acc.type);
@@ -58,6 +87,25 @@ export default function AccountsScreen() {
           <small>Total across accounts</small>
           <strong className="big">{fmt(totalBalance)}</strong>
         </div>
+
+        {plan && !plan.is_closed && (
+          <div className="card">
+            <div className="kv"><span>Money in hand · {mLabel(mk)} plan</span><b>{fmt(plan.income_paise)}</b></div>
+            {startTotal !== undefined && (
+              <div className="kv"><span>Accounts total on 1 {mLabel(mk)}</span><b>{fmt(startTotal)}</b></div>
+            )}
+            {differs && startTotal !== undefined && (
+              <button className="btn wide" disabled={useAsMoneyInHand.isPending} onClick={() => useAsMoneyInHand.mutate(startTotal)}>
+                {useAsMoneyInHand.isPending ? 'Updating…' : `Use ${fmt(startTotal)} as money in hand`}
+              </button>
+            )}
+            <p className="note" style={{ margin: 0 }}>
+              {differs
+                ? 'Money in hand is what your accounts held when the month started. Using it updates the estimated saving, forecast and every figure that depends on it.'
+                : 'Money in hand matches your accounts.'}
+            </p>
+          </div>
+        )}
 
         {/* Account list */}
         {active.length > 0 && <div className="list">{active.map(row)}</div>}

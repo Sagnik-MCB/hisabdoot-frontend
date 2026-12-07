@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Sprint 8 (HIS-73, HIS-75). No permissions: the system contact picker grants access to the
+    <!-- Sprint 8 (HIS-73, HIS-75). No other permissions: the system contact picker grants access to the
          one picked contact only, and the report file is shared through the app's FileProvider. -->
+    <!-- Phone testing 07 Dec 2026: read only to check whether a number is on WhatsApp before
+         sharing; asked at the first WhatsApp share, never required. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <queries>
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />

@@ -572,6 +572,14 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
         <span>Hidden entry</span>
       </label>
 
+      {/* A big, unusual payment on a daily item: counted as spent, left out of the pace */}
+      {form.type === 'expense' && items.find((i) => i.id === form.planItemId)?.kind === 'daily' && (
+        <label className="chk">
+          <input type="checkbox" checked={form.isOneOff} onChange={(e) => setF('isOneOff', e.target.checked)} />
+          <span>One-off (not part of the daily pace)</span>
+        </label>
+      )}
+
       {msg && <p className="err">{msg}</p>}
 
       {previewBody

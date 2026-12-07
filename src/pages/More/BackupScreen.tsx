@@ -1,3 +1,4 @@
+import { allowAway } from '../../store/security';
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useUIStore } from '../../store';
@@ -19,6 +20,7 @@ async function saveFile(name: string, text: string): Promise<'shared' | 'downloa
   if (Capacitor.isNativePlatform()) {
     const { uri } = await Filesystem.writeFile({ path: name, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 });
     try {
+      allowAway();
       await Share.share({ title: 'Hisabdoot backup', files: [uri], dialogTitle: 'Save your encrypted backup' });
     } catch (e) {
       // User closed the share sheet without choosing a target.
@@ -121,7 +123,7 @@ export default function BackupScreen() {
         <button className="btn wide" onClick={handleBackupNow} disabled={backing}>
           {backing ? 'Backing up…' : 'Back up now'}
         </button>
-        <button className="btn ghost wide" onClick={() => fileRef.current?.click()} disabled={restoring}>
+        <button className="btn ghost wide" onClick={() => (allowAway(), fileRef.current?.click())} disabled={restoring}>
           Restore from a file
         </button>
         <input ref={fileRef} type="file" accept=".hdbak,application/octet-stream,application/json" hidden

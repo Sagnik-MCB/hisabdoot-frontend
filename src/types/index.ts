@@ -220,38 +220,6 @@ export interface MonthlyPlan {
   updated_at: string;
 }
 
-// ─── Recurring ──────────────────────────────────────────────────────────────
-
-export type RecurringFreq = 'daily' | 'weekly' | 'monthly' | 'yearly';
-
-export interface RecurringEntry {
-  id: string;
-  name: string;
-  type: 'expense' | 'income' | 'transfer';
-  amount_paise: number;
-  frequency: RecurringFreq;
-  day_of_month: number | null;
-  day_of_week: number | null;
-  start_date: string;
-  end_date: string | null;
-  account_id: string;
-  account_name: string;
-  to_account_id: string | null;
-  to_account_name: string | null;
-  category_id: string | null;
-  category_name: string | null;
-  category_icon: string | null;
-  subcategory_id: string | null;
-  note: string | null;
-  plan_item_id: string | null;
-  is_active: boolean;
-  /** HIS-43: hidden entries it posts are hidden too (count nowhere) */
-  is_hidden?: boolean;
-  last_posted_date: string | null;
-  next_due_date: string | null;
-  created_at: string;
-}
-
 // ─── Contacts ───────────────────────────────────────────────────────────────
 
 /** Sprint 8 (CT-06): one report share. WhatsApp reports no delivery, so it is always "started". */
@@ -327,6 +295,8 @@ export interface ReportData {
   from: string;
   to: string;
   total_income_paise: number;
+  /** Money in hand when the period starts (null while a category or tag filter is on). */
+  mih?: number | null;
   total_expense_paise: number;
   net_paise: number;
   by_category: ChartRow[];

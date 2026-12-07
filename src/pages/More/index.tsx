@@ -18,7 +18,6 @@ interface MenuItem {
 const MENU_ITEMS: MenuItem[] = [
   { id: 'accounts', icon: '🏦', title: 'Accounts', subtitle: 'Cash, bank, UPI, card, wallet' },
   { id: 'categories', icon: '🏷️', title: 'Categories', subtitle: 'Names, icons, subcategories' },
-  { id: 'recurring', icon: '🔁', title: 'Recurring entries', subtitle: 'Salary, rent, subscriptions' },
   { id: 'contacts', icon: '👥', title: 'Contacts', subtitle: 'Who you share reports with' },
   { id: 'reminders', icon: '⏰', title: 'Day-end alarms', subtitle: '10 or more ringing reminders' },
   { id: 'pending-days', icon: '📅', title: 'Pending days', subtitle: 'Days waiting for confirmation' },
