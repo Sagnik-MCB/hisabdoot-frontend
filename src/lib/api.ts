@@ -107,6 +107,8 @@ const SESSION_ERRORS = new Set(['not_authenticated', 'token_expired', 'invalid_t
 const isSessionError = (code: string) => SESSION_ERRORS.has(code) || /token|authenticat/i.test(code);
 
 const hiddenShown = () => useUIStore.getState().unlocked;
+/** While hidden entries are shown (lock button), list calls ask the server for them too. */
+const incHidden = () => (hiddenShown() && getUnlockToken() ? { inc_hidden: true } : undefined);
 
 /** fetch with Bearer + X-Unlock, 401 → refresh once, 403 unlock_required → ask to unlock once. */
 async function send(method: string, url: string, body?: unknown, opts: SendOpts = {}): Promise<Response> {
@@ -255,7 +257,7 @@ export const categories = {
   updateSub: async (id:string,subId:string,d:Partial<Subcategory>) => subOut(await patch<Wire>(`/categories/${id}/subs/${subId}`,{name:d.name,icon:d.icon})),
   deleteSub: (id:string,subId:string) => del(`/categories/${id}/subs/${subId}`),
 };
-const txParams = (f?:TransactionFilters): Params => ({from_date:f?.from,to_date:f?.to,type:f?.type,acc:f?.account_id,cat:f?.category_id,sub:f?.subcategory_id,item_id:f?.plan_item_id,text:f?.search,tag:f?.tag,min_amt:f?.min_paise,max_amt:f?.max_paise,inc_hidden:f?.is_hidden,limit:f?.limit,offset:f?.offset});
+const txParams = (f?:TransactionFilters): Params => ({from_date:f?.from,to_date:f?.to,type:f?.type,acc:f?.account_id,cat:f?.category_id,sub:f?.subcategory_id,item_id:f?.plan_item_id,text:f?.search,tag:f?.tag,min_amt:f?.min_paise,max_amt:f?.max_paise,inc_hidden:(f?.is_hidden || hiddenShown()) || undefined,limit:f?.limit,offset:f?.offset});
 export const transactions = {
   list: async (f?:TransactionFilters) => txOut(await get<Wire[]>('/transactions',txParams(f))),
   /** HIS-27: one page of a search plus the total number of matches. */
@@ -344,8 +346,9 @@ async function planDec(p: MonthlyPlan): Promise<MonthlyPlan> {
   return { ...p, items: await Promise.all(p.items.map(itemDec)) };
 }
 export const plans = {
-  list: async () => Promise.all((await Promise.all((await get<Wire[]>('/plans')).map(planOut))).map(planDec)),
-  get: async (mk:string) => planDec(await planOut(await get<Wire>(`/plans/${mk}`))),
+  // Hidden items (and their changes) come back only while the user shows hidden entries
+  list: async () => Promise.all((await Promise.all((await get<Wire[]>('/plans', incHidden())).map(planOut))).map(planDec)),
+  get: async (mk:string) => planDec(await planOut(await get<Wire>(`/plans/${mk}`, incHidden()))),
   // HIS-44: a copied hidden item stays hidden, with its name encrypted like any hidden item
   create: async (d:{month_key:string;income_paise:number;items?:Array<{name:string;kind:PlanItem['kind'];budget_paise:number;due?:number|null;hidden?:boolean;category_id?:string;subcategory_id?:string;note?:string}>}) => planOut(await post<Wire>('/plans',{month_key:d.month_key,M:d.income_paise,items:await Promise.all((d.items??[]).map((i)=>i.hidden ? itemBodyEnc(i) : itemBody(i)))})),
   update: async (mk:string,d:{income_paise?:number}) => planOut(await patch<Wire>(`/plans/${mk}`,{M:d.income_paise})),

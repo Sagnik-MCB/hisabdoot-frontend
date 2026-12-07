@@ -129,6 +129,7 @@ export async function showHidden(): Promise<void> {
   await requestUnlock({ force: true, reason: 'Unlock to show hidden entries for 1 minute.' });
   useUIStore.getState().setUnlocked(true);
   useSecurityStore.getState().touch();
+  await queryClient.invalidateQueries();   // fetch again, now with the hidden items and entries
 }
 
 // ── Leaving the app on purpose (contact picker, camera, WhatsApp, Google sign-in) ──
