@@ -52,6 +52,7 @@ export default function AccountsScreen() {
     onSuccess: () => { void invalidateMoney(qc, mk); showToast('Money in hand updated. Estimated saving and forecast now use it.'); },
     onError: (e) => showToast(entryErrorMessage(e, 'Could not update money in hand.')),
   });
+  void useAsMoneyInHand;   // its button is turned off for now (08 Dec 2026)
 
   const row = (acc: Account) => {
     const meta = accountTypeMeta(acc.type);
@@ -94,14 +95,16 @@ export default function AccountsScreen() {
             {startTotal !== undefined && (
               <div className="kv"><span>Accounts total on 1 {mLabel(mk)}</span><b>{fmt(startTotal)}</b></div>
             )}
+            {/* "Use ₹X as money in hand": turned off for now (08 Dec 2026); remove the comment to bring it back
             {differs && startTotal !== undefined && (
               <button className="btn wide" disabled={useAsMoneyInHand.isPending} onClick={() => useAsMoneyInHand.mutate(startTotal)}>
                 {useAsMoneyInHand.isPending ? 'Updating…' : `Use ${fmt(startTotal)} as money in hand`}
               </button>
             )}
+            */}
             <p className="note" style={{ margin: 0 }}>
               {differs
-                ? 'Money in hand is what your accounts held when the month started. Using it updates the estimated saving, forecast and every figure that depends on it.'
+                ? 'Money in hand is different from what your accounts held when the month started.'
                 : 'Money in hand matches your accounts.'}
             </p>
           </div>

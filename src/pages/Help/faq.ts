@@ -31,7 +31,7 @@ export const FAQ: FaqSection[] = [
   {
     id: 'plan', title: 'Monthly plan and estimates', icon: '🗓️', items: [
       { id: 'mih', q: 'What is "money in hand"?', a: [
-        'The money you hold at the start of the month across all accounts (cash, bank, UPI, wallet...). In More → Accounts (or on Plan) tap "Use … as money in hand" to take your accounts\' total on the 1st. The estimated saving, forecast and every figure that depends on it update at once.',
+        'The money you hold at the start of the month across all accounts (cash, bank, UPI, wallet...). It is set when you make the month\'s plan. The estimated saving, forecast and every figure that depends on it use it.',
       ] },
       { id: 'estimate', q: 'What is an estimate item?', a: [
         'One line of your plan, such as Rent ₹10,000 or Food ₹6,000. Each expense you add is linked to an item, so the app knows how much of that estimate is used.',
@@ -168,7 +168,7 @@ export const FAQ: FaqSection[] = [
   {
     id: 'reports', title: 'Reports and sharing', icon: '📈', items: [
       { id: 'reports', q: 'What is in Reports?', a: [
-        'Income (the money in hand from that month\'s plan), expense, balance and savings rate, spending by category and account, daily and monthly trends, a calendar of spending (for up to 2 months), top spends, a comparison with the same period last year, and unusual spending.',
+        'Income (that month\'s money in hand + the income entries of the period), expense, balance and savings rate, spending by category and account, daily and monthly trends, a calendar of spending (for up to 2 months), top spends, a comparison with the same period last year, and unusual spending.',
       ] },
       { id: 'drill', q: 'Can I see the entries behind a graph?', a: [
         'Yes. Tap a bar, slice, point or calendar day: Entries opens with exactly those entries. "Back to report" returns you.',
@@ -183,7 +183,7 @@ export const FAQ: FaqSection[] = [
         'Tap Share on WhatsApp on Reports and pick a saved contact, a phone contact or type a number: WhatsApp opens that chat with the report attached. If the number is not on WhatsApp, WhatsApp\'s own chat list opens instead, so you never end up in SMS. Report options let you choose pages and leave out amounts or notes; preview the file (full screen too) before sending. The file stays under 5 MB.',
       ] },
       { id: 'rate', q: 'What is the savings rate?', a: [
-        'Savings rate = (income − expenses) ÷ income, as a percentage. On Reports, income is the money in hand from that month\'s plan, and Balance = that income − expenses.',
+        'Savings rate = (income − expenses) ÷ income, as a percentage. On Reports, income is that month\'s money in hand + the income entries of the period, and Balance = that income − expenses.',
       ] },
     ],
   },
