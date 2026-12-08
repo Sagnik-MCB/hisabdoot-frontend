@@ -205,11 +205,11 @@ export default function Reports() {
   const wire = data as (ReportData & ReportWire) | undefined;
   const totalIncome = wire?.total_income_paise ?? 0;
   const totalExpense = wire?.total_expense_paise ?? 0;
-  // Decision 07 Dec 2026: Income, Balance and Savings rate all use the Plan screen's money in
-  // hand for the report's month (entries' income when that month has no plan)
-  const shownIncome = planMoney ?? totalIncome;
+  // Income, Balance and Savings rate all use this income (decision 07 Dec 2026)
+  // Decision 08 Dec 2026: Income = the plan's money in hand + the income entries of the period
+  const shownIncome = (planMoney ?? 0) + totalIncome;
   const balance = shownIncome - totalExpense;
-  const rate = planMoney !== null ? savingsRate(shownIncome, totalExpense) : savingsRate(totalIncome, totalExpense, wire?.rate);
+  const rate = planMoney ? savingsRate(shownIncome, totalExpense) : savingsRate(totalIncome, totalExpense, wire?.rate);
   // Decision 06 Dec 2026 (replaces OD-1): hidden counts nowhere, so balance and savings rate are
   // always shown; the server keeps `omitted` false.
   const omitted = wire?.omitted === true;

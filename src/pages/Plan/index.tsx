@@ -286,6 +286,7 @@ function ExistingPlan({
   });
   const accountsMoney = moneyQuery.data;
   const moneyDiffers = !plan.is_closed && accountsMoney !== undefined && accountsMoney !== plan.income_paise;
+  void moneyDiffers;   // used by the "Use ₹X" note, turned off for now (08 Dec 2026)
 
   // Decision 07 Dec 2026: money in hand can be edited to any amount, applied at once
   const [editMoney, setEditMoney] = useState(false);
@@ -343,6 +344,7 @@ function ExistingPlan({
               </span>
             </div>
           )}
+          {/* "Use ₹X as money in hand": turned off for now (08 Dec 2026); remove the comment to bring it back
           {moneyDiffers && accountsMoney !== undefined && (
             <div className="note">
               Your accounts now show {fmt(accountsMoney)} on 1 {mLabel(mk)}.{' '}
@@ -351,6 +353,7 @@ function ExistingPlan({
               </button>
             </div>
           )}
+          */}
           <div className="kv"><span>Total estimate</span><b>{fmt(plan.total_budget_paise)}</b></div>
           <div className="kv"><span>Estimated saving</span><b className={appES < 0 ? 'neg' : ''}>{fmt(appES)}</b></div>
           {!plan.is_closed && (

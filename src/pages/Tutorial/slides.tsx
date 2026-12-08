@@ -38,7 +38,7 @@ export const SLIDES: Slide[] = [
     body: [
       'More → Accounts: add each place you keep money (cash, bank, UPI, card, wallet) with its opening balance. Every entry changes its account\'s balance.',
       'A transfer (⇄) moves money between your own accounts; it is not income or expense.',
-      'The accounts\' total on the 1st is your money in hand: tap "Use as money in hand" to set it.',
+      'The accounts\' total on the 1st becomes your money in hand when you make the month\'s plan.',
     ],
     visual: (
       <Mock label="Accounts with balances and money in hand">
@@ -46,8 +46,7 @@ export const SLIDES: Slide[] = [
         <Kv k="🏦 SBI Savings" v="₹22,000" />
         <Kv k="📱 UPI wallet" v="₹3,000" />
         <div className="tut-line" />
-        <Kv k="Accounts total on 1 Dec" v="₹30,000" />
-        <Btn>Use ₹30,000 as money in hand</Btn>
+        <Kv k="Money in hand · Dec plan" v="₹30,000" />
       </Mock>
     ),
   },
@@ -253,7 +252,7 @@ export const SLIDES: Slide[] = [
   {
     id: 'reports', title: '14. Reports',
     body: [
-      'Pick a day, week, month, financial year or custom period. See income (your plan\'s money in hand), expense, balance and savings rate, then graphs by category, account, day and month.',
+      'Pick a day, week, month, financial year or custom period. See income (money in hand + income entries), expense, balance and savings rate, then graphs by category, account, day and month.',
       'Tap any bar, slice or calendar day to see its entries. Filter by category, account or tag. The calendar, top spends, last year\'s comparison and unusual spending are at the bottom.',
     ],
     visual: (
