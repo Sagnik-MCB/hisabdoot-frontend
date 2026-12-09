@@ -39,6 +39,9 @@ export function previewEsDelta(
   return before - after;
 }
 
+/** Largest paise value an input turns into (the server's backup limit, 10^15). */
+export const MAX_INPUT_PAISE = 1_000_000_000_000_000;
+
 /**
  * Convert a rupee string input ("120.50") to paise integer without float maths.
  * A third decimal rounds half up. Returns 0 on empty/invalid/negative.
@@ -50,7 +53,9 @@ export function rupeeInputToPaise(value: string): number {
   const frac = (m[2] ?? '').padEnd(3, '0');
   let paise = whole * 100 + parseInt(frac.slice(0, 2), 10);
   if (parseInt(frac[2], 10) >= 5) paise += 1;
-  return paise;
+  // 2nd break test 09 Dec 2026: 20 digits gave 1.23e+21 (precision lost, sent as "1.23e+21").
+  // Capped at the largest whole number the server takes; the server then says it is too large.
+  return Math.min(paise, MAX_INPUT_PAISE);
 }
 
 /**
