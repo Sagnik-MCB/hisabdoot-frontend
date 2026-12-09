@@ -14,7 +14,8 @@ const at = (s: string) => new Date(s + 'T00:00:00');
 
 /** From/to for a period containing `date`. Decision 06 Dec 2026: weeks run Sunday to Saturday. */
 export function periodDates(kind: PeriodKind, date: string): { from: string; to: string } {
-  const d = at(date);
+  let d = at(date);
+  if (Number.isNaN(d.getTime())) { d = new Date(); date = isoDate(d); }   // break testing 09 Dec 2026
   if (kind === 'week') {
     const sun = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
     const sat = new Date(sun.getFullYear(), sun.getMonth(), sun.getDate() + 6);
@@ -52,6 +53,6 @@ export function periodBody(p: PeriodState) {
 
 /** "HisabDoot_6_Dec_12_Dec_2026.html": the same name the server gives in Content-Disposition. */
 export function reportFileName(label: string): string {
-  const core = label.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  const core = label.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 80);
   return `HisabDoot_${core || 'report'}.html`;
 }

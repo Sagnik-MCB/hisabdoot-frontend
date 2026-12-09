@@ -148,6 +148,7 @@ export function amountError(expr: string): string | null {
 export function pressKey(expr: string, key: string): string {
   const isOp = (c: string) => (DISPLAY_OPS as readonly string[]).includes(c);
   const last = expr.slice(-1);
+  if (expr.length >= 60 && key !== '⌫') return expr;   // break testing 09 Dec 2026: no endless input
   if (isOp(key)) {
     if (expr === '') return key === '−' ? key : expr;   // allow leading minus only
     if (isOp(last)) return expr.length === 1 ? expr : expr.slice(0, -1) + key; // replace operator

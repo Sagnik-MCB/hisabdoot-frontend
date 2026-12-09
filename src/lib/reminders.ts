@@ -8,12 +8,14 @@ export const VIBRATE_LAST = 3;
 
 /** "HH:MM" plus minutes; a time past midnight wraps (it still belongs to the same day). */
 export function addMinutes(hm: string, mins: number): string {
+  if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(hm ?? '')) return hm ?? '';
   const [h, m] = hm.split(':').map(Number);
   const total = (((h * 60 + m + mins) % 1440) + 1440) % 1440;
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
 export function to12(hm: string): string {
+  if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(hm ?? '')) return hm ?? '';
   const [hStr, mStr] = hm.split(':');
   const h = parseInt(hStr, 10);
   return `${h % 12 || 12}:${mStr} ${h >= 12 ? 'PM' : 'AM'}`;
