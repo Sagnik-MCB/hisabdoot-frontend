@@ -46,7 +46,8 @@ export function filesToPrune(files: DriveFile[], keep = KEEP): DriveFile[] {
 /** True when an automatic backup is due today. */
 export function backupDue(last: string | null, todayStr: string): boolean {
   if (!last) return true;
-  const d = new Date(last);   // compare the phone's local dates, not UTC
+  const d = new Date(last);
+  if (Number.isNaN(d.getTime())) return true;   // a broken saved date must not stop backups   // compare the phone's local dates, not UTC
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` < todayStr;
 }
@@ -54,7 +55,8 @@ export function backupDue(last: string | null, todayStr: string): boolean {
 /** True when the last good backup is older than STALE_DAYS. */
 export function backupStale(last: string | null, now = new Date()): boolean {
   if (!last) return false;
-  return now.getTime() - new Date(last).getTime() > STALE_DAYS * 86_400_000;
+  const t = new Date(last).getTime();
+  return Number.isNaN(t) || now.getTime() - t > STALE_DAYS * 86_400_000;
 }
 
 export function multipartBody(boundary: string, meta: object, content: string): string {

@@ -54,6 +54,12 @@ export function short(paise: number): string {
 /**
  * Zero-pad a number to 2 digits.
  */
+// Break testing 09 Dec 2026: a bad date or time from old data showed "NaN undefined".
+// Helpers now give back what they got when it is not a real date / time.
+const okDate = (d: Date) => !Number.isNaN(d.getTime());
+const MK_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const HM_RE = /^([01]?\d|2[0-3]):[0-5]\d$/;
+
 export function pad(n: number): string {
   return n.toString().padStart(2, '0');
 }
@@ -63,6 +69,7 @@ export function pad(n: number): string {
  */
 export function dLabel(date: string): string {
   const d = new Date(date + 'T00:00:00');
+  if (!okDate(d)) return date ?? '';
   return `${d.getDate()} ${MON[d.getMonth()]}`;
 }
 
@@ -71,6 +78,7 @@ export function dLabel(date: string): string {
  */
 export function dFull(date: string): string {
   const d = new Date(date + 'T00:00:00');
+  if (!okDate(d)) return date ?? '';
   return `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
 }
 
@@ -78,6 +86,7 @@ export function dFull(date: string): string {
  * "Nov 2026" from a month-key "2026-11"
  */
 export function mLabel(mk: string): string {
+  if (!MK_RE.test(mk ?? '')) return mk ?? '';
   const [year, mon] = mk.split('-').map(Number);
   return `${MON[mon - 1]} ${year}`;
 }
@@ -93,6 +102,7 @@ export function mkOf(date: string): string {
  * Returns the number of days in a month given "2026-11"
  */
 export function daysIn(mk: string): number {
+  if (!MK_RE.test(mk ?? '')) return 30;
   const [year, mon] = mk.split('-').map(Number);
   return new Date(year, mon, 0).getDate();
 }
@@ -101,8 +111,9 @@ export function daysIn(mk: string): number {
  * Add n days to an ISO date string, returns ISO date string.
  */
 export function addDays(d: string, n: number): string {
-  const [y, m, day] = d.split('-').map(Number);
-  return isoDate(new Date(y, m - 1, day + n));
+  const [y, m, day] = (d ?? '').split('-').map(Number);
+  const out = new Date(y, m - 1, day + n);
+  return okDate(out) ? isoDate(out) : d ?? '';
 }
 
 /**
@@ -116,6 +127,7 @@ export function isoDate(d: Date): string {
  * Add n months to a month-key "2026-11", returns month-key.
  */
 export function addMonth(mk: string, n: number): string {
+  if (!MK_RE.test(mk ?? '')) return mk ?? '';
   const [year, mon] = mk.split('-').map(Number);
   const d = new Date(year, mon - 1 + n, 1);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
@@ -132,6 +144,7 @@ export function today(now: Date = new Date()): string {
  * Convert "HH:MM" to 12-hour format "9:30 PM"
  */
 export function t12(hm: string): string {
+  if (!HM_RE.test(hm ?? '')) return hm ?? '';
   const [hStr, mStr] = hm.split(':');
   let h = parseInt(hStr, 10);
   const m = mStr ?? '00';

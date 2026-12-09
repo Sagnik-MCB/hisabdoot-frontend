@@ -13,7 +13,8 @@ import type { PlanItem } from '../types';
  * preview: M - sum(estimates)
  */
 export function previewSaving(inHandPaise: number, estimatesPaise: number[]): number {
-  return inHandPaise - estimatesPaise.reduce((s, e) => s + e, 0);
+  const n = (v: number) => (Number.isFinite(v) ? v : 0);   // a half-typed field never shows NaN
+  return n(inHandPaise) - estimatesPaise.reduce((s, e) => s + n(e), 0);
 }
 
 /**
@@ -56,6 +57,7 @@ export function rupeeInputToPaise(value: string): number {
  * Convert paise to a rupee decimal string for input fields ("120.50", "120").
  */
 export function paiseToRupeeStr(paise: number): string {
+  if (!Number.isFinite(paise)) return '';
   const p = Math.round(paise);
   const abs = Math.abs(p);
   const rem = abs % 100;
