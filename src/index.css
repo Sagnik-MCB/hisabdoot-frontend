@@ -409,6 +409,7 @@ legend { font-size: 12px; font-weight: 700; color: var(--mute); padding: 0 4px; 
 .pi .chk { grid-column: 1 / -1; }
 .card.grid2 > * + * { margin-top: 0; }
 .card.center { text-align: center; }
+.about-logo { display: block; margin: 0 auto; }
 .card > .raw > * { margin-top: 8px; }
 .duo .card > * + * { margin-top: 2px; }
 

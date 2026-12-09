@@ -5,10 +5,10 @@ import PatternGrid from './PatternGrid';
 import RecoveryKeyReveal from './RecoveryKeyReveal';
 import {
   PASSWORD_MIN, describeUnlockError, getBiometry, hasBioOnDevice, resetWithRecoveryKey,
-  unlockWithBiometric, unlockWithPassword, unlockWithPattern, type BiometryInfo,
+  unlockWithBiometric, unlockWithPassword, unlockWithPattern, bioLabel, type BiometryInfo,
 } from './actions';
 
-type Mode = 'password' | 'pattern' | 'finger' | 'face' | 'recovery' | 'newkey';
+type Mode = 'password' | 'pattern' | 'bio' | 'recovery' | 'newkey';
 
 interface UnlockPanelProps {
   title?: string;
@@ -28,7 +28,7 @@ interface UnlockPanelProps {
 export default function UnlockPanel({ title = 'Unlock Hisabdoot', reason, needDek, onSuccess, onCancel, autoBio }: UnlockPanelProps) {
   const qc = useQueryClient();
   const { data: s } = useQuery<SettingsWithSecurity>({ queryKey: ['settings'], queryFn: () => settings.get() });
-  const [bio, setBio] = useState<BiometryInfo & { enrolled: boolean }>({ native: false, fingerprint: false, face: false, enrolled: false });
+  const [bio, setBio] = useState<BiometryInfo & { enrolled: boolean }>({ native: false, available: false, fingerprint: false, face: false, enrolled: false });
   const [mode, setMode] = useState<Mode>('password');
   const [pw, setPw] = useState('');
   const [rk, setRk] = useState('');
@@ -52,25 +52,24 @@ export default function UnlockPanel({ title = 'Unlock Hisabdoot', reason, needDe
     return () => { live = false; };
   }, []);
 
-  const canFinger = !!s?.finger && !!s?.bio_enabled && bio.fingerprint && bio.enrolled;
-  const canFace = !!s?.face && !!s?.bio_enabled && bio.face && bio.enrolled;
+  const canBio = (!!s?.finger || !!s?.face) && !!s?.bio_enabled && bio.available && bio.enrolled;
+  const bioName = bioLabel(bio);
+  const faceOnly = bioName === 'Face';
   const canPattern = !!s?.has_pattern && !needDek;
   const modes: [Mode, string][] = [
     ['password', 'Password'],
     ...(canPattern ? [['pattern', 'Pattern'] as [Mode, string]] : []),
-    ...(canFinger ? [['finger', 'Fingerprint'] as [Mode, string]] : []),
-    ...(canFace ? [['face', 'Face'] as [Mode, string]] : []),
+    ...(canBio ? [['bio', bioName] as [Mode, string]] : []),
   ];
 
   // Prefer biometric on the lock screen, and try it once automatically.
-  const autoRunBio = useEffectEvent((face: boolean) => { void runBio(face); });
+  const autoRunBio = useEffectEvent(() => { void runBio(); });
   useEffect(() => {
-    if (!autoBio || autoTried.current || (!canFinger && !canFace)) return;
+    if (!autoBio || autoTried.current || !canBio) return;
     autoTried.current = true;
-    const m: Mode = canFinger ? 'finger' : 'face';
-    setMode(m);
-    autoRunBio(m === 'face');
-  }, [autoBio, canFinger, canFace]);
+    setMode('bio');
+    autoRunBio();
+  }, [autoBio, canBio]);
 
   useEffect(() => {
     if (!lockedUntil) return;
@@ -106,14 +105,14 @@ export default function UnlockPanel({ title = 'Unlock Hisabdoot', reason, needDe
     finally { setBusy(false); }
   }
 
-  async function runBio(face: boolean) {
+  async function runBio() {
     if (busy) return;
     setBusy(true); setErr('');
-    try { await unlockWithBiometric(face); onSuccess(); }
+    try { await unlockWithBiometric(); onSuccess(); }
     catch (e) {
       const code = (e as { code?: string })?.code;
       if (code === 'userCancel' || code === 'appCancel' || code === 'systemCancel' || code === 'userFallback') setErr('');
-      else fail(e, face ? 'Face' : 'Fingerprint');
+      else fail(e, bioName);
     }
     finally { setBusy(false); }
   }
@@ -139,7 +138,7 @@ export default function UnlockPanel({ title = 'Unlock Hisabdoot', reason, needDe
     <>
       <h3>{heading}</h3>
       {reason && mode !== 'newkey' && mode !== 'recovery' && <p className="muted">{reason}</p>}
-      {needDek && mode === 'password' && <p className="muted">Use your app password{canFinger || canFace ? ' or biometric' : ''} — it is needed to open encrypted data.</p>}
+      {needDek && mode === 'password' && <p className="muted">Use your app password{canBio ? ' or biometric' : ''} — it is needed to open encrypted data.</p>}
 
       {modes.length > 1 && mode !== 'recovery' && mode !== 'newkey' && (
         <div className="seg" role="tablist" aria-label="Unlock method">
@@ -168,13 +167,13 @@ export default function UnlockPanel({ title = 'Unlock Hisabdoot', reason, needDe
         <PatternGrid key={patReset} mode="enter" onComplete={runPattern} disabled={waiting} busy={busy} />
       )}
 
-      {(mode === 'finger' || mode === 'face') && (
+      {mode === 'bio' && (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-          <button type="button" className={'bio' + (busy ? ' scan' : '')} aria-label={mode === 'face' ? 'Unlock with face' : 'Unlock with fingerprint'}
-            onClick={() => runBio(mode === 'face')} disabled={busy || waiting}>
-            {mode === 'face' ? '🙂' : '☝️'}
+          <button type="button" className={'bio' + (busy ? ' scan' : '')} aria-label={`Unlock with ${bioName.toLowerCase()}`}
+            onClick={() => runBio()} disabled={busy || waiting}>
+            {faceOnly ? '🙂' : '☝️'}
           </button>
-          <p className="muted">{busy ? 'Waiting for your phone…' : mode === 'face' ? 'Tap to unlock with your face.' : 'Tap to unlock with your fingerprint.'}</p>
+          <p className="muted">{busy ? 'Waiting for your phone…' : `Tap to unlock with the ${bioName.toLowerCase()} set up on your phone.`}</p>
         </div>
       )}
 

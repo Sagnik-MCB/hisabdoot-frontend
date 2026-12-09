@@ -5,6 +5,8 @@
     <!-- Phone testing 07 Dec 2026: read only to check whether a number is on WhatsApp before
          sharing; asked at the first WhatsApp share, never required. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Phone testing 09 Dec 2026: backup file into Downloads; needed only before Android 10. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <queries>
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />

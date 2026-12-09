@@ -3,6 +3,7 @@ import { settings } from '../../lib/api';
 import { useUIStore } from '../../store';
 import { useEffect } from 'react';
 import type { AppSettings } from '../../types';
+import { applyTheme } from '../../lib/theme';
 
 const THEMES = [
   { id: 'system', label: 'Follow phone', icon: '📱', desc: 'Matches your phone theme' },
@@ -21,40 +22,20 @@ export default function AppearanceScreen() {
 
   const currentTheme = appSettings?.theme ?? 'system';
 
-  useEffect(() => {
-    // Apply theme
-    if (currentTheme === 'system') {
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      document.documentElement.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
-    } else {
-      document.documentElement.setAttribute('data-theme', currentTheme);
-    }
-  }, [currentTheme]);
+  // Keep this phone in step with the theme saved on the server.
+  useEffect(() => { if (appSettings) applyTheme(currentTheme); }, [appSettings, currentTheme]);
 
   async function handleThemeChange(theme: AppSettings['theme']) {
+    applyTheme(theme);
+    qc.setQueryData<AppSettings>(['settings'], (old) => (old ? { ...old, theme } : old));
+    const label = theme === 'system' ? 'follow phone' : theme;
     try {
       await settings.setTheme(theme);
-      qc.invalidateQueries({ queryKey: ['settings'] });
-
-      // Apply immediately
-      if (theme === 'system') {
-        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        document.documentElement.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
-      } else {
-        document.documentElement.setAttribute('data-theme', theme);
-      }
-
-      showToast(`Theme set to ${theme === 'system' ? 'follow phone' : theme}.`);
+      showToast(`Theme set to ${label}.`);
     } catch {
-      // Apply locally anyway
-      if (theme === 'system') {
-        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        document.documentElement.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
-      } else {
-        document.documentElement.setAttribute('data-theme', theme);
-      }
-      showToast(`Theme set to ${theme} (offline).`);
+      showToast(`Theme set to ${label} on this phone. It will be saved when you are online.`);
     }
+    void qc.invalidateQueries({ queryKey: ['settings'] });
   }
 
   return (

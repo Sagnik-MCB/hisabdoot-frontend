@@ -9,6 +9,7 @@ interface HisabSharePlugin {
   pickContact(): Promise<PickedContact>;
   hasWhatsApp(o: { phone: string }): Promise<{ status: 'yes' | 'no' | 'unknown' }>;
   shareToWhatsApp(o: { path: string; phone?: string; caption?: string }): Promise<{ opened: WhatsAppOpened }>;
+  saveToDownloads(o: { name: string; data: string }): Promise<{ name: string; folder: string }>;
 }
 
 const native = Capacitor.isNativePlatform() ? registerPlugin<HisabSharePlugin>('HisabShare') : null;
@@ -39,4 +40,11 @@ export async function whatsAppStatus(phone: string): Promise<'yes' | 'no' | 'unk
   if (!native) return 'unknown';
   try { allowAway(); return (await native.hasWhatsApp({ phone })).status; }
   catch { return 'unknown'; }   // an older APK without this method
+}
+
+/** Save a text file into the phone's Downloads folder. Null on the web, an older APK or a failure. */
+export async function saveToDownloads(name: string, data: string): Promise<{ name: string; folder: string } | null> {
+  if (!native) return null;
+  try { return await native.saveToDownloads({ name, data }); }
+  catch { return null; }   // the caller falls back to the share sheet
 }

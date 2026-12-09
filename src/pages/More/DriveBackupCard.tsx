@@ -42,7 +42,7 @@ export default function DriveBackupCard() {
   const run = async (kind: typeof busy, fn: () => Promise<void>) => {
     setBusy(kind); setErr('');
     try { await fn(); }
-    catch (e) { if (!(e instanceof UnlockCancelled)) setErr((e as Error).message || 'Something went wrong.'); }
+    catch (e) { if (!(e instanceof UnlockCancelled) && (e as Error)?.name !== 'AbortError') setErr((e as Error).message || 'Something went wrong.'); }
     finally { setBusy(''); void refresh(); }
   };
 

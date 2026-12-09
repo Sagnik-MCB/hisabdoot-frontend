@@ -81,15 +81,34 @@ async function token(): Promise<string> {
   try {
     return (await GoogleAuth.refresh()).accessToken;
   } catch {
-    allowAway(); const u = await GoogleAuth.signIn();   // the signed-in account is gone: ask again
+    const u = await signIn();   // the signed-in account is gone: ask again
     await setP(K.email, u.email);
     return u.authentication.accessToken;
   }
 }
 
+/**
+ * Phone testing 09 Dec 2026: Google sign-in failed with only "Something went wrong". The plugin
+ * puts Google's status code in `code`; turn the common ones into a message that says what to fix.
+ */
+export function signInError(e: unknown): Error {
+  const code = String((e as { code?: unknown })?.code ?? '');
+  const msg = (e as Error)?.message ?? '';
+  if (code === '12501' || /cancel/i.test(msg)) { const c = new Error(''); c.name = 'AbortError'; return c; }
+  if (code === '7') return new DriveError('No internet connection. Connect and try again.');
+  if (code === '10') return new DriveError('Google sign-in is not set up for this app yet (Google error 10: the app\'s package name or signing key is not added in Google Cloud).');
+  if (code === '12500') return new DriveError('Google sign-in failed (Google error 12500). Check that the Google Cloud consent screen is complete and this account is allowed to use the app.');
+  return new DriveError(`Google sign-in failed${code ? ` (Google error ${code})` : ''}. Try again.`);
+}
+
+async function signIn() {
+  allowAway();
+  try { return await GoogleAuth.signIn(); } catch (e) { throw signInError(e); }
+}
+
 export async function connectDrive(): Promise<string> {
   await init();
-  allowAway(); const u = await GoogleAuth.signIn();
+  const u = await signIn();
   await setP(K.email, u.email);
   await setP(K.folder, null);
   return u.email;

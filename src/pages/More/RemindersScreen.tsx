@@ -61,9 +61,14 @@ export default function RemindersScreen() {
   const dirty = !!s && JSON.stringify(form) !== JSON.stringify(s.reminder);
   const times = reminderTimes(form.start, form.gap, form.count);
 
+  // Phone testing 09 Dec 2026: the picked tone is saved at once, so it is kept after leaving the app.
   async function chooseTone() {
     const r = await alarm.pickTone();
-    if (r && !r.cancelled) set({ tone: r.uri ?? '', tone_name: r.name || 'Default alarm' });
+    if (!r || r.cancelled) return;
+    if (r.unreadable) { showToast('This tone cannot be used for alarms. Choose one of the phone\'s own alarm tones.'); return; }
+    const next = { ...form!, tone: r.uri ?? '', tone_name: r.name || 'Default alarm' };
+    setForm(next);
+    save.mutate(next);
   }
 
   async function testAlarm() {
