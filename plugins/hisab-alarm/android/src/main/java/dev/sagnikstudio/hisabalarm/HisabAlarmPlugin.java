@@ -148,6 +148,9 @@ public class HisabAlarmPlugin extends Plugin {
         } else if (uri.equals(Settings.System.DEFAULT_ALARM_ALERT_URI)) {
             ret.put("uri", "");
             ret.put("name", "Default alarm");
+        } else if (!Alarms.readable(getContext(), uri)) {
+            // Phone testing 09 Dec 2026: a tone the app cannot open made the alarm silent.
+            ret.put("unreadable", true);
         } else {
             String name = "Phone tone";
             try {

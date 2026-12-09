@@ -12,10 +12,9 @@ export default function AboutScreen() {
         <h2 style={{ flex: 1, fontSize: 20, fontWeight: 800, margin: 0 }}>About</h2>
       </div>
       <div className="card center">
-        <Shield size={120} />
+        <Shield size={120} className="about-logo" />
         <h3>Hisabdoot</h3>
         <p>Know your money. Stay in control.</p>
-        <p lang="bn">হিসাবদূত</p>
       </div>
       <div className="card">
         <ul>

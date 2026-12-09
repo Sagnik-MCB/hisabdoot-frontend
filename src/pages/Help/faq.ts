@@ -72,7 +72,7 @@ export const FAQ: FaqSection[] = [
         'Spending within an estimate does not change the saving: that money was already planned.',
       ] },
       { id: 'approve', q: 'What are "saving changes waiting for approval"?', a: [
-        'Every change above first appears as pending. The top bar shows the approved saving and a chip like "2 pending −₹500". Tap it (or More → Saving approvals) to see each change and approve it. Approved saving + pending changes = the saving the app works out now.',
+        'Every change above first appears as pending. The top bar shows the approved saving and a chip like "2 pending −₹500". Tap it (or More → Alerts) to see each change and approve it. Approved saving + pending changes = the saving the app works out now.',
         'This way nothing moves your saving figure without you seeing it.',
       ] },
       { id: 'forecast', q: 'What is the forecast saving?', a: [

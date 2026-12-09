@@ -3,11 +3,16 @@ package dev.sagnikstudio.hisabshare;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
 import android.provider.ContactsContract;
+import android.provider.MediaStore;
 import androidx.activity.result.ActivityResult;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
@@ -20,7 +25,10 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 
 /** Sprint 8: phone contact picker (HIS-73) and one-button WhatsApp share (HIS-75). See src/lib/shareNative.ts. */
 @CapacitorPlugin(
@@ -160,6 +168,58 @@ public class HisabSharePlugin extends Plugin {
         } catch (RuntimeException e) {
             ret.put("status", "unknown");
         }
+        call.resolve(ret);
+    }
+
+    /**
+     * {name, data (text)} -> {name, folder}. Phone testing 09 Dec 2026: "Back up now" saves the
+     * encrypted backup straight into the phone's Downloads folder instead of opening the share sheet.
+     * Android 10+: MediaStore (no permission). Older: the public Downloads folder.
+     */
+    @PluginMethod
+    public void saveToDownloads(PluginCall call) {
+        String name = call.getString("name");
+        String data = call.getString("data");
+        if (name == null || data == null || name.contains("/")) { call.reject("bad_file"); return; }
+        byte[] bytes = data.getBytes(StandardCharsets.UTF_8);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentResolver cr = getContext().getContentResolver();
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                v.put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream");
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (uri == null) { call.reject("save_failed"); return; }
+                try (OutputStream out = cr.openOutputStream(uri)) {
+                    if (out == null) throw new IOException("no stream");
+                    out.write(bytes);
+                } catch (IOException e) {
+                    cr.delete(uri, null, null);
+                    throw e;
+                }
+                v.clear();
+                v.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                cr.update(uri, v, null, null);
+                // The phone may add " (1)" when a file with this name exists
+                try (Cursor c = cr.query(uri, new String[] { MediaStore.MediaColumns.DISPLAY_NAME }, null, null, null)) {
+                    if (c != null && c.moveToFirst() && c.getString(0) != null) name = c.getString(0);
+                }
+            } else {
+                File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                if (!dir.isDirectory() && !dir.mkdirs()) { call.reject("save_failed"); return; }
+                try (OutputStream out = new FileOutputStream(new File(dir, name))) {
+                    out.write(bytes);
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            call.reject("save_failed");
+            return;
+        }
+        JSObject ret = new JSObject();
+        ret.put("name", name);
+        ret.put("folder", "Downloads");
         call.resolve(ret);
     }
 

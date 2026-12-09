@@ -11,13 +11,16 @@ import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import DriveBackupCard from './DriveBackupCard';
+import { saveToDownloads } from '../../lib/shareNative';
 
 /**
- * Save a file. Native (Android): write to the cache dir and open the share sheet.
- * Web: Web Share with files when available, else a normal download.
+ * Save a file. Native (Android): straight into the phone's Downloads folder (phone testing
+ * 09 Dec 2026); an older APK without that falls back to the share sheet. Web: a normal download.
  */
-async function saveFile(name: string, text: string): Promise<'shared' | 'downloaded'> {
+async function saveFile(name: string, text: string): Promise<{ how: 'shared' | 'downloaded'; name: string }> {
   if (Capacitor.isNativePlatform()) {
+    const saved = await saveToDownloads(name, text);
+    if (saved) return { how: 'downloaded', name: saved.name };
     const { uri } = await Filesystem.writeFile({ path: name, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 });
     try {
       allowAway();
@@ -27,19 +30,9 @@ async function saveFile(name: string, text: string): Promise<'shared' | 'downloa
       if (/cancel/i.test((e as Error)?.message ?? '')) { const a = new Error('cancelled'); a.name = 'AbortError'; throw a; }
       throw e;
     }
-    return 'shared';
+    return { how: 'shared', name };
   }
   const blob = new Blob([text], { type: 'application/octet-stream' });
-  const file = typeof File !== 'undefined' ? new File([blob], name, { type: 'application/octet-stream' }) : null;
-  const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
-  if (file && nav.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], title: 'Hisabdoot backup' });
-      return 'shared';
-    } catch (e) {
-      if ((e as Error)?.name === 'AbortError') throw e;
-    }
-  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -48,7 +41,7 @@ async function saveFile(name: string, text: string): Promise<'shared' | 'downloa
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return 'downloaded';
+  return { how: 'downloaded', name };
 }
 
 async function needDek(reason: string): Promise<CryptoKey> {
@@ -73,8 +66,8 @@ export default function BackupScreen() {
       const dek = await needDek('Enter your app password to create an encrypted backup.');
       const data = await backup.export();
       const file = await encryptBackup(dek, data);
-      const how = await saveFile(`Hisabdoot_Backup_${today()}.hdbak`, JSON.stringify(file));
-      showToast(how === 'shared' ? 'Encrypted backup ready to save.' : 'Encrypted backup downloaded.');
+      const { how, name } = await saveFile(`Hisabdoot_Backup_${today()}.hdbak`, JSON.stringify(file));
+      showToast(how === 'shared' ? 'Encrypted backup ready to save.' : `Encrypted backup saved in Downloads: ${name}`);
     } catch (e) {
       if (e instanceof UnlockCancelled || (e as Error)?.name === 'AbortError') return;
       setErr(e instanceof ApiError && e.status === 0 ? 'You are offline. Connect to the internet and try again.' : `Backup failed: ${(e as Error).message}`);

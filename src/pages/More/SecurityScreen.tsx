@@ -9,7 +9,7 @@ import PatternGrid from '../../components/security/PatternGrid';
 import RecoveryKeyReveal from '../../components/security/RecoveryKeyReveal';
 import {
   PASSWORD_MIN, PATTERN_MIN, describeUnlockError, getBiometry, enableBiometric, disableBiometric,
-  rewrapPassword, rewrapRecovery, type BiometryInfo,
+  rewrapPassword, rewrapRecovery, bioLabel, type BiometryInfo,
 } from '../../components/security/actions';
 import type { Transaction } from '../../types';
 
@@ -56,20 +56,20 @@ export default function SecurityScreen() {
     });
   }
 
-  function toggleBio(kind: 'finger' | 'face') {
-    const on = !!s?.[kind];
-    const other = kind === 'finger' ? !!s?.face : !!s?.finger;
-    if (on) {
-      void guarded(kind, async () => {
-        await settings.updateSecurity({ [kind]: false });
-        if (!other) await disableBiometric();
-        showToast(kind === 'face' ? 'Face unlock turned off.' : 'Fingerprint unlock turned off.');
+  const bioOn = !!s?.finger || !!s?.face;
+
+  function toggleBio() {
+    if (bioOn) {
+      void guarded('bio', async () => {
+        await settings.updateSecurity({ finger: false, face: false });
+        await disableBiometric();
+        showToast('Biometric unlock turned off.');
       });
     } else {
-      void guarded(kind, async () => {
-        await enableBiometric(kind === 'face', !!s?.bio_enabled);
-        await settings.updateSecurity({ [kind]: true });
-        showToast(kind === 'face' ? 'Face unlock turned on.' : 'Fingerprint unlock turned on.');
+      void guarded('bio', async () => {
+        await enableBiometric(!!s?.bio_enabled);
+        await settings.updateSecurity({ finger: true, face: false });
+        showToast('Biometric unlock turned on.');
       }, { needDek: true, reason: 'Enter your app password to turn on biometric unlock.' });
     }
   }
@@ -88,22 +88,19 @@ export default function SecurityScreen() {
     } catch { /* cancelled */ }
   }
 
-  const bioRow = (kind: 'finger' | 'face', label: string) => {
-    const supported = kind === 'finger' ? bio?.fingerprint : bio?.face;
-    return (
-      <div className="kv">
-        <span>{label}</span>
-        {!bio ? <small>Checking…</small>
-          : !bio.native ? <small>Not available on this device</small>
-          : !supported ? <small>{kind === 'face' ? 'Not supported on this phone' : 'Not set up on this phone'}</small>
-          : (
-            <button className={'btn sm' + (s?.[kind] ? '' : ' ghost')} onClick={() => toggleBio(kind)} disabled={busy !== null} aria-pressed={!!s?.[kind]}>
-              {busy === kind ? '…' : s?.[kind] ? 'On' : 'Off'}
-            </button>
-          )}
-      </div>
-    );
-  };
+  const bioRow = () => (
+    <div className="kv">
+      <span>{bio ? bioLabel(bio) : 'Fingerprint or face'} unlock<small>Uses the fingerprint or face set up on your phone</small></span>
+      {!bio ? <small>Checking…</small>
+        : !bio.native ? <small>Not available on this device</small>
+        : !bio.available ? <small>Not set up on this phone</small>
+        : (
+          <button className={'btn sm' + (bioOn ? '' : ' ghost')} onClick={toggleBio} disabled={busy !== null} aria-pressed={bioOn}>
+            {busy === 'bio' ? '…' : bioOn ? 'On' : 'Off'}
+          </button>
+        )}
+    </div>
+  );
 
   return (
     <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '14px 16px 28px' }}>
@@ -141,8 +138,7 @@ export default function SecurityScreen() {
             <button className="btn sm ghost" onClick={() => openProtected('pattern')}>{s?.has_pattern ? 'Change pattern' : 'Set pattern'}</button>
           </span>
         </div>
-        {bioRow('finger', 'Fingerprint')}
-        {bioRow('face', 'Face unlock')}
+        {bioRow()}
         <div className="kv">
           <span>Lock the whole app</span>
           <button className={'btn sm' + (s?.app_lock ? '' : ' ghost')} onClick={toggleAppLock} disabled={busy !== null} aria-pressed={!!s?.app_lock}>

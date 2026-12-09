@@ -32,3 +32,13 @@ describe('Google Drive backup helpers (HIS-42)', () => {
     expect(b.endsWith('DATA\r\n--xx--')).toBe(true);
   });
 });
+
+describe('signInError', () => {
+  it('explains Google status codes', async () => {
+    const { signInError } = await import('./drive');
+    expect(signInError({ code: '10', message: 'Something went wrong' }).message).toContain('error 10');
+    expect(signInError({ code: '12501' }).name).toBe('AbortError');
+    expect(signInError({ code: '7' }).message).toContain('internet');
+    expect(signInError({ message: 'Something went wrong' }).message).toBe('Google sign-in failed. Try again.');
+  });
+});

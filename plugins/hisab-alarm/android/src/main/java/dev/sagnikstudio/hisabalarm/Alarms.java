@@ -49,6 +49,16 @@ final class Alarms {
         return u;
     }
 
+    /** True when this app can open the tone; the phone plays a notification sound only then. */
+    static boolean readable(Context ctx, Uri uri) {
+        if (uri == null) return false;
+        try (android.content.res.AssetFileDescriptor fd = ctx.getContentResolver().openAssetFileDescriptor(uri, "r")) {
+            return fd != null;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private static String channelId(Store st, boolean vibrate) {
         return CH_PREFIX + Integer.toHexString((st.toneUri == null ? "" : st.toneUri).hashCode())
             + (vibrate ? "_v" : "");
@@ -135,6 +145,24 @@ final class Alarms {
 
     static void show(Context ctx, long day, int index, boolean morning, boolean test) {
         Store st = Store.load(ctx);
+        // A saved tone that can no longer be opened would ring silently (or not post at all): use the default.
+        if (st.toneUri != null && !st.toneUri.isEmpty() && !readable(ctx, toneUri(st))) {
+            st.toneUri = "";
+            st.toneName = "Default alarm";
+            st.save(Scheduler.today());
+        }
+        try {
+            post(ctx, st, day, index, morning, test);
+        } catch (RuntimeException e) {
+            // e.g. SecurityException for the sound: ring with the default alarm tone instead
+            st.toneUri = "";
+            st.toneName = "Default alarm";
+            st.save(Scheduler.today());
+            post(ctx, st, day, index, morning, test);
+        }
+    }
+
+    private static void post(Context ctx, Store st, long day, int index, boolean morning, boolean test) {
         boolean vibrate = test || morning || Schedule.vibrates(st.cfg, index);
         refreshChannels(ctx, st);
         PendingIntent full = PendingIntent.getActivity(ctx, 4290, page(ctx, day, index, morning, test),

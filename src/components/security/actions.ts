@@ -130,24 +130,38 @@ export async function resetWithRecoveryKey(recoveryKey: string, newPassword: str
 
 // ─── Biometrics ────────────────────────────────────────────────────────────
 
+/**
+ * Phone testing 09 Dec 2026: Android does not let an app choose face or fingerprint. The phone's
+ * own prompt uses whatever is set up on it, so the app offers one "phone biometric" option.
+ */
 export interface BiometryInfo {
   native: boolean;
+  /** A fingerprint or face is set up on this phone. */
+  available: boolean;
+  /** The phone has a fingerprint sensor / face unlock (hardware; may not be set up). */
   fingerprint: boolean;
-  /** Face is offered only when the phone reports strong face biometry. */
   face: boolean;
 }
 
 export async function getBiometry(): Promise<BiometryInfo> {
-  if (!Capacitor.isNativePlatform()) return { native: false, fingerprint: false, face: false };
+  const none = { available: false, fingerprint: false, face: false };
+  if (!Capacitor.isNativePlatform()) return { native: false, ...none };
   try {
     const r = await BiometricAuth.checkBiometry();
     const types = r.biometryTypes?.length ? r.biometryTypes : [r.biometryType];
-    const fingerprint = r.isAvailable && types.some((t) => t === BiometryType.fingerprintAuthentication || t === BiometryType.touchId);
-    const face = r.strongBiometryIsAvailable && types.some((t) => t === BiometryType.faceAuthentication || t === BiometryType.faceId);
-    return { native: true, fingerprint, face };
+    const fingerprint = types.some((t) => t === BiometryType.fingerprintAuthentication || t === BiometryType.touchId);
+    const face = types.some((t) => t === BiometryType.faceAuthentication || t === BiometryType.faceId);
+    return { native: true, available: !!r.isAvailable, fingerprint, face };
   } catch {
-    return { native: true, fingerprint: false, face: false };
+    return { native: true, ...none };
   }
+}
+
+/** Name of the phone's biometric, for buttons and messages. */
+export function bioLabel(b: Pick<BiometryInfo, 'fingerprint' | 'face'>): string {
+  if (b.face && !b.fingerprint) return 'Face';
+  if (b.face && b.fingerprint) return 'Fingerprint or face';
+  return 'Fingerprint';
 }
 
 const bioKey = () => `hd_bio_${useAuthStore.getState().user?.id ?? 'user'}`;
@@ -160,12 +174,12 @@ async function readBio(): Promise<BioRecord | null> {
 }
 
 /** Enable biometric unlock (caller must already be unlocked with the DEK in memory). */
-export async function enableBiometric(face: boolean, serverEnabled: boolean): Promise<void> {
+export async function enableBiometric(serverEnabled: boolean): Promise<void> {
   await BiometricAuth.authenticate({
     reason: 'Confirm to turn on biometric unlock',
     cancelTitle: 'Cancel',
     androidTitle: 'Hisabdoot',
-    androidBiometryStrength: face ? AndroidBiometryStrength.strong : AndroidBiometryStrength.weak,
+    androidBiometryStrength: AndroidBiometryStrength.weak,
   });
   const existing = serverEnabled ? await readBio() : null;
   const secret = existing?.secret ?? randomSecret();
@@ -188,12 +202,12 @@ export async function hasBioOnDevice(): Promise<boolean> {
   try { return !!(await readBio()); } catch { return false; }
 }
 
-export async function unlockWithBiometric(face: boolean): Promise<void> {
+export async function unlockWithBiometric(): Promise<void> {
   await BiometricAuth.authenticate({
     reason: 'Unlock Hisabdoot',
     cancelTitle: 'Use password',
     androidTitle: 'Unlock Hisabdoot',
-    androidBiometryStrength: face ? AndroidBiometryStrength.strong : AndroidBiometryStrength.weak,
+    androidBiometryStrength: AndroidBiometryStrength.weak,
   });
   const rec = await readBio();
   if (!rec) throw new Error('Biometric unlock is not set up on this phone. Use your password.');

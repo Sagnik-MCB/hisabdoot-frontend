@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { allowAway } from '../store/security';
 
 /**
  * Sprint 6 day-end reminders: bridge to the local Android plugin `plugins/hisab-alarm`.
@@ -25,7 +26,7 @@ interface HisabAlarmPlugin {
   confirmDay(d: { date: string; kind: 'done' | 'none' }): Promise<void>;
   getState(): Promise<{ days: Record<string, DayState>; configured: boolean }>;
   takeAction(): Promise<{ action?: 'add-expense' | 'add-income'; date?: string }>;
-  pickTone(): Promise<{ uri?: string; name?: string; cancelled?: boolean }>;
+  pickTone(): Promise<{ uri?: string; name?: string; cancelled?: boolean; unreadable?: boolean }>;
   testAlarm(): Promise<void>;
   permissionStatus(): Promise<PermissionStatus>;
   openSetting(o: { kind: AlarmPermission }): Promise<void>;
@@ -51,8 +52,9 @@ export const alarm = {
   confirmDay: (date: string, kind: 'done' | 'none') => call((p) => p.confirmDay({ date, kind })),
   getState: () => call((p) => p.getState()),
   takeAction: () => call((p) => p.takeAction()),
-  pickTone: () => call((p) => p.pickTone()),
-  testAlarm: () => call((p) => p.testAlarm()),
+  // These open another screen: leaving the app for it must not lock the app or lose the form.
+  pickTone: () => { allowAway(); return call((p) => p.pickTone()); },
+  testAlarm: () => { allowAway(); return call((p) => p.testAlarm()); },
   permissionStatus: () => call((p) => p.permissionStatus()),
-  openSetting: (kind: AlarmPermission) => call((p) => p.openSetting({ kind })),
+  openSetting: (kind: AlarmPermission) => { allowAway(); return call((p) => p.openSetting({ kind })); },
 };

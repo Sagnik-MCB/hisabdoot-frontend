@@ -1,4 +1,5 @@
 import { QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { applyTheme, savedTheme } from './lib/theme';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useUIStore } from './store';
 import { useAuthStore } from './store/auth';
@@ -354,17 +355,11 @@ function Gate() {
 // ─── Root ─────────────────────────────────────────────────────────────────
 
 export default function App() {
-  // Apply theme from system preference on mount
+  // Apply the theme saved on this phone; "Follow phone" also follows later phone changes.
   useEffect(() => {
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    document.documentElement.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
-
-    // Listen for changes
+    applyTheme();
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const handler = (e: MediaQueryListEvent) => {
-      // Only update if theme is 'system'
-      document.documentElement.setAttribute('data-theme', e.matches ? 'dark' : 'light');
-    };
+    const handler = () => { if (savedTheme() === 'system') applyTheme('system'); };
     mq.addEventListener('change', handler);
     return () => mq.removeEventListener('change', handler);
   }, []);

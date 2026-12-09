@@ -21,7 +21,7 @@ const MENU_ITEMS: MenuItem[] = [
   { id: 'contacts', icon: '👥', title: 'Contacts', subtitle: 'Who you share reports with' },
   { id: 'reminders', icon: '⏰', title: 'Day-end alarms', subtitle: '10 or more ringing reminders' },
   { id: 'pending-days', icon: '📅', title: 'Pending days', subtitle: 'Days waiting for confirmation' },
-  { id: 'alerts', icon: '✅', title: 'Saving approvals', subtitle: 'Changes waiting for you' },
+  { id: 'alerts', icon: '✅', title: 'Alerts', subtitle: 'Saving changes and other alerts' },
   { id: 'security', icon: '🔒', title: 'Security and privacy', subtitle: 'Lock, hidden entries, recovery key' },
   { id: 'backup', icon: '☁️', title: 'Backup and restore', subtitle: 'Encrypted backup file' },
   { id: 'appearance', icon: '🌓', title: 'Appearance', subtitle: 'Light or dark' },
