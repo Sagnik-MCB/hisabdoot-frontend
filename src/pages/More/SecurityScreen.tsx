@@ -208,7 +208,8 @@ function ChangePasswordSheet({ onClose }: { onClose: () => void }) {
     setBusy(true);
     try {
       await requestUnlock({ reason: 'Unlock to change your app password.' });
-      await settings.changePassword({ current_password: cur, new_password: np });
+      const r = await settings.changePassword({ current_password: cur, new_password: np });
+      if (r?.unlock_token) useSecurityStore.getState().setUnlock(r.unlock_token, r.expires_in ?? 600);
       await rewrapPassword(np, cur);
       showToast('App password changed.');
       onClose();

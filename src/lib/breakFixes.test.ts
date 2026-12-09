@@ -43,3 +43,12 @@ describe('bad values from old data', () => {
     expect(backupStale('garbage')).toBe(true);
   });
 });
+
+describe('2nd break test 09 Dec 2026', () => {
+  it('caps a huge typed amount instead of losing precision', async () => {
+    const { rupeeInputToPaise, MAX_INPUT_PAISE } = await import('./calc');
+    expect(rupeeInputToPaise('12345678901234567890')).toBe(MAX_INPUT_PAISE);
+    expect(Number.isSafeInteger(rupeeInputToPaise('9'.repeat(400)))).toBe(true);
+    expect(rupeeInputToPaise('123.45')).toBe(12345);
+  });
+});

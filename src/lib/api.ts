@@ -407,10 +407,12 @@ export const settings = {
   /** Unlock with password / pattern (digits 1–9) / bio secret → unlock token. */
   unlock: (method:UnlockMethod, credential:string) => post<UnlockOut>('/settings/unlock',{method,credential}),
   onboard: async (d:{password:string;pattern?:string|null}) => { const r = await post<Wire>('/settings/onboard',{password:d.password,pattern:d.pattern||undefined}); return {settings:settingsOut(r),unlock_token:r.unlock_token as string,expires_in:(r.expires_in as number|undefined) ?? 600}; },
-  changePassword: (d:{current_password:string;new_password:string}) => post<void>('/settings/change-password',d),
+  /** 2nd break test 09 Dec 2026: the old unlock ends with the old password; the reply carries a new one. */
+  changePassword: (d:{current_password:string;new_password:string}) => request<{ok:boolean;unlock_token?:string;expires_in?:number}>('POST','/settings/change-password',d,undefined,{unlock:true}),
   setPattern: (pattern:string|null) => post<void>('/settings/set-pattern',{pattern}),
   resetPassword: (d:{recovery_key:string;new_password:string}) => post<{unlock_token:string;new_recovery_key:string;expires_in?:number}>('/settings/reset-password',d),
-  recoveryInitial: () => post<{key:string}>('/settings/recovery-key/initial'),
+  /** Needs the unlock that onboarding (or the password) gave (2nd break test 09 Dec 2026). */
+  recoveryInitial: () => request<{key:string}>('POST','/settings/recovery-key/initial',undefined,undefined,{unlock:true}),
   recoveryPrepare: () => post<{key:string;prepare_id:string}>('/settings/recovery-key/prepare'),
   recoveryCommit: (prepare_id:string) => post<void>('/settings/recovery-key/commit',{prepare_id}),
   getKeys: () => get<KeysOut>('/settings/keys'),
