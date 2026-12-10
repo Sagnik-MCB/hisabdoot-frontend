@@ -2,6 +2,11 @@ import { ApiError, isNetworkError } from './api';
 
 /** Plain-language text for entry and category API errors (Sprint 2 error codes). */
 const MESSAGES: Record<string, string> = {
+  // 3rd break test 10 Dec 2026
+  range_too_long: 'Choose a range of 10 years or less.',
+  limit_reached: 'You have reached the limit for this list. Delete one you no longer use first.',
+  body_too_large: 'This is too large to save.',
+  too_many_days: 'Too many days at once. Mark fewer days.',
   future_date: 'The date cannot be in the future.',
   to_acc_required: 'Select the account to move money to.',
   transfer_same_account: 'Choose two different accounts for a transfer.',

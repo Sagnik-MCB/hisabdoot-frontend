@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { accounts, categories, plans, reports, transactions } from '../../lib/api';
+import { ApiError, accounts, categories, plans, reports, transactions } from '../../lib/api';
+import { entryErrorMessage } from '../../lib/entryErrors';
 import { dFull, fmt, mkOf, addMonth, today } from '../../lib/format';
 import { ordered, periodDates, periodLabel, type PeriodKind, type PeriodState } from '../../lib/reportPeriod';
 import { useUIStore } from '../../store';
@@ -161,7 +162,7 @@ export default function Reports() {
   // Custom ranges may be entered backwards; the server swaps them too.
   const [qFrom, qTo] = ordered(period);
 
-  const { data, isLoading, isError } = useQuery<ReportData>({
+  const { data, isLoading, isError, error } = useQuery<ReportData>({
     queryKey: ['reports', period.kind, qFrom, qTo, incHidden, reportFilters],
     queryFn: () => reports.getData(period),
     enabled: Boolean(qFrom && qTo),
@@ -308,7 +309,9 @@ export default function Reports() {
 
         {isError && (
           <div className="banner" style={{ borderLeftColor: 'var(--amber)' }}>
-            <p>Could not load report data. Check your connection and try again.</p>
+            <p>{error instanceof ApiError && error.message === 'range_too_long'
+              ? entryErrorMessage(error)
+              : 'Could not load report data. Check your connection and try again.'}</p>
           </div>
         )}
 

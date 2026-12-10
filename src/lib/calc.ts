@@ -46,6 +46,13 @@ export const MAX_INPUT_PAISE = 1_000_000_000_000_000;
  * Convert a rupee string input ("120.50") to paise integer without float maths.
  * A third decimal rounds half up. Returns 0 on empty/invalid/negative.
  */
+/** Like rupeeInputToPaise, with an optional leading minus: money in hand is negative when a
+ * card is spent beyond the cash (3rd break test 10 Dec 2026). */
+export function signedRupeeInputToPaise(value: string): number {
+  const s = (value ?? '').trim();
+  return s.startsWith('-') ? 0 - rupeeInputToPaise(s.slice(1)) || 0 : rupeeInputToPaise(s);
+}
+
 export function rupeeInputToPaise(value: string): number {
   const m = /^\s*(\d*)(?:\.(\d*))?\s*$/.exec(value ?? '');
   if (!m || (!m[1] && !m[2])) return 0;
