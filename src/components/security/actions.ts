@@ -131,36 +131,48 @@ export async function resetWithRecoveryKey(recoveryKey: string, newPassword: str
 // ─── Biometrics ────────────────────────────────────────────────────────────
 
 /**
- * Phone testing 09 Dec 2026: Android does not let an app choose face or fingerprint. The phone's
- * own prompt uses whatever is set up on it, so the app offers one "phone biometric" option.
+ * Android has no API to ask for "face only" or "fingerprint only". What it does allow is the
+ * strength: STRONG (Class 3) accepts only strong biometrics, and on most phones that is the
+ * fingerprint, because face unlock is usually Class 2 (weak). WEAK accepts both.
+ * So the Fingerprint toggle uses STRONG and the Face toggle uses WEAK (fingerprint also works then).
  */
 export interface BiometryInfo {
   native: boolean;
   /** A fingerprint or face is set up on this phone. */
   available: boolean;
+  /** A strong (Class 3) biometric is set up, needed for fingerprint-only unlock. */
+  strong: boolean;
   /** The phone has a fingerprint sensor / face unlock (hardware; may not be set up). */
   fingerprint: boolean;
   face: boolean;
 }
 
 export async function getBiometry(): Promise<BiometryInfo> {
-  const none = { available: false, fingerprint: false, face: false };
+  const none = { available: false, strong: false, fingerprint: false, face: false };
   if (!Capacitor.isNativePlatform()) return { native: false, ...none };
   try {
     const r = await BiometricAuth.checkBiometry();
     const types = r.biometryTypes?.length ? r.biometryTypes : [r.biometryType];
     const fingerprint = types.some((t) => t === BiometryType.fingerprintAuthentication || t === BiometryType.touchId);
     const face = types.some((t) => t === BiometryType.faceAuthentication || t === BiometryType.faceId);
-    return { native: true, available: !!r.isAvailable, fingerprint, face };
+    return { native: true, available: !!r.isAvailable, strong: !!r.strongBiometryIsAvailable, fingerprint, face };
   } catch {
     return { native: true, ...none };
   }
 }
 
-/** Name of the phone's biometric, for buttons and messages. */
-export function bioLabel(b: Pick<BiometryInfo, 'fingerprint' | 'face'>): string {
-  if (b.face && !b.fingerprint) return 'Face';
-  if (b.face && b.fingerprint) return 'Fingerprint or face';
+/** Which biometric unlock the user turned on (More → Security). */
+export interface BioChoice { finger?: boolean | null; face?: boolean | null; }
+
+/** Face on → WEAK (face or fingerprint). Only fingerprint on → STRONG (fingerprint only on most phones). */
+export function bioStrength(c: BioChoice): AndroidBiometryStrength {
+  return c.face ? AndroidBiometryStrength.weak : AndroidBiometryStrength.strong;
+}
+
+/** Name for the unlock button, from what the user turned on. */
+export function unlockBioLabel(c: BioChoice): string {
+  if (c.face && c.finger) return 'Fingerprint or face';
+  if (c.face) return 'Face';
   return 'Fingerprint';
 }
 
@@ -174,12 +186,12 @@ async function readBio(): Promise<BioRecord | null> {
 }
 
 /** Enable biometric unlock (caller must already be unlocked with the DEK in memory). */
-export async function enableBiometric(serverEnabled: boolean): Promise<void> {
+export async function enableBiometric(serverEnabled: boolean, choice: BioChoice): Promise<void> {
   await BiometricAuth.authenticate({
-    reason: 'Confirm to turn on biometric unlock',
+    reason: `Confirm to turn on ${unlockBioLabel(choice).toLowerCase()} unlock`,
     cancelTitle: 'Cancel',
     androidTitle: 'Hisabdoot',
-    androidBiometryStrength: AndroidBiometryStrength.weak,
+    androidBiometryStrength: bioStrength(choice),
   });
   const existing = serverEnabled ? await readBio() : null;
   const secret = existing?.secret ?? randomSecret();
@@ -202,12 +214,12 @@ export async function hasBioOnDevice(): Promise<boolean> {
   try { return !!(await readBio()); } catch { return false; }
 }
 
-export async function unlockWithBiometric(): Promise<void> {
+export async function unlockWithBiometric(choice: BioChoice): Promise<void> {
   await BiometricAuth.authenticate({
     reason: 'Unlock Hisabdoot',
     cancelTitle: 'Use password',
     androidTitle: 'Unlock Hisabdoot',
-    androidBiometryStrength: AndroidBiometryStrength.weak,
+    androidBiometryStrength: bioStrength(choice),
   });
   const rec = await readBio();
   if (!rec) throw new Error('Biometric unlock is not set up on this phone. Use your password.');

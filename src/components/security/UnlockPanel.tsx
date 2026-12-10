@@ -5,7 +5,7 @@ import PatternGrid from './PatternGrid';
 import RecoveryKeyReveal from './RecoveryKeyReveal';
 import {
   PASSWORD_MIN, describeUnlockError, getBiometry, hasBioOnDevice, resetWithRecoveryKey,
-  unlockWithBiometric, unlockWithPassword, unlockWithPattern, bioLabel, type BiometryInfo,
+  unlockWithBiometric, unlockWithPassword, unlockWithPattern, unlockBioLabel, type BiometryInfo,
 } from './actions';
 
 type Mode = 'password' | 'pattern' | 'bio' | 'recovery' | 'newkey';
@@ -28,7 +28,7 @@ interface UnlockPanelProps {
 export default function UnlockPanel({ title = 'Unlock Hisabdoot', reason, needDek, onSuccess, onCancel, autoBio }: UnlockPanelProps) {
   const qc = useQueryClient();
   const { data: s } = useQuery<SettingsWithSecurity>({ queryKey: ['settings'], queryFn: () => settings.get() });
-  const [bio, setBio] = useState<BiometryInfo & { enrolled: boolean }>({ native: false, available: false, fingerprint: false, face: false, enrolled: false });
+  const [bio, setBio] = useState<BiometryInfo & { enrolled: boolean }>({ native: false, available: false, strong: false, fingerprint: false, face: false, enrolled: false });
   const [mode, setMode] = useState<Mode>('password');
   const [pw, setPw] = useState('');
   const [rk, setRk] = useState('');
@@ -52,8 +52,10 @@ export default function UnlockPanel({ title = 'Unlock Hisabdoot', reason, needDe
     return () => { live = false; };
   }, []);
 
-  const canBio = (!!s?.finger || !!s?.face) && !!s?.bio_enabled && bio.available && bio.enrolled;
-  const bioName = bioLabel(bio);
+  const bioChoice = { finger: !!s?.finger, face: !!s?.face };
+  // Fingerprint-only needs a strong biometric; face (WEAK) works with any.
+  const canBio = (bioChoice.face ? bio.available : bioChoice.finger && bio.strong) && !!s?.bio_enabled && bio.enrolled;
+  const bioName = unlockBioLabel(bioChoice);
   const faceOnly = bioName === 'Face';
   const canPattern = !!s?.has_pattern && !needDek;
   const modes: [Mode, string][] = [
@@ -108,7 +110,7 @@ export default function UnlockPanel({ title = 'Unlock Hisabdoot', reason, needDe
   async function runBio() {
     if (busy) return;
     setBusy(true); setErr('');
-    try { await unlockWithBiometric(); onSuccess(); }
+    try { await unlockWithBiometric(bioChoice); onSuccess(); }
     catch (e) {
       const code = (e as { code?: string })?.code;
       if (code === 'userCancel' || code === 'appCancel' || code === 'systemCancel' || code === 'userFallback') setErr('');
