@@ -154,7 +154,8 @@ async function send(method: string, url: string, body?: unknown, opts: SendOpts 
       } catch {
         return res;
       }
-      return send(method, url, body, { ...opts, unlockRetried: true });
+      // the call is sent again with the new unlock (it may not have carried one the first time)
+      return send(method, url, body, { ...opts, unlock: true, unlockRetried: true });
     }
   }
   return res;
@@ -404,23 +405,24 @@ export const settings = {
   setTheme: (theme:AppSettings['theme']) => patch('/settings/theme?'+new URLSearchParams({theme:themeToServer(theme)})),
   /** HIS-51/52/57/60: 422 min_reminders below 10. */
   updateReminders: (d:ReminderSettings) => patch('/settings/reminders',{rem_count:d.count,rem_start:d.start,rem_gap:d.gap,rem_morning:d.morning,rem_tone:d.tone,rem_tone_name:d.tone_name}),
-  /** PATCH /settings/security — unlock required (HD-10). */
-  updateSecurity: (d:{app_lock?:boolean;finger?:boolean;face?:boolean}) => patch<Wire>('/settings/security',d),
+  /** PATCH /settings/security — password or biometric unlock required (HD-10, HIS-48).
+   * Checklist run 10 Dec 2026: lock settings send the unlock even while hidden data is not shown. */
+  updateSecurity: (d:{app_lock?:boolean;finger?:boolean;face?:boolean}) => request<Wire>('PATCH','/settings/security',d,undefined,{unlock:true}),
   /** Unlock with password / pattern (digits 1–9) / bio secret → unlock token. */
   unlock: (method:UnlockMethod, credential:string) => post<UnlockOut>('/settings/unlock',{method,credential}),
   onboard: async (d:{password:string;pattern?:string|null}) => { const r = await post<Wire>('/settings/onboard',{password:d.password,pattern:d.pattern||undefined}); return {settings:settingsOut(r),unlock_token:r.unlock_token as string,expires_in:(r.expires_in as number|undefined) ?? 600}; },
   /** 2nd break test 09 Dec 2026: the old unlock ends with the old password; the reply carries a new one. */
   changePassword: (d:{current_password:string;new_password:string}) => request<{ok:boolean;unlock_token?:string;expires_in?:number}>('POST','/settings/change-password',d,undefined,{unlock:true}),
-  setPattern: (pattern:string|null) => post<void>('/settings/set-pattern',{pattern}),
+  setPattern: (pattern:string|null) => request<void>('POST','/settings/set-pattern',{pattern},undefined,{unlock:true}),
   resetPassword: (d:{recovery_key:string;new_password:string}) => post<{unlock_token:string;new_recovery_key:string;expires_in?:number}>('/settings/reset-password',d),
   /** Needs the unlock that onboarding (or the password) gave (2nd break test 09 Dec 2026). */
   recoveryInitial: () => request<{key:string}>('POST','/settings/recovery-key/initial',undefined,undefined,{unlock:true}),
-  recoveryPrepare: () => post<{key:string;prepare_id:string}>('/settings/recovery-key/prepare'),
-  recoveryCommit: (prepare_id:string) => post<void>('/settings/recovery-key/commit',{prepare_id}),
+  recoveryPrepare: () => request<{key:string;prepare_id:string}>('POST','/settings/recovery-key/prepare',undefined,undefined,{unlock:true}),
+  recoveryCommit: (prepare_id:string) => request<void>('POST','/settings/recovery-key/commit',{prepare_id},undefined,{unlock:true}),
   getKeys: () => get<KeysOut>('/settings/keys'),
-  putKeys: (k:KeyBundle|KeysPut) => put<void>('/settings/keys',k),
-  bioEnable: (secret:string) => post<void>('/settings/bio',{secret}),
-  bioDisable: () => del('/settings/bio'),
+  putKeys: (k:KeyBundle|KeysPut) => request<void>('PUT','/settings/keys',k,undefined,{unlock:true}),
+  bioEnable: (secret:string) => request<void>('POST','/settings/bio',{secret},undefined,{unlock:true}),
+  bioDisable: () => request<void>('DELETE','/settings/bio',undefined,undefined,{unlock:true}),
   /** HIS-54/57/58: "none" on a day with visible entries is stored as "done". */
   updateDays: (d:Record<string,DayStatus>) => patch<Record<string,DayStatus>>('/settings/days',d),
   pendingDays: () => get<PendingDay[]>('/settings/pending-days'),
