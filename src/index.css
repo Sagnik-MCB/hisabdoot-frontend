@@ -490,9 +490,12 @@ legend { font-size: 12px; font-weight: 700; color: var(--mute); padding: 0 4px; 
 .key { font: 800 20px/1.6 ui-monospace, monospace; text-align: center; letter-spacing: .04em; background: var(--amtint); border-radius: 14px; padding: 14px; }
 
 /* ── pattern lock ── */
-.pattern { display: grid; grid-template-columns: repeat(3, 56px); gap: 18px; justify-content: center; touch-action: none; padding: 4px; }
-.pattern button { width: 56px; height: 56px; border-radius: 50%; border: 2px solid var(--ghostline); background: var(--card); font-weight: 800; touch-action: none; cursor: pointer; font-family: inherit; }
-.pattern button.on { background: var(--brand); border-color: #B9F0D8; color: #fff; }
+.pattern { position: relative; display: grid; grid-template-columns: repeat(3, 64px); grid-auto-rows: 64px; gap: 14px; justify-content: center; touch-action: none; padding: 4px; }
+.pattern-lines { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.pattern-lines polyline, .pattern-lines line { fill: none; stroke: var(--brand); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+.pattern button { position: relative; width: 64px; height: 64px; border-radius: 50%; border: 0; background: transparent; padding: 0; display: grid; place-items: center; touch-action: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pattern .pdot { width: 14px; height: 14px; border-radius: 50%; background: var(--mute); transition: transform .12s, background .12s; pointer-events: none; }
+.pattern button.on .pdot { background: var(--brand); transform: scale(1.35); box-shadow: 0 0 0 9px color-mix(in srgb, var(--brand) 22%, transparent); }
 
 /* ── biometric ── */
 .bio { width: 92px; height: 92px; border-radius: 50%; border: 3px solid var(--ghostline); background: var(--tint); font-size: 40px; display: grid; place-items: center; }

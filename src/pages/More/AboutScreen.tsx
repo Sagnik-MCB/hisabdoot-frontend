@@ -29,7 +29,7 @@ export default function AboutScreen() {
         <ul>
           <li>WhatsApp sharing is simulated — nothing is actually sent.</li>
           <li>Google Drive backup is simulated.</li>
-          <li>Fingerprint and face unlock are not available.</li>
+          <li>Fingerprint unlock is not available.</li>
           <li>Alarm scheduling is simulated.</li>
           <li>Pattern lock is a UI prototype.</li>
         </ul>
