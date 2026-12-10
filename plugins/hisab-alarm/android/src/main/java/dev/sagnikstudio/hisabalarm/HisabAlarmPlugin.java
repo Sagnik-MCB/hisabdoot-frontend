@@ -48,11 +48,15 @@ public class HisabAlarmPlugin extends Plugin {
     public void configure(PluginCall call) {
         Context ctx = getContext();
         Store st = Store.load(ctx);
+        int oldStart = st.cfg.start, oldGap = st.cfg.gap, oldCount = st.cfg.count;
         st.cfg.count = Math.max(Schedule.MIN_COUNT, call.getInt("count", st.cfg.count));
         st.cfg.start = Schedule.parseHm(call.getString("start"), st.cfg.start);
         st.cfg.gap = Math.max(1, call.getInt("gap", st.cfg.gap));
         st.cfg.morning = Schedule.parseHm(call.getString("morning"), st.cfg.morning);
         if (st.cfg.sinceMs <= 0) st.cfg.sinceMs = System.currentTimeMillis();
+        else if (st.cfg.start != oldStart || st.cfg.gap != oldGap || st.cfg.count != oldCount) {
+            Schedule.reconfigure(st.cfg, st.days, System.currentTimeMillis(), Scheduler.LOCAL);
+        }
         String tone = call.getString("tone", st.toneUri);
         st.toneUri = tone == null ? "" : tone;
         String name = call.getString("toneName", st.toneName);

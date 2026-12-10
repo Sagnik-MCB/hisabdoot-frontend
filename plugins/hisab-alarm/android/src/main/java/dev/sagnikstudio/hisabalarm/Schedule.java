@@ -119,6 +119,32 @@ public final class Schedule {
         return best;
     }
 
+    /**
+     * The reminder times changed (phone testing 10 Dec 2026: start moved from 9:00 to 9:30 pm at
+     * 9:20 pm and nothing rang at 9:30). lastFired and shift are indexes/minutes of the old
+     * times, so today's and yesterday's unconfirmed runs are re-based on the new times: what is
+     * already past counts as rung, the rest will ring, snoozes are dropped, and a day that was
+     * marked Pending only because the old run had ended starts again if its new run has not.
+     */
+    public static void reconfigure(Config c, Map<Long, DayState> days, long now, TimeBase tb) {
+        if (c.sinceMs <= 0) return;
+        long today = tb.dayOf(now);
+        int n = count(c);
+        for (long d = today - 1; d <= today; d++) {
+            DayState s = days.get(d);
+            if (s == null || s.confirmed()) continue;
+            if (s.pending() && tb.at(d, c.start + (n - 1) * c.gap) + RING_MS <= now) continue;
+            s.state = "";
+            s.shift = 0;
+            s.morningDone = false;
+            s.morningShift = 0;
+            s.lastFired = -1;
+            for (int i = 0; i < n; i++) {
+                if (tb.at(d, c.start + i * c.gap) <= now) s.lastFired = i; else break;
+            }
+        }
+    }
+
     /** A reminder rang. */
     public static void fired(DayState s, int index, boolean morning) {
         if (morning) s.morningDone = true;
