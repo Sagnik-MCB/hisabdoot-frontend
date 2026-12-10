@@ -13,7 +13,6 @@ import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import androidx.core.app.NotificationCompat;
-import androidx.core.app.NotificationManagerCompat;
 import java.util.List;
 
 /**
@@ -39,26 +38,6 @@ final class Alarms {
     private static final long[] VIBRATE = {0, 800, 600, 800, 600};
 
     private Alarms() {}
-
-    static boolean vibrates(Store st, int index, boolean morning, boolean test) {
-        return test || morning || Schedule.vibrates(st.cfg, index);
-    }
-
-    /**
-     * Phone testing 10 Dec 2026: the test alarm page opened but nothing rang. The sound comes from
-     * the notification, which is silent when notifications are off for the app, the channel was
-     * muted or lowered (some phones do this by default), or Do Not Disturb blocks it. Then the
-     * alarm page plays the tone itself.
-     */
-    static boolean notificationRings(Context ctx, boolean vibrate) {
-        if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return false;
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true;
-        NotificationManager nm = ctx.getSystemService(NotificationManager.class);
-        if (nm == null) return false;
-        NotificationChannel ch = nm.getNotificationChannel(channelId(Store.load(ctx), vibrate));
-        if (ch == null || ch.getSound() == null || ch.getImportance() < NotificationManager.IMPORTANCE_DEFAULT) return false;
-        return nm.getCurrentInterruptionFilter() == NotificationManager.INTERRUPTION_FILTER_ALL || ch.canBypassDnd();
-    }
 
     static Uri toneUri(Store st) {
         if (st.toneUri != null && !st.toneUri.isEmpty()) {
@@ -184,7 +163,7 @@ final class Alarms {
     }
 
     private static void post(Context ctx, Store st, long day, int index, boolean morning, boolean test) {
-        boolean vibrate = vibrates(st, index, morning, test);
+        boolean vibrate = test || morning || Schedule.vibrates(st.cfg, index);
         refreshChannels(ctx, st);
         PendingIntent full = PendingIntent.getActivity(ctx, 4290, page(ctx, day, index, morning, test),
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);

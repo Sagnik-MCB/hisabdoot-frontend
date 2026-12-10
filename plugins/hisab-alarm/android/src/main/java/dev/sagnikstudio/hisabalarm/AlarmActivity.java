@@ -5,10 +5,6 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.media.AudioAttributes;
-import android.media.MediaPlayer;
-import android.media.RingtoneManager;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -38,8 +34,6 @@ public class AlarmActivity extends Activity {
     private int index;
     private boolean morning;
     private boolean test;
-    /** Plays the tone here when the notification cannot (see Alarms.notificationRings). */
-    private MediaPlayer player;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -65,7 +59,6 @@ public class AlarmActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacks(timeout);
-        stopTone();
         super.onDestroy();
     }
 
@@ -81,41 +74,8 @@ public class AlarmActivity extends Activity {
             return;
         }
         render();
-        Store st = Store.load(this);
-        if (!Alarms.notificationRings(this, Alarms.vibrates(st, index, morning, test))) startTone(Alarms.toneUri(st));
         handler.removeCallbacks(timeout);
         handler.postDelayed(timeout, Schedule.RING_MS);
-    }
-
-    private void startTone(Uri uri) {
-        if (player != null) return;
-        Uri[] tries = { uri, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
-            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE) };
-        for (Uri u : tries) {
-            if (u == null) continue;
-            MediaPlayer mp = new MediaPlayer();
-            try {
-                mp.setAudioAttributes(new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build());
-                mp.setDataSource(this, u);
-                mp.setLooping(true);
-                mp.prepare();
-                mp.start();
-                player = mp;
-                return;
-            } catch (Exception e) {
-                mp.release();                       // this tone cannot be played: try the next
-            }
-        }
-    }
-
-    private void stopTone() {
-        if (player == null) return;
-        try { player.stop(); } catch (IllegalStateException ignored) { /* not started */ }
-        player.release();
-        player = null;
     }
 
     private int dp(int v) {
