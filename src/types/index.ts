@@ -78,6 +78,8 @@ export interface Transaction {
   new_alerts?: NewAlert[];
   /** HIS-79: a bill photo is attached (fetched separately). */
   has_photo?: boolean;
+  /** The entry is hidden because its plan item is hidden (HD-05). */
+  item_hidden?: boolean;
 }
 
 export interface TransactionFilters {

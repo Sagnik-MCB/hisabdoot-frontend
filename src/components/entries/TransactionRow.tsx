@@ -61,7 +61,7 @@ export default function TransactionRow({ tx }: TransactionRowProps) {
         <b>
           {title}
           {tx.has_photo && <span aria-label="Has a bill photo" title="Bill photo"> 📎</span>}
-          {tx.is_hidden && <span className="hid">Hidden</span>}
+          {(tx.is_hidden || tx.item_hidden) && <span className="hid">Hidden</span>}
         </b>
         {subtitle && <small>{subtitle}</small>}
       </span>
