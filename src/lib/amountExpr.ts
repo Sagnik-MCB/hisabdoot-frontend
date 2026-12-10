@@ -73,7 +73,8 @@ export function evalAmount(expr: string): ExprResult {
   if (!toks.length) return fail('empty');
 
   // Leading minus is allowed only to produce a (rejected) negative result: "−5" → −500.
-  if (toks[0].k === 'op') {
+  const signed = toks[0].k === 'op';
+  if (signed) {
     if (toks[0].v !== '-' && toks[0].v !== '+') return fail('invalid');
     toks.unshift({ k: 'num', v: { n: 0n, d: 1n } });
   }
@@ -81,7 +82,9 @@ export function evalAmount(expr: string): ExprResult {
   for (let i = 0; i < toks.length; i++) {
     if ((i % 2 === 0) !== (toks[i].k === 'num')) return fail('invalid');
   }
-  const hasOp = toks.length > 1;
+  // A sign alone ("-5", e.g. after `=` on 5−10) leaves nothing to calculate, so Save shows
+  // "Amount must be above zero" instead of calculating again (manual test 10 Dec 2026).
+  const hasOp = toks.length > (signed ? 3 : 1);
 
   // first pass: × and ÷ ; second pass: + and −
   const terms: Frac[] = [];
