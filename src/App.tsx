@@ -25,6 +25,7 @@ import LockScreen from './pages/LockScreen';
 const Onboarding = lazy(() => import('./pages/Onboarding'));
 import { useAutoLock } from './components/security/useAutoLock';
 import { useReminderSync } from './components/reminders/useReminderSync';
+import { useAndroidBack } from './lib/back';
 import { persistQueryCache, restoreQueryCache } from './store/persistCache';
 import { Preferences } from '@capacitor/preferences';
 
@@ -156,6 +157,7 @@ function AppShell() {
 
   // Sprint 6: keep the phone's day-end reminders in step with the server
   useReminderSync(!appLocked);
+  useAndroidBack();
 
   const planQuery = useQuery<MonthlyPlan | null>({
     queryKey: ['plan', mk],

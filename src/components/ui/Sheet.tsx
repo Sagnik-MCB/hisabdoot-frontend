@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import clsx from 'clsx';
+import { useBackClose } from '../../lib/back';
 
 interface SheetProps {
   open: boolean;
@@ -23,6 +24,9 @@ export default function Sheet({ open, onClose, children, title, noPad }: SheetPr
       document.body.style.overflow = '';
     };
   }, [open]);
+
+  // Android back / side swipe closes the top sheet
+  useBackClose(open, onClose);
 
   // Close on Escape key
   useEffect(() => {
