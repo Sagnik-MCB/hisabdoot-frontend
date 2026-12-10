@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('@codetrix-studio/capacitor-google-auth', () => ({ GoogleAuth: {} }));
 vi.mock('@capacitor/preferences', () => ({ Preferences: {} }));
 
-const { backupDue, backupName, backupStale, filesToPrune, multipartBody } = await import('./drive');
+const { backupDue, backupName, backupStale, filesToPrune, multipartBody, visibleBackups, ownBackups } = await import('./drive');
 
 describe('Google Drive backup helpers (HIS-42)', () => {
   it('names files by local date and time', () => {
@@ -40,5 +40,17 @@ describe('signInError', () => {
     expect(signInError({ code: '12501' }).name).toBe('AbortError');
     expect(signInError({ code: '7' }).message).toContain('internet');
     expect(signInError({ message: 'Something went wrong' }).message).toBe('Google sign-in failed. Try again.');
+  });
+});
+
+describe('backups per app user (phone testing 10 Dec 2026)', () => {
+  const f = (id: string, hdUser?: string) => ({ id, name: id, createdTime: '2026-12-10T00:00:00Z', ...(hdUser ? { appProperties: { hdUser } } : {}) });
+  const files = [f('mine', 'u1'), f('other', 'u2'), f('old')];
+  it('a user sees their own and untagged older backups, not another user\'s', () => {
+    expect(visibleBackups(files, 'u1').map((x) => x.id)).toEqual(['mine', 'old']);
+    expect(visibleBackups(files, 'u2').map((x) => x.id)).toEqual(['other', 'old']);
+  });
+  it('pruning deletes only the user\'s own tagged backups', () => {
+    expect(ownBackups(files, 'u1').map((x) => x.id)).toEqual(['mine']);
   });
 });
