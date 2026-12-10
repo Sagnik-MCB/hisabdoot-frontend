@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useSecurityStore, resolveUnlock, cancelUnlock } from '../../store/security';
 import { useUIStore } from '../../store';
 import UnlockPanel from '../../components/security/UnlockPanel';
+import { useBackClose } from '../../lib/back';
 
 /**
  * Unlock dialog, shown whenever something calls requestUnlock() (hidden entries,
@@ -11,6 +12,8 @@ import UnlockPanel from '../../components/security/UnlockPanel';
 export default function AuthModal() {
   const req = useSecurityStore((s) => s.request);
   const appLocked = useUIStore((s) => s.appLocked);
+
+  useBackClose(!!req && !appLocked, cancelUnlock);
 
   useEffect(() => {
     if (!req || appLocked) return;

@@ -45,7 +45,7 @@ export default function ContactDetailSheet({ open, onClose, contact, onEdit }: C
   return (
     <Sheet open={open} onClose={onClose} title={contact.name}>
       <div className="mid" style={{ textAlign: 'center', padding: '12px 0' }}>
-        <span className="av" style={{ display: 'inline-flex', width: 56, height: 56, fontSize: 24, marginBottom: 6 }}>{contact.name.charAt(0)}</span>
+        <span className="av" style={{ display: 'inline-grid', placeItems: 'center', width: 56, height: 56, fontSize: 24, marginBottom: 6 }}>{contact.name.charAt(0)}</span>
         <p className="muted">{phoneLabel(contact.phone)}</p>
       </div>
       <div className="acts">

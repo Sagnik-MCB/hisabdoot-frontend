@@ -191,4 +191,40 @@ public class ScheduleTest {
         assertEquals("₹1,23,456.50", Schedule.rupees(12345650));
         assertEquals("₹12,34,567.05", Schedule.rupees(123456705));
     }
+
+    /** Phone testing 10 Dec 2026: at 9:20 pm the start moves from 9:00 to 9:30 pm; 9:30 must ring. */
+    @Test
+    public void movingStartLaterTheSameEveningRingsAtTheNewTime() {
+        ringAll(t(d0, 21, 20));                       // 9:00 and 9:15 rang
+        assertEquals(1, Schedule.get(days, d0).lastFired);
+        c.start = 21 * 60 + 30;
+        Schedule.reconfigure(c, days, t(d0, 21, 20), UTC);
+        Schedule.Next n = Schedule.next(c, days, t(d0, 21, 20), UTC);
+        assertEquals(t(d0, 21, 30), n.atMs);
+        assertEquals(0, n.index);
+    }
+
+    /** Old run already over (Pending), new run later today: today rings again. */
+    @Test
+    public void movingStartAfterTheOldRunEndedClearsPendingForToday() {
+        c.start = 12 * 60;                            // 12:00 .. 14:15
+        Schedule.settle(c, days, t(d0, 15, 0), UTC);
+        assertTrue(Schedule.get(days, d0).pending());
+        c.start = 21 * 60 + 30;
+        Schedule.reconfigure(c, days, t(d0, 15, 0), UTC);
+        assertFalse(Schedule.get(days, d0).pending());
+        assertEquals(t(d0, 21, 30), Schedule.next(c, days, t(d0, 15, 0), UTC).atMs);
+    }
+
+    /** Moving the start earlier past now: only the reminders still ahead ring. */
+    @Test
+    public void movingStartEarlierSkipsTimesAlreadyPast() {
+        c.start = 21 * 60;
+        Schedule.reconfigure(c, days, t(d0, 21, 20), UTC);
+        Schedule.get(days, d0);
+        Schedule.reconfigure(c, days, t(d0, 21, 20), UTC);
+        Schedule.Next n = Schedule.next(c, days, t(d0, 21, 20), UTC);
+        assertEquals(t(d0, 21, 30), n.atMs);
+        assertEquals(2, n.index);
+    }
 }

@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 
 /**
  * 3×3 pattern lock (dots 1–9). Draw with touch or mouse (drag across dots),
- * or tap dots one by one. Dots are unique; minimum 4.
+ * or tap dots one by one. Dots are unique; minimum 4. Shown as dots joined by lines,
+ * like a phone pattern lock; no numbers (phone testing 10 Dec 2026).
  *
  * mode="enter": calls onComplete(dots) when the user lifts the finger / presses Check.
  * mode="set":   draw → Continue → draw again to confirm → onComplete(dots).
@@ -19,6 +20,13 @@ interface PatternGridProps {
 }
 
 const DOTS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+// Must match .pattern in index.css: 3 columns of 64px cells, 14px gap, 4px padding.
+const CELL = 64, GAP = 14, PAD = 4;
+const SIZE = PAD * 2 + CELL * 3 + GAP * 2;
+const centre = (d: number) => ({
+  x: PAD + CELL / 2 + ((d - 1) % 3) * (CELL + GAP),
+  y: PAD + CELL / 2 + Math.floor((d - 1) / 3) * (CELL + GAP),
+});
 
 export default function PatternGrid({ mode, onComplete, onCancel, disabled, busy, submitLabel, min = 4 }: PatternGridProps) {
   const [path, setPath] = useState<number[]>([]);
@@ -27,6 +35,14 @@ export default function PatternGrid({ mode, onComplete, onCancel, disabled, busy
   const drawing = useRef(false);
   const moved = useRef(false);
   const pathRef = useRef<number[]>([]);
+  const boxRef = useRef<HTMLDivElement>(null);
+  // Where the finger is while drawing, for the line from the last dot.
+  const [finger, setFinger] = useState<{ x: number; y: number } | null>(null);
+
+  function track(e: React.PointerEvent) {
+    const r = boxRef.current?.getBoundingClientRect();
+    if (r) setFinger({ x: e.clientX - r.left, y: e.clientY - r.top });
+  }
 
 
   function add(d: number) {
@@ -61,10 +77,12 @@ export default function PatternGrid({ mode, onComplete, onCancel, disabled, busy
     drawing.current = true;
     moved.current = false;
     add(d);
+    track(e);
   }
 
   function onMove(e: React.PointerEvent<HTMLDivElement>) {
     if (!drawing.current) return;
+    track(e);
     const d = dotAt(e.clientX, e.clientY);
     if (d !== null && !pathRef.current.includes(d)) { moved.current = true; add(d); }
   }
@@ -72,6 +90,7 @@ export default function PatternGrid({ mode, onComplete, onCancel, disabled, busy
   function onUp() {
     if (!drawing.current) return;
     drawing.current = false;
+    setFinger(null);
     // A drawn stroke (not single taps) submits on release.
     if (moved.current && pathRef.current.length >= min) submit();
   }
@@ -82,6 +101,7 @@ export default function PatternGrid({ mode, onComplete, onCancel, disabled, busy
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
       <p className="muted" style={{ textAlign: 'center', margin: 0 }}>{path.length ? `${path.length} dot${path.length === 1 ? '' : 's'}` : step}</p>
       <div
+        ref={boxRef}
         className="pattern"
         role="group"
         aria-label="Pattern lock"
@@ -92,6 +112,15 @@ export default function PatternGrid({ mode, onComplete, onCancel, disabled, busy
         onPointerLeave={onUp}
         style={{ userSelect: 'none', opacity: disabled ? 0.5 : 1 }}
       >
+        <svg className="pattern-lines" width={SIZE} height={SIZE} aria-hidden="true">
+          {path.length > 1 && (
+            <polyline points={path.map((d) => { const c = centre(d); return `${c.x},${c.y}`; }).join(' ')} />
+          )}
+          {finger && path.length > 0 && path.length < 9 && (() => {
+            const c = centre(path[path.length - 1]);
+            return <line x1={c.x} y1={c.y} x2={finger.x} y2={finger.y} />;
+          })()}
+        </svg>
         {DOTS.map((d) => (
           <button
             type="button"
@@ -103,7 +132,7 @@ export default function PatternGrid({ mode, onComplete, onCancel, disabled, busy
             disabled={disabled || busy}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); add(d); } }}
           >
-            {path.includes(d) ? path.indexOf(d) + 1 : ''}
+            <span className="pdot" />
           </button>
         ))}
       </div>

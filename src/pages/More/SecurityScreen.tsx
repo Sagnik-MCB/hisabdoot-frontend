@@ -34,7 +34,7 @@ export default function SecurityScreen() {
   // Set up on this phone? (The key is lost on reinstall; server flags alone are not enough.)
   const [enrolled, setEnrolled] = useState(false);
   useEffect(() => { void getBiometry().then(setBio); }, []);
-  useEffect(() => { void hasBioOnDevice().then(setEnrolled); }, [s?.bio_enabled, s?.finger, s?.face]);
+  useEffect(() => { void hasBioOnDevice().then(setEnrolled); }, [s?.bio_enabled, s?.finger]);
 
   /** Run a protected change: unlock first (HD-10), then the action. */
   async function guarded(key: string, fn: () => Promise<void>, opts: UnlockOptions = {}) {
@@ -59,36 +59,25 @@ export default function SecurityScreen() {
     });
   }
 
-  // Phone testing 10 Dec 2026: fingerprint and face are separate switches. Fingerprint alone
-  // asks Android for a strong biometric (fingerprint only on most phones); face allows both.
-  // Shown "On" only when it really works on the unlock screen: server on + key on this phone.
-  const ready = !!s?.bio_enabled && enrolled;
-  const fingerOn = ready && !!s?.finger && !!bio?.strong;
-  const faceOn = ready && !!s?.face && !!bio?.available;
+  // Phone testing 10 Dec 2026: fingerprint only; face unlock was removed. Shown "On" only when it
+  // really works on the unlock screen: server on + key saved on this phone.
+  const fingerOn = !!s?.bio_enabled && enrolled && !!s?.finger && !!bio?.available;
 
-  function toggleBio(kind: 'finger' | 'face') {
-    const next = { finger: kind === 'finger' ? !fingerOn : fingerOn, face: kind === 'face' ? !faceOn : faceOn };
-    const name = kind === 'finger' ? 'Fingerprint' : 'Face';
-    const turningOn = next[kind];
-    if (!next.finger && !next.face) {
-      void guarded(kind, async () => {
+  function toggleFinger() {
+    if (fingerOn) {
+      void guarded('bio', async () => {
         await settings.updateSecurity({ finger: false, face: false });
         await disableBiometric();
         setEnrolled(false);
-        showToast(`${name} unlock turned off.`);
-      });
-    } else if (!turningOn) {
-      void guarded(kind, async () => {
-        await settings.updateSecurity(next);
-        showToast(`${name} unlock turned off.`);
+        showToast('Fingerprint unlock turned off.');
       });
     } else {
-      void guarded(kind, async () => {
-        await enableBiometric(!!s?.bio_enabled, next);
-        await settings.updateSecurity(next);
+      void guarded('bio', async () => {
+        await enableBiometric(!!s?.bio_enabled);
+        await settings.updateSecurity({ finger: true, face: false });
         setEnrolled(true);
-        showToast(`${name} unlock turned on.`);
-      }, { needDek: true, reason: `Enter your app password to turn on ${name.toLowerCase()} unlock.` });
+        showToast('Fingerprint unlock turned on.');
+      }, { needDek: true, reason: 'Enter your app password to turn on fingerprint unlock.' });
     }
   }
 
@@ -106,31 +95,20 @@ export default function SecurityScreen() {
     } catch { /* cancelled */ }
   }
 
-  const bioRow = (kind: 'finger' | 'face') => {
-    const on = kind === 'finger' ? fingerOn : faceOn;
-    const name = kind === 'finger' ? 'Fingerprint' : 'Face';
-    const note = kind === 'finger'
-      ? (bio?.face ? 'Only your fingerprint. On a few phones with strong face unlock, face works too.' : 'Uses the fingerprint set up on your phone')
-      : 'Uses the face set up on your phone. Android also accepts your fingerprint here.';
-    const missing = !bio ? 'Checking…'
-      : !bio.native ? 'Not available on this device'
-      : !bio.available ? 'Not set up on this phone'
-      : kind === 'finger' && !bio.strong ? 'No fingerprint set up on this phone'
-      : null;
-    return (
-      <div className="kv">
-        <span>{name} unlock<small>{note}</small></span>
-        {missing && !on ? <small>{missing}</small> : (
-          <button className={'btn sm' + (on ? '' : ' ghost')} onClick={() => toggleBio(kind)} disabled={busy !== null || !bio?.native} aria-pressed={on} aria-label={`${name} unlock`}>
-            {busy === kind ? '…' : on ? 'On' : 'Off'}
-          </button>
-        )}
-      </div>
-    );
-  };
-
-  const showFinger = !bio || !bio.native || bio.fingerprint || (!bio.face && bio.available);
-  const showFace = !!bio?.face;
+  const missing = !bio ? 'Checking…'
+    : !bio.native ? 'Not available on this device'
+    : !bio.available ? 'No fingerprint set up on this phone'
+    : null;
+  const bioRow = () => (
+    <div className="kv">
+      <span>Fingerprint unlock<small>Uses the fingerprint set up on your phone</small></span>
+      {missing && !fingerOn ? <small>{missing}</small> : (
+        <button className={'btn sm' + (fingerOn ? '' : ' ghost')} onClick={toggleFinger} disabled={busy !== null} aria-pressed={fingerOn} aria-label="Fingerprint unlock">
+          {busy === 'bio' ? '…' : fingerOn ? 'On' : 'Off'}
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '14px 16px 28px' }}>
@@ -168,8 +146,7 @@ export default function SecurityScreen() {
             <button className="btn sm ghost" onClick={() => openProtected('pattern')}>{s?.has_pattern ? 'Change pattern' : 'Set pattern'}</button>
           </span>
         </div>
-        {showFinger && bioRow('finger')}
-        {showFace && bioRow('face')}
+        {bioRow()}
         <div className="kv">
           <span>Lock the whole app</span>
           <button className={'btn sm' + (s?.app_lock ? '' : ' ghost')} onClick={toggleAppLock} disabled={busy !== null} aria-pressed={!!s?.app_lock}>
