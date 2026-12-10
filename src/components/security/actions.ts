@@ -196,8 +196,11 @@ export async function enableBiometric(serverEnabled: boolean, choice: BioChoice)
   const existing = serverEnabled ? await readBio() : null;
   const secret = existing?.secret ?? randomSecret();
   const dek = useSecurityStore.getState().dek;
-  await SecureStorage.set(bioKey(), { secret, dek: dek ? await exportDek(dek) : existing?.dek ?? null });
+  // Server first: if it refuses, nothing is saved on the phone, so the two never disagree
+  // (10 Dec 2026: the key was saved here while the server call failed, so the unlock
+  // screen never offered biometric).
   if (!existing) await settings.bioEnable(secret);
+  await SecureStorage.set(bioKey(), { secret, dek: dek ? await exportDek(dek) : existing?.dek ?? null });
   // (Re)used secret is now known to both the server (hash) and this phone.
   // Note: the secure-storage record is protected by the Android Keystore; reading it is gated by the prompt above in app code.
 }
