@@ -52,3 +52,12 @@ describe('2nd break test 09 Dec 2026', () => {
     expect(rupeeInputToPaise('123.45')).toBe(12345);
   });
 });
+
+describe('3rd break test 10 Dec 2026', () => {
+  it('reads a negative money in hand', async () => {
+    const { signedRupeeInputToPaise } = await import('./calc');
+    expect(signedRupeeInputToPaise('-1234.5')).toBe(-123450);
+    expect(signedRupeeInputToPaise(' 10 ')).toBe(1000);
+    expect(signedRupeeInputToPaise('-')).toBe(0);
+  });
+});

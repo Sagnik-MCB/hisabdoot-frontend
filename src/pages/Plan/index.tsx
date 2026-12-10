@@ -13,6 +13,7 @@ import {
 import {
   previewSaving,
   rupeeInputToPaise,
+  signedRupeeInputToPaise,
   paiseToRupeeStr,
 } from '../../lib/calc';
 import { entryErrorMessage } from '../../lib/entryErrors';
@@ -319,13 +320,13 @@ function ExistingPlan({
           {editMoney ? (
             <div className="money-edit">
               <label className="f" htmlFor="mih-edit">Money in hand (₹)
-                <input id="mih-edit" type="number" inputMode="decimal" min="0" step="0.01" autoFocus
+                <input id="mih-edit" type="text" inputMode="decimal" autoFocus
                   value={moneyText} onChange={(e) => setMoneyText(e.target.value)} />
               </label>
               <div className="row-btns">
                 <button className="btn sm ghost" onClick={() => setEditMoney(false)} disabled={updateInHandMut.isPending}>Cancel</button>
-                <button className="btn sm" disabled={updateInHandMut.isPending || !/^\s*\d*(\.\d*)?\s*$/.test(moneyText) || !moneyText.trim()}
-                  onClick={() => updateInHandMut.mutate(rupeeInputToPaise(moneyText), { onSuccess: () => setEditMoney(false) })}>
+                <button className="btn sm" disabled={updateInHandMut.isPending || !/^\s*-?\d*(\.\d*)?\s*$/.test(moneyText) || !/\d/.test(moneyText)}
+                  onClick={() => updateInHandMut.mutate(signedRupeeInputToPaise(moneyText), { onSuccess: () => setEditMoney(false) })}>
                   {updateInHandMut.isPending ? 'Saving…' : 'Save'}
                 </button>
               </div>
