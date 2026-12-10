@@ -66,7 +66,7 @@ export default function ItemDetailSheet({
         <div className="card">
           <div className="kv"><span>Estimate</span><b>{fmt(item.budget_paise)}</b></div>
           <div className="kv"><span>Spent</span><b>{fmt(item.spent_paise)} ({(item.spent_ratio * 100).toFixed(2)}%)</b></div>
-          <div className="kv"><span>Remaining</span><b className={item.reserved_paise < 0 ? 'neg' : ''}>{fmt(item.reserved_paise)}</b></div>
+          <div className="kv"><span>Remaining</span><b>{fmt(Math.max(0, item.reserved_paise))}{item.reserved_paise < 0 && <small className="neg"> ({fmt(-item.reserved_paise)} over)</small>}</b></div>
           {item.kind === 'daily' && !item.is_done && (
             <>
               <div className="kv"><span>Today's limit</span><b>{fmt(item.daily_limit_paise)}</b></div>

@@ -31,7 +31,8 @@ function bottomLine(item: PlanItem): { left: string; right: string; rightNeg: bo
 
   if (item.kind === 'reserve') {
     return {
-      left: `Reserved ${fmt(item.reserved_paise)}`,
+      // HIS-33: nothing is left once the estimate is used up; the overspend shows on the right
+      left: `Reserved ${fmt(Math.max(0, item.reserved_paise))}`,
       right: over
         ? `${fmt(item.spent_paise - item.budget_paise)} over`
         : `${fmt(item.budget_paise - item.spent_paise)} total left`,

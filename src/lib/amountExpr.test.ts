@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amountError, evalAmount, exprToPaise, pressKey } from './amountExpr';
+import { amountError, evalAmount, evaluateExpr, exprToPaise, pressKey } from './amountExpr';
 
 const paise = (e: string) => {
   const r = evalAmount(e);
@@ -58,5 +58,14 @@ describe('pressKey', () => {
     expect(type('5+×2')).toBe('5×2');
     expect(type('+5')).toBe('5');
     expect(type('−5')).toBe('−5');
+  });
+});
+
+describe('manual test 10 Dec 2026', () => {
+  it('a negative result has nothing left to calculate', () => {
+    expect(evaluateExpr('5−10')).toBe('-5');
+    expect(evaluateExpr('-5')).toBeNull();
+    expect(amountError('-5')).toBe('Amount must be above zero.');
+    expect(evaluateExpr('−5+2')).toBe('-3');
   });
 });
