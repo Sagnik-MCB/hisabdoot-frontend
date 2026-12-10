@@ -168,9 +168,17 @@ jobs:
           fi
           node -e '
             const fs = require("fs");
+            // Phone testing 10 Dec 2026 (Google error 10): trim stray spaces/newlines from the
+            // pasted secret, check its shape, and print the project number (not secret) so it can
+            // be compared with the Android OAuth client in Google Cloud.
+            const id = (process.env.GOOGLE_WEB_CLIENT_ID || "").trim();
+            const m = /^(\d+)-[a-z0-9]+\.apps\.googleusercontent\.com$/.exec(id);
+            if (!m) { console.log("::error::GOOGLE_WEB_CLIENT_ID is not a Google OAuth client ID (expected <number>-<id>.apps.googleusercontent.com)"); process.exit(1); }
+            if (id !== process.env.GOOGLE_WEB_CLIENT_ID) console.log("::warning::GOOGLE_WEB_CLIENT_ID had spaces or a newline; trimmed");
+            console.log("Google Web client ID project number: " + m[1]);
             const c = JSON.parse(fs.readFileSync("capacitor.config.json", "utf8"));
             c.plugins = c.plugins || {};
-            c.plugins.GoogleAuth = { ...(c.plugins.GoogleAuth || {}), clientId: process.env.GOOGLE_WEB_CLIENT_ID };
+            c.plugins.GoogleAuth = { ...(c.plugins.GoogleAuth || {}), clientId: id };
             fs.writeFileSync("capacitor.config.json", JSON.stringify(c, null, 2));
           '
 
