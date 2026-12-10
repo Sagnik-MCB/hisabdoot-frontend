@@ -5,6 +5,9 @@
  *   the files it created, nothing else in the user's Drive.
  * - Files go into a "Hisabdoot backups" folder. The content is the existing .hdbak file,
  *   encrypted on this phone with the user's own key (AES-256-GCM): Google never sees data.
+ * - Phone testing 10 Dec 2026: several app users can share one phone. The Drive connection is
+ *   kept per app user, the Google account is checked before each use, and every backup is tagged
+ *   with the app user (appProperties.hdUser), so a user sees and prunes only their own backups.
  * - Automatic backup: once a day, after unlock with the app password (the key must be in
  *   memory). The newest KEEP backups are kept; older ones are deleted (decision 06 Dec 2026).
  */
@@ -15,6 +18,7 @@ import { backup } from './api';
 import { encryptBackup, decryptBackup } from './crypto';
 import { today } from './format';
 import { allowAway } from '../store/security';
+import { useAuthStore } from '../store/auth';
 
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 export const FOLDER_NAME = 'Hisabdoot backups';
@@ -24,9 +28,18 @@ export const STALE_DAYS = 3;
 
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,createdTime,size';
-const K = { email: 'drive.email', last: 'drive.last', lastError: 'drive.lastError', folder: 'drive.folder' };
+const LEGACY = ['drive.email', 'drive.last', 'drive.lastError', 'drive.folder'];
+const uid = () => useAuthStore.getState().user?.id ?? 'none';
+/** Per app user: another account on this phone never sees this one's Drive connection. */
+const K = {
+  get email() { return `drive.${uid()}.email`; },
+  get last() { return `drive.${uid()}.last`; },
+  get lastError() { return `drive.${uid()}.lastError`; },
+  get folder() { return `drive.${uid()}.folder`; },
+};
+const keys = () => [K.email, K.last, K.lastError, K.folder];
 
-export interface DriveFile { id: string; name: string; createdTime: string; size?: string }
+export interface DriveFile { id: string; name: string; createdTime: string; size?: string; appProperties?: Record<string, string> }
 export interface DriveStatus { email: string | null; last: string | null; lastError: string | null }
 
 export const driveSupported = (): boolean => Capacitor.isNativePlatform();
@@ -64,12 +77,25 @@ export function multipartBody(boundary: string, meta: object, content: string): 
     + `--${boundary}\r\nContent-Type: application/octet-stream\r\n\r\n${content}\r\n--${boundary}--`;
 }
 
+/** Backups this app user may see: their own, plus untagged ones made before 10 Dec 2026. */
+export function visibleBackups(files: DriveFile[], user: string): DriveFile[] {
+  return files.filter((f) => !f.appProperties?.hdUser || f.appProperties.hdUser === user);
+}
+
+/** Backups this app user may delete when pruning: only their own tagged ones. */
+export function ownBackups(files: DriveFile[], user: string): DriveFile[] {
+  return files.filter((f) => f.appProperties?.hdUser === user);
+}
+
 // ── state ────────────────────────────────────────────────────────────────────
 
 const getP = async (k: string) => (await Preferences.get({ key: k })).value;
 const setP = (k: string, v: string | null) => (v === null ? Preferences.remove({ key: k }) : Preferences.set({ key: k, value: v }));
 
+let legacyCleared = false;
 export async function driveStatus(): Promise<DriveStatus> {
+  // Before 10 Dec 2026 the connection was shared by every app user on the phone: drop it once.
+  if (!legacyCleared) { legacyCleared = true; for (const k of LEGACY) await setP(k, null); }
   return { email: await getP(K.email), last: await getP(K.last), lastError: await getP(K.lastError) };
 }
 
@@ -78,15 +104,24 @@ export async function driveStatus(): Promise<DriveStatus> {
 let initDone: Promise<void> | null = null;
 const init = () => (initDone ??= GoogleAuth.initialize({ scopes: ['profile', 'email', DRIVE_SCOPE], grantOfflineAccess: false }));
 
+const OTHER_ACCOUNT = 'This phone is signed in to a different Google account. Connect Google Drive again.';
+
 async function token(): Promise<string> {
   await init();
+  const want = await getP(K.email);
+  if (!want) throw new DriveError('Google Drive is not connected. Connect Google Drive first.');
+  let tok: string;
   try {
-    return (await GoogleAuth.refresh()).accessToken;
+    tok = (await GoogleAuth.refresh()).accessToken;
   } catch {
     const u = await signIn();   // the signed-in account is gone: ask again
-    await setP(K.email, u.email);
+    if (u.email.toLowerCase() !== want.toLowerCase()) throw new DriveError(OTHER_ACCOUNT);
     return u.authentication.accessToken;
   }
+  // Another app user may have signed this phone in to their Google account meanwhile.
+  const me = await call<{ user?: { emailAddress?: string } }>(tok, `${API}/about?fields=user(emailAddress)`);
+  if ((me.user?.emailAddress ?? '').toLowerCase() !== want.toLowerCase()) throw new DriveError(OTHER_ACCOUNT);
+  return tok;
 }
 
 /**
@@ -110,6 +145,8 @@ async function signIn() {
 
 export async function connectDrive(): Promise<string> {
   await init();
+  // Show the account chooser instead of reusing whichever Google account signed in last.
+  try { await GoogleAuth.signOut(); } catch { /* not signed in */ }
   const u = await signIn();
   await setP(K.email, u.email);
   await setP(K.folder, null);
@@ -118,7 +155,7 @@ export async function connectDrive(): Promise<string> {
 
 export async function disconnectDrive(): Promise<void> {
   try { await init(); await GoogleAuth.signOut(); } catch { /* already signed out */ }
-  for (const k of Object.values(K)) await setP(k, null);
+  for (const k of keys()) await setP(k, null);
 }
 
 // ── Drive REST ───────────────────────────────────────────────────────────────
@@ -150,8 +187,8 @@ export async function listBackups(): Promise<DriveFile[]> {
   const tok = await token();
   const q = encodeURIComponent(`'${await folderId(tok)}' in parents and trashed=false`);
   const r = await call<{ files: DriveFile[] }>(tok,
-    `${API}/files?q=${q}&orderBy=createdTime desc&pageSize=100&fields=files(id,name,createdTime,size)&spaces=drive`);
-  return r.files;
+    `${API}/files?q=${q}&orderBy=createdTime desc&pageSize=200&fields=files(id,name,createdTime,size,appProperties)&spaces=drive`);
+  return visibleBackups(r.files, uid()).slice(0, 100);
 }
 
 /** Encrypt everything on this phone and upload it; then keep only the newest KEEP. */
@@ -163,14 +200,14 @@ export async function backupToDrive(dek: CryptoKey): Promise<DriveFile> {
   const saved = await call<DriveFile>(tok, UPLOAD, {
     method: 'POST',
     headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
-    body: multipartBody(boundary, { name: backupName(), parents: [parent], mimeType: 'application/octet-stream' }, JSON.stringify(file)),
+    body: multipartBody(boundary, { name: backupName(), parents: [parent], mimeType: 'application/octet-stream', appProperties: { hdUser: uid() } }, JSON.stringify(file)),
   });
   await setP(K.last, new Date().toISOString());
   await setP(K.lastError, null);
   try {
     const q = encodeURIComponent(`'${parent}' in parents and trashed=false`);
-    const all = await call<{ files: DriveFile[] }>(tok, `${API}/files?q=${q}&pageSize=200&fields=files(id,name,createdTime)&spaces=drive`);
-    for (const old of filesToPrune(all.files)) await call(tok, `${API}/files/${old.id}`, { method: 'DELETE' });
+    const all = await call<{ files: DriveFile[] }>(tok, `${API}/files?q=${q}&pageSize=1000&fields=files(id,name,createdTime,appProperties)&spaces=drive`);
+    for (const old of filesToPrune(ownBackups(all.files, uid()))) await call(tok, `${API}/files/${old.id}`, { method: 'DELETE' });
   } catch { /* pruning again next time */ }
   return saved;
 }
