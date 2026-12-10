@@ -275,7 +275,9 @@ export const transactions = {
   preview: async (d:Partial<Transaction>, replaceId?:string): Promise<EntryPreview> => {
     // a preview never needs the hidden note, so it is not encrypted (and nothing is stored)
     const b = await txBody({ ...d, note: undefined });
-    return post<EntryPreview>('/transactions/preview', { ...b, note: undefined, enc_note: undefined, replace_id: replaceId });
+    const r = await post<EntryPreview>('/transactions/preview', { ...b, note: undefined, enc_note: undefined, replace_id: replaceId });
+    // a hidden item is previewed only while hidden data is shown; its name comes encrypted
+    return { ...r, items: await Promise.all(r.items.map(itemDec)) };
   },
   /** HIS-79: the bill photo as a data URL; a hidden entry's photo is decrypted on the phone. */
   getPhoto: async (id:string): Promise<string | null> => {
