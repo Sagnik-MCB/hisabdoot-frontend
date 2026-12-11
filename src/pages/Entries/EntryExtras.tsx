@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { transactions, type EntryPreview } from '../../lib/api';
 import { fmt } from '../../lib/format';
@@ -23,7 +23,8 @@ export function PhotoField({ txId, hasSaved, hidden, state, onChange }: {
   state: PhotoState;
   onChange: (s: PhotoState) => void;
 }) {
-  const input = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const gallery = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [view, setView] = useState<string | null>(null);
@@ -34,8 +35,11 @@ export function PhotoField({ txId, hasSaved, hidden, state, onChange }: {
     setErr(''); setBusy(true);
     try { onChange({ added: await shrinkPhoto(file), removed: false }); }
     catch { setErr('This picture could not be used. Try another one.'); }
-    finally { setBusy(false); if (input.current) input.current.value = ''; }
+    finally { setBusy(false); for (const r of [camera, gallery]) if (r.current) r.current.value = ''; }
   }
+
+  // Opening the camera or the gallery leaves the app for a moment: that must not lock it.
+  function open(r: RefObject<HTMLInputElement | null>) { allowAway(); r.current?.click(); }
 
   async function show() {
     if (state.added) { setView(state.added); return; }
@@ -52,21 +56,28 @@ export function PhotoField({ txId, hasSaved, hidden, state, onChange }: {
   return (
     <div className="f">
       <span>Bill photo</span>
-      {/* the WebView offers the camera and the gallery for an image input */}
-      <input ref={input} type="file" accept="image/*" capture="environment" hidden aria-label="Choose a bill photo"
+      {/* Phone check 11 Dec 2026: with capture="environment" Android's WebView opens only the camera
+          (Capacitor's file chooser), so the gallery gets its own input without capture. */}
+      <input ref={camera} type="file" accept="image/*" capture="environment" hidden aria-label="Take a bill photo"
+        onChange={(e) => void pick(e.target.files?.[0])} />
+      <input ref={gallery} type="file" accept="image/*" hidden aria-label="Choose a bill photo from the gallery"
         onChange={(e) => void pick(e.target.files?.[0])} />
       <div className="acts">
         {has ? (
           <>
             <button type="button" className="btn sm ghost" disabled={busy} onClick={() => void show()}>📎 View photo</button>
-            <button type="button" className="btn sm ghost" disabled={busy} onClick={() => { allowAway(); input.current?.click(); }}>Replace</button>
+            <button type="button" className="btn sm ghost" disabled={busy} onClick={() => open(camera)}>📷 Replace</button>
+            <button type="button" className="btn sm ghost" disabled={busy} onClick={() => open(gallery)}>🖼 Replace</button>
             <button type="button" className="btn sm ghost" disabled={busy}
               onClick={() => onChange({ added: null, removed: hasSaved })}>Remove</button>
           </>
         ) : (
-          <button type="button" className="btn sm ghost" disabled={busy} onClick={() => { allowAway(); input.current?.click(); }}>
-            {busy ? 'Preparing…' : '+ Add bill photo'}
-          </button>
+          busy ? <button type="button" className="btn sm ghost" disabled>Preparing…</button> : (
+            <>
+              <button type="button" className="btn sm ghost" onClick={() => open(camera)}>📷 Camera</button>
+              <button type="button" className="btn sm ghost" onClick={() => open(gallery)}>🖼 Gallery</button>
+            </>
+          )
         )}
       </div>
       {state.added && <small className="muted">New photo, saved with the entry{hidden ? ' (encrypted)' : ''}.</small>}
