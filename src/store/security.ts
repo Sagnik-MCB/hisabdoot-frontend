@@ -121,6 +121,9 @@ export function hideHidden() {
   if (!ui.unlocked) return;
   ui.setUnlocked(false);
   ui.setReportIncHidden(false);
+  // Phone check 11 Dec 2026: the data key stayed in memory, so after 🔒 a pattern unlock showed
+  // hidden photos and notes without the password (HD-10). Hiding now forgets the key and token.
+  useSecurityStore.setState({ unlockToken: null, unlockExpiresAt: 0, dek: null });
   queryClient.resetQueries();   // cached rows may hold hidden data
 }
 

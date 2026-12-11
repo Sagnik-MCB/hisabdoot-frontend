@@ -144,6 +144,8 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
   const [draftReady, setDraftReady] = useState(false);
   const [draftRestored, setDraftRestored] = useState(false);
   const defaultsApplied = useRef(false);
+  // bumped by Discard so the last account / category are filled in again (phone check 11 Dec 2026)
+  const [defaultsRun, setDefaultsRun] = useState(0);
   // HIS-79: the photo change waits for Save (a new entry has no id before that)
   const [photo, setPhoto] = useState<PhotoState>(NO_PHOTO_CHANGE);
   const photoFailed = useRef(false);
@@ -183,6 +185,7 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
     void clearDraft();
     setForm(defaultForm(defaultType, defaultDate));
     defaultsApplied.current = false;
+    setDefaultsRun((n) => n + 1);
     setDraftRestored(false);
     setSubmitted(false);
   };
@@ -256,7 +259,7 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
       }
       return next;
     });
-  }, [isEdit, open, draftReady, accsQuery.data, catsQuery.data, settingsQuery.isFetched, activeAccs, cats, lastChoice]);
+  }, [isEdit, open, draftReady, accsQuery.data, catsQuery.data, settingsQuery.isFetched, activeAccs, cats, lastChoice, defaultsRun]);
 
   const selectedCat = cats.find((c) => c.id === form.categoryId);
   const subs = selectedCat?.subcategories ?? [];
@@ -317,7 +320,9 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
   const photoNote = (m: string) => (photoFailed.current ? `${m}. The photo was not saved, try again` : m);
 
   const createMut = useMutation({
-    mutationFn: async (data: Partial<Transaction>) => savePhotoAfter(await transactions.create(data), false, false),
+    // Phone check 11 Dec 2026: a new hidden entry has no "before" step, so its photo is uploaded
+    // (encrypted) here; passing hiddenBefore=false made it look like a hide and skipped the upload.
+    mutationFn: async (data: Partial<Transaction>) => { const tx = await transactions.create(data); return savePhotoAfter(tx, !!tx.is_hidden, false); },
     onSuccess: (tx) => {
       setDraftReady(false);
       void clearDraft();
