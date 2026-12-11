@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
@@ -40,9 +41,8 @@ public class HisabSharePlugin extends Plugin {
     /** Android's own picker: the user picks one contact, the app only gets that name and number. */
     @PluginMethod
     public void pickContact(PluginCall call) {
-        Intent i = new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI);
         try {
-            startActivityForResult(call, i, "contactResult");
+            startActivityForResult(call, contactPicker(), "contactResult");
         } catch (ActivityNotFoundException e) {
             call.reject("no_picker");
         }
@@ -51,30 +51,39 @@ public class HisabSharePlugin extends Plugin {
     @ActivityCallback
     private void contactResult(PluginCall call, ActivityResult result) {
         if (call == null) return;
+        try {
+            call.resolve(contactFrom(getContext(), result.getResultCode(), result.getData()));
+        } catch (RuntimeException e) {
+            call.reject("read_failed");
+        }
+    }
+
+    /** Android's own contact picker for one phone number (no contacts permission needed; tested). */
+    static Intent contactPicker() {
+        return new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI);
+    }
+
+    /** {name, phone} of the picked contact, or {cancelled}. Throws when it cannot be read (tested). */
+    static JSObject contactFrom(Context ctx, int resultCode, Intent data) {
         JSObject ret = new JSObject();
-        Intent data = result.getData();
-        Uri uri = (result.getResultCode() == Activity.RESULT_OK && data != null) ? data.getData() : null;
+        Uri uri = (resultCode == Activity.RESULT_OK && data != null) ? data.getData() : null;
         if (uri == null) {
             ret.put("cancelled", true);
-            call.resolve(ret);
-            return;
+            return ret;
         }
         String[] cols = {
             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
             ContactsContract.CommonDataKinds.Phone.NUMBER,
         };
-        try (Cursor c = getContext().getContentResolver().query(uri, cols, null, null, null)) {
+        try (Cursor c = ctx.getContentResolver().query(uri, cols, null, null, null)) {
             if (c != null && c.moveToFirst()) {
                 ret.put("name", c.getString(0));
                 ret.put("phone", c.getString(1));
             } else {
                 ret.put("cancelled", true);
             }
-        } catch (RuntimeException e) {
-            call.reject("read_failed");
-            return;
         }
-        call.resolve(ret);
+        return ret;
     }
 
     /**
@@ -99,9 +108,18 @@ public class HisabSharePlugin extends Plugin {
             call.reject("bad_file");
             return;
         }
-        String jid = Wa.jid(call.getString("phone"));
-        String caption = call.getString("caption");
-        PackageManager pm = getContext().getPackageManager();
+        JSObject ret = new JSObject();
+        ret.put("opened", openWhatsApp(getContext(), content, call.getString("phone"), call.getString("caption")));
+        call.resolve(ret);
+    }
+
+    /**
+     * Starts WhatsApp, else WhatsApp Business, with the file attached and (with a phone) that
+     * person's chat; returns whatsapp | business | none (tested).
+     */
+    static String openWhatsApp(Context ctx, Uri content, String phone, String caption) {
+        String jid = Wa.jid(phone);
+        PackageManager pm = ctx.getPackageManager();
         for (String pkg : Wa.PACKAGES) {
             if (!installed(pm, pkg)) continue;
             Intent i = new Intent(Intent.ACTION_SEND);
@@ -112,18 +130,13 @@ public class HisabSharePlugin extends Plugin {
             if (jid != null) i.putExtra("jid", jid);
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             try {
-                getContext().startActivity(i);
-                JSObject ret = new JSObject();
-                ret.put("opened", Wa.label(pkg));
-                call.resolve(ret);
-                return;
+                ctx.startActivity(i);
+                return Wa.label(pkg);
             } catch (ActivityNotFoundException ignored) {
                 // try the next package
             }
         }
-        JSObject ret = new JSObject();
-        ret.put("opened", "none");
-        call.resolve(ret);
+        return "none";
     }
 
     /**
@@ -154,21 +167,22 @@ public class HisabSharePlugin extends Plugin {
 
     private void answerWhatsApp(PluginCall call) {
         JSObject ret = new JSObject();
-        String jid = Wa.jid(call.getString("phone"));
-        if (jid == null) {
-            ret.put("status", "unknown");
-            call.resolve(ret);
-            return;
-        }
+        ret.put("status", waStatus(getContext(), call.getString("phone")));
+        call.resolve(ret);
+    }
+
+    /** yes | no | unknown: whether the phone's contacts show this number on WhatsApp (tested). */
+    static String waStatus(Context ctx, String phone) {
+        String jid = Wa.jid(phone);
+        if (jid == null) return "unknown";
         String sel = ContactsContract.Data.MIMETYPE + " IN (?, ?) AND " + ContactsContract.Data.DATA1 + " = ?";
         String[] args = { Wa.MIME_PROFILE, Wa.MIME_PROFILE_W4B, jid };
-        try (Cursor c = getContext().getContentResolver().query(
+        try (Cursor c = ctx.getContentResolver().query(
                 ContactsContract.Data.CONTENT_URI, new String[] { ContactsContract.Data._ID }, sel, args, null)) {
-            ret.put("status", c != null && c.moveToFirst() ? "yes" : "no");
+            return c != null && c.moveToFirst() ? "yes" : "no";
         } catch (RuntimeException e) {
-            ret.put("status", "unknown");
+            return "unknown";
         }
-        call.resolve(ret);
     }
 
     /**

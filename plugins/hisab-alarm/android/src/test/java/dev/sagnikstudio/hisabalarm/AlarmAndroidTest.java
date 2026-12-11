@@ -76,7 +76,8 @@ public class AlarmAndroidTest {
         st.cfg.start = start;
         st.cfg.gap = 15;
         st.cfg.count = 10;
-        st.cfg.sinceMs = System.currentTimeMillis() - 3 * 86_400_000L;
+        // set up now: no earlier Pending day, whose 9:00 morning reminder would come first
+        st.cfg.sinceMs = System.currentTimeMillis();
         st.save(Scheduler.today());
         return st;
     }
