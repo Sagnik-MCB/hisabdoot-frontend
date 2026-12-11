@@ -270,7 +270,9 @@ public class AlarmAndroidTest {
     @Test
     public void doneOnThePageEndsTheDay_HIS54_2() {
         long d = Scheduler.today();
-        store(21 * 60);
+        Store st = store(21 * 60);
+        st.cfg.sinceMs = System.currentTimeMillis();   // no earlier Pending day with a morning reminder
+        st.save(d);
         AlarmActivity a = page(d, 2, false).get();
         button(a.getWindow().getDecorView(), "Done for today").performClick();
         assertTrue(Schedule.get(Store.load(ctx).days, d).confirmed());
@@ -365,9 +367,8 @@ public class AlarmAndroidTest {
 
     @Test
     public void aChosenToneIsUsedByTheTestAndRealAlarm_HIS60_2() throws Exception {
-        File f = new File(ctx.getCacheDir(), "tone.ogg");
-        try (FileOutputStream o = new FileOutputStream(f)) { o.write(new byte[] {1, 2, 3}); }
-        Uri tone = Uri.fromFile(f);
+        Robolectric.buildContentProvider(ToneProvider.class).create("test.tones");
+        Uri tone = Uri.parse("content://test.tones/bell.ogg");
         JSObject r = HisabAlarmPlugin.toneChoice(ctx, Activity.RESULT_OK,
             new Intent().putExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, tone));
         assertEquals(tone.toString(), r.getString("uri"));
@@ -394,5 +395,22 @@ public class AlarmAndroidTest {
         assertEquals(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), channelOf(posted()).getSound());
         JSObject c = HisabAlarmPlugin.toneChoice(ctx, Activity.RESULT_CANCELED, null);
         assertTrue(c.getBool("cancelled"));
+    }
+
+    /** A tone on the phone that the app may open (like a picked alarm tone). */
+    public static class ToneProvider extends android.content.ContentProvider {
+        @Override public boolean onCreate() { return true; }
+        @Override public android.os.ParcelFileDescriptor openFile(Uri uri, String mode) throws java.io.FileNotFoundException {
+            try {
+                File f = File.createTempFile("tone", ".ogg");
+                try (FileOutputStream o = new FileOutputStream(f)) { o.write(new byte[] {1, 2, 3}); }
+                return android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+            } catch (java.io.IOException e) { throw new java.io.FileNotFoundException(e.getMessage()); }
+        }
+        @Override public android.database.Cursor query(Uri u, String[] p, String s, String[] a, String o) { return null; }
+        @Override public String getType(Uri u) { return "audio/ogg"; }
+        @Override public Uri insert(Uri u, android.content.ContentValues v) { return null; }
+        @Override public int delete(Uri u, String s, String[] a) { return 0; }
+        @Override public int update(Uri u, android.content.ContentValues v, String s, String[] a) { return 0; }
     }
 }
