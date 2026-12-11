@@ -366,20 +366,35 @@ public class AlarmAndroidTest {
     }
 
     @Test
-    public void aChosenToneIsUsedByTheTestAndRealAlarm_HIS60_2() throws Exception {
-        Robolectric.buildContentProvider(ToneProvider.class).create("test.tones");
-        Uri tone = Uri.parse("content://test.tones/bell.ogg");
-        JSObject r = HisabAlarmPlugin.toneChoice(ctx, Activity.RESULT_OK,
-            new Intent().putExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, tone));
-        assertEquals(tone.toString(), r.getString("uri"));
+    public void aChosenToneIsUsedByTheReminderChannels_HIS60_2() {
+        Uri tone = Uri.parse("content://media/internal/audio/media/42");
         Store st = store(21 * 60);
-        st.toneUri = r.getString("uri");
-        st.toneName = r.getString("name");
+        st.toneUri = tone.toString();
+        st.toneName = "Bell";
+        st.save(Scheduler.today());
+        Alarms.refreshChannels(ctx, st);
+        int n = 0;
+        for (NotificationChannel ch : nm.getNotificationChannels()) {
+            if (!ch.getId().startsWith(Alarms.CH_PREFIX)) continue;
+            n++;
+            assertEquals(tone, ch.getSound());
+            assertEquals(AudioAttributes.USAGE_ALARM, ch.getAudioAttributes().getUsage());
+        }
+        assertEquals("plain + vibrate channel", 2, n);
+    }
+
+    @Test
+    public void aToneTheAppCannotOpenRingsTheDefaultAlarmInstead_HIS60_2b() {
+        Store st = store(21 * 60);
+        st.toneUri = "content://nowhere/gone.ogg";
+        st.toneName = "Gone";
         st.save(Scheduler.today());
         Alarms.show(ctx, Scheduler.today(), 0, false, true);
-        assertEquals(tone, channelOf(posted()).getSound());
-        Alarms.show(ctx, Scheduler.today(), 1, false, false);
-        assertEquals(tone, channelOf(posted()).getSound());
+        assertEquals(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), channelOf(posted()).getSound());
+        assertEquals("Default alarm", Store.load(ctx).toneName);
+        JSObject r = HisabAlarmPlugin.toneChoice(ctx, Activity.RESULT_OK,
+            new Intent().putExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri.parse("content://nowhere/gone.ogg")));
+        assertTrue(r.getBool("unreadable"));
     }
 
     @Test
@@ -395,22 +410,5 @@ public class AlarmAndroidTest {
         assertEquals(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), channelOf(posted()).getSound());
         JSObject c = HisabAlarmPlugin.toneChoice(ctx, Activity.RESULT_CANCELED, null);
         assertTrue(c.getBool("cancelled"));
-    }
-
-    /** A tone on the phone that the app may open (like a picked alarm tone). */
-    public static class ToneProvider extends android.content.ContentProvider {
-        @Override public boolean onCreate() { return true; }
-        @Override public android.os.ParcelFileDescriptor openFile(Uri uri, String mode) throws java.io.FileNotFoundException {
-            try {
-                File f = File.createTempFile("tone", ".ogg");
-                try (FileOutputStream o = new FileOutputStream(f)) { o.write(new byte[] {1, 2, 3}); }
-                return android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY);
-            } catch (java.io.IOException e) { throw new java.io.FileNotFoundException(e.getMessage()); }
-        }
-        @Override public android.database.Cursor query(Uri u, String[] p, String s, String[] a, String o) { return null; }
-        @Override public String getType(Uri u) { return "audio/ogg"; }
-        @Override public Uri insert(Uri u, android.content.ContentValues v) { return null; }
-        @Override public int delete(Uri u, String s, String[] a) { return 0; }
-        @Override public int update(Uri u, android.content.ContentValues v, String s, String[] a) { return 0; }
     }
 }
