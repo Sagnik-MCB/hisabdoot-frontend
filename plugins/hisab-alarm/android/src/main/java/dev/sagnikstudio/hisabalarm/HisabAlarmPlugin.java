@@ -130,43 +130,51 @@ public class HisabAlarmPlugin extends Plugin {
     /** HIS-60: the phone's own alarm-tone picker. Resolves {uri, name} or {cancelled: true}. */
     @PluginMethod
     public void pickTone(PluginCall call) {
-        Store st = Store.load(getContext());
+        startActivityForResult(call, pickerIntent(Store.load(getContext())), "toneResult");
+    }
+
+    /** The phone's alarm-tone list, with the saved tone selected (tested). */
+    static Intent pickerIntent(Store st) {
         Intent i = new Intent(RingtoneManager.ACTION_RINGTONE_PICKER);
         i.putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM);
         i.putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Reminder tone");
         i.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true);
         i.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false);
         i.putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Alarms.toneUri(st));
-        startActivityForResult(call, i, "toneResult");
+        return i;
     }
 
     @ActivityCallback
     private void toneResult(PluginCall call, ActivityResult result) {
         if (call == null) return;
+        call.resolve(toneChoice(getContext(), result.getResultCode(), result.getData()));
+    }
+
+    /** What the picker returned: {uri, name}, {cancelled}, or {unreadable} (tested). */
+    static JSObject toneChoice(Context ctx, int resultCode, Intent data) {
         JSObject ret = new JSObject();
-        Intent data = result.getData();
-        Uri uri = (result.getResultCode() == Activity.RESULT_OK && data != null)
+        Uri uri = (resultCode == Activity.RESULT_OK && data != null)
             ? data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI) : null;
         if (uri == null) {
             ret.put("cancelled", true);
         } else if (uri.equals(Settings.System.DEFAULT_ALARM_ALERT_URI)) {
             ret.put("uri", "");
             ret.put("name", "Default alarm");
-        } else if (!Alarms.readable(getContext(), uri)) {
+        } else if (!Alarms.readable(ctx, uri)) {
             // Phone testing 09 Dec 2026: a tone the app cannot open made the alarm silent.
             ret.put("unreadable", true);
         } else {
             String name = "Phone tone";
             try {
-                Ringtone r = RingtoneManager.getRingtone(getContext(), uri);
-                if (r != null) name = r.getTitle(getContext());
+                Ringtone r = RingtoneManager.getRingtone(ctx, uri);
+                if (r != null) name = r.getTitle(ctx);
             } catch (RuntimeException ignored) {
                 // keep the generic name
             }
             ret.put("uri", uri.toString());
             ret.put("name", name);
         }
-        call.resolve(ret);
+        return ret;
     }
 
     /** Rings now with the saved tone (HIS-50: "the user can run a test alarm"). */
