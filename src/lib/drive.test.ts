@@ -54,3 +54,38 @@ describe('backups per app user (phone testing 10 Dec 2026)', () => {
     expect(ownBackups(files, 'u1').map((x) => x.id)).toEqual(['mine']);
   });
 });
+
+describe('one backup at a time (local testing 11 Dec 2026)', () => {
+  it('a manual and an automatic backup started together upload one file', async () => {
+    vi.resetModules();
+    const store = new Map<string, string>();
+    vi.doMock('@capacitor/preferences', () => ({ Preferences: {
+      get: async ({ key }: { key: string }) => ({ value: store.get(key) ?? null }),
+      set: async ({ key, value }: { key: string; value: string }) => { store.set(key, value); },
+      remove: async ({ key }: { key: string }) => { store.delete(key); },
+    } }));
+    vi.doMock('@codetrix-studio/capacitor-google-auth', () => ({ GoogleAuth: {
+      initialize: async () => {}, refresh: async () => ({ accessToken: 't' }),
+    } }));
+    vi.doMock('./api', () => ({ backup: { export: async () => ({ a: 1 }) } }));
+    vi.doMock('./crypto', () => ({ encryptBackup: async () => ({ ct: 'x' }), decryptBackup: async () => ({}) }));
+    vi.doMock('../store/auth', () => ({ useAuthStore: { getState: () => ({ user: { id: 'u1' } }) } }));
+    vi.doMock('../store/security', () => ({ allowAway: () => {} }));
+    store.set('drive.u1.email', 'a@b.c');
+    store.set('drive.u1.folder', 'F');
+    let uploads = 0;
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.includes('/about')) return new Response(JSON.stringify({ user: { emailAddress: 'a@b.c' } }));
+      if (url.includes('/upload/')) { uploads++; await new Promise((r) => setTimeout(r, 20)); return new Response(JSON.stringify({ id: 'n', name: 'n', createdTime: '' })); }
+      return new Response(JSON.stringify({ files: [] }));
+    });
+    const d = await import('./drive');
+    const key = {} as CryptoKey;
+    const [a, b] = await Promise.all([d.backupToDrive(key), d.backupToDrive(key)]);
+    expect(uploads).toBe(1);
+    expect(a).toBe(b);
+    await d.backupToDrive(key);
+    expect(uploads).toBe(2);
+    vi.unstubAllGlobals();
+  });
+});

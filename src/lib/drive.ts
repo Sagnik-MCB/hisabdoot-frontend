@@ -191,8 +191,18 @@ export async function listBackups(): Promise<DriveFile[]> {
   return visibleBackups(r.files, uid()).slice(0, 100);
 }
 
-/** Encrypt everything on this phone and upload it; then keep only the newest KEEP. */
-export async function backupToDrive(dek: CryptoKey): Promise<DriveFile> {
+/**
+ * Encrypt everything on this phone and upload it; then keep only the newest KEEP.
+ * Local testing 11 Dec 2026: the first "Back up to Drive now" asks for the password, and that
+ * unlock also starts the daily automatic backup, so two identical files were uploaded. A backup
+ * that is already running is now shared instead of starting a second one.
+ */
+let inflight: Promise<DriveFile> | null = null;
+export function backupToDrive(dek: CryptoKey): Promise<DriveFile> {
+  return (inflight ??= uploadBackup(dek).finally(() => { inflight = null; }));
+}
+
+async function uploadBackup(dek: CryptoKey): Promise<DriveFile> {
   const file = await encryptBackup(dek, await backup.export());
   const tok = await token();
   const parent = await folderId(tok);
