@@ -104,7 +104,7 @@ function CategoryChips({ cats, selected, txType, onSelect }: {
 function PreviewLine({ form, plan, amountPaise }: { form: FormState; plan: MonthlyPlan | null; amountPaise: number }) {
   if (!plan || amountPaise <= 0 || form.type === 'transfer') return null;
   if (mkOf(form.date) !== plan.month_key) return null;
-  const item = form.type === 'expense' && form.planItemId
+  const item = form.type !== 'transfer' && form.planItemId
     ? plan.items.find((i) => i.id === form.planItemId) ?? null
     : null;
   // Server-engine rule for one entry (see previewEsDelta); stats come from the server plan.
@@ -112,7 +112,7 @@ function PreviewLine({ form, plan, amountPaise }: { form: FormState; plan: Month
   const neg = esDelta < 0;
   return (
     <div className="note" style={{ background: 'var(--page)', borderRadius: 12, padding: '10px 12px' }}>
-      {item && <span>{item.name}: {fmt(Math.max(0, item.budget_paise - item.spent_paise - amountPaise))} left after this. </span>}
+      {item && <span>{item.name}: {fmt(Math.max(0, item.budget_paise - item.spent_paise + (form.type === 'income' ? amountPaise : -amountPaise)))} left after this. </span>}
       <span>
         Estimated saving change{' '}
         <b style={{ color: neg ? 'var(--neg)' : esDelta > 0 ? 'var(--pos)' : undefined }}>{fmt(esDelta, true)}</b>
@@ -284,7 +284,7 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
     return (name && items.find((i) => !i.hidden && !i.is_done && i.name === name)?.id) || '';
   };
   useEffect(() => {
-    if (isEdit || !open || itemTouched.current || form.type !== 'expense' || !form.categoryId || !plan) return;
+    if (isEdit || !open || itemTouched.current || form.type === 'transfer' || !form.categoryId || !plan) return;
     const want = rememberedItem(form.categoryId);
     if (want !== form.planItemId) setForm((f) => ({ ...f, planItemId: want }));
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -328,7 +328,7 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
       void clearDraft();
       const lc: Record<string, string> = { acc: tx.account_id };
       if (tx.type !== 'transfer' && tx.category_id) lc[`cat_${tx.type}`] = tx.category_id;
-      if (tx.type === 'expense' && tx.category_id) {
+      if (tx.type !== 'transfer' && tx.category_id) {
         const it = items.find((i) => i.id === tx.plan_item_id);
         lc[`item:${tx.category_id}`] = it ? it.id : 'unplanned';
         lc[`itemname:${tx.category_id}`] = it && !it.hidden ? it.name : '';   // never a hidden item's name
@@ -395,7 +395,7 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
     to_account_id: f.type === 'transfer' ? f.toAccountId : null,
     category_id: f.type === 'transfer' ? null : f.categoryId || null,
     subcategory_id: f.type === 'transfer' ? null : f.subcategoryId || null,
-    plan_item_id: f.type === 'expense' ? f.planItemId || null : null,
+    plan_item_id: f.type !== 'transfer' ? f.planItemId || null : null,
     note: f.note,
     tags: parseTags(f.tags),
     oneoff: f.isOneOff,
@@ -499,7 +499,7 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
               {activeAccs.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
           </label>
-          {form.type === 'expense' && plan && (
+          {form.type !== 'transfer' && plan && (
             <label className="f" htmlFor="eit">
               <span>Estimate item</span>
               <select id="eit" value={form.planItemId} onChange={(e) => { itemTouched.current = true; setF('planItemId', e.target.value); }}>

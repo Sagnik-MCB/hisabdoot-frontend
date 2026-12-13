@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Shield } from '../ui';
-import { useUIStore } from '../../store';
+import { useUIStore, hiddenOnScreen } from '../../store';
 import { fmt, mLabel, today, mkOf } from '../../lib/format';
 import OfflineBanner from './OfflineBanner';
 import { slideFor } from '../../pages/Tutorial/slideFor';
@@ -16,7 +16,7 @@ interface AppBarProps {
 }
 
 export default function AppBar({ plan, planMissing = false, unreadAlerts = 0, onBellClick }: AppBarProps) {
-  const unlocked = useUIStore((s) => s.unlocked);
+  const unlocked = useUIStore(hiddenOnScreen);   // something hidden is on screen (13 Dec 2026)
   const lastActivity = useSecurityStore((s) => s.lastActivity);
   const [now, setNow] = useState(() => Date.now());
   const [helpOpen, setHelpOpen] = useState(false);

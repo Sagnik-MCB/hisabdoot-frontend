@@ -23,6 +23,7 @@ import ItemFormSheet from './ItemFormSheet';
 import ItemDetailSheet from './ItemDetailSheet';
 import RecordSheet from './RecordSheet';
 import CloseMonthSheet from './CloseMonthSheet';
+import UnclosedMonths from './UnclosedMonths';
 import ApprovalsView from './ApprovalsView';
 import { suggestFor, type Suggestion } from '../../lib/suggest';
 import type { MonthlyPlan, PlanItem } from '../../types';
@@ -516,20 +517,26 @@ export default function Plan() {
     const previousPlan = allPlans.find((p) => p.month_key === previousMk) ?? null;
 
     return (
-      <CreatePlanForm
-        monthKey={mk}
-        previousPlan={previousPlan}
-        allPlans={allPlans}
-        onCreated={() => planQuery.refetch()}
-      />
+      <>
+        <UnclosedMonths allPlans={allPlans} currentMk={mk} />
+        <CreatePlanForm
+          monthKey={mk}
+          previousPlan={previousPlan}
+          allPlans={allPlans}
+          onCreated={() => planQuery.refetch()}
+        />
+      </>
     );
   }
 
   return (
-    <ExistingPlan
-      plan={plan}
-      allPlans={allPlans}
-      onViewApprovals={() => setViewMode('approvals')}
-    />
+    <>
+      <UnclosedMonths allPlans={allPlans} currentMk={mk} />
+      <ExistingPlan
+        plan={plan}
+        allPlans={allPlans}
+        onViewApprovals={() => setViewMode('approvals')}
+      />
+    </>
   );
 }

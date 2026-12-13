@@ -24,13 +24,19 @@ export function previewSaving(inHandPaise: number, estimatesPaise: number[]): nu
  * - unplanned expense: −amount
  * - expense on an open item: only the part beyond max(estimate, already spent)
  * - expense on a completed item: −amount
+ * - income on an item counts against its spending (decision 13 Dec 2026): on an open item
+ *   only the part that brings spending back under max(estimate, spent); on a completed
+ *   item +amount
  */
 export function previewEsDelta(
   type: 'expense' | 'income' | 'transfer',
   amountPaise: number,
   item: Pick<PlanItem, 'budget_paise' | 'spent_paise' | 'is_done'> | null,
 ): number {
-  if (type === 'income') return amountPaise;
+  if (type === 'income') {
+    if (!item || item.is_done) return amountPaise;
+    return Math.max(item.budget_paise, item.spent_paise) - Math.max(item.budget_paise, item.spent_paise - amountPaise);
+  }
   if (type !== 'expense') return 0;
   if (!item) return -amountPaise;
   if (item.is_done) return -amountPaise;

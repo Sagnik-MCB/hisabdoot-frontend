@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Sheet from '../../components/ui/Sheet';
 import WhatsAppSheet from './WhatsAppSheet';
-import { useUIStore } from '../../store';
-import { requestUnlock } from '../../store/security';
+import { useUIStore, hiddenOnScreen } from '../../store';
+import { requestUnlock, pickHidden } from '../../store/security';
 import { reports, type ReportHtmlOptions } from '../../lib/api';
 import { periodLabel, reportFileName, type PeriodState } from '../../lib/reportPeriod';
 import { shareReport, sizeLabel } from '../../lib/shareReport';
@@ -21,7 +21,7 @@ const PAGES = ['Summary', 'Income', 'Expenses', 'Trends', 'Budgets & savings', '
 export default function ReportOptionsSheet({ open, onClose, period }: ReportOptionsSheetProps) {
   const { showToast } = useUIStore();
   const qc = useQueryClient();
-  const incHidden = useUIStore((s) => s.reportIncHidden && s.unlocked);
+  const incHidden = useUIStore((s) => s.reportIncHidden && hiddenOnScreen(s));
   const setReportIncHidden = useUIStore((s) => s.setReportIncHidden);
   const [confirmHidden, setConfirmHidden] = useState(false);
   const [busy, setBusy] = useState<'' | 'hidden' | 'preview' | 'share'>('');
@@ -54,6 +54,8 @@ export default function ReportOptionsSheet({ open, onClose, period }: ReportOpti
     setBusy('hidden');
     try {
       await requestUnlock({ force: true, needDek: true, reason: 'Enter your app password or use your fingerprint to include hidden entries in this report.' });
+      // 13 Dec 2026: the report includes only the hidden things the user picks
+      if (!(await pickHidden())) throw new Error('nothing picked');
       setReportIncHidden(true);
       setConfirmHidden(false);
       await qc.invalidateQueries({ queryKey: ['reports'] });

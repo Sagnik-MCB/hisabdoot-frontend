@@ -19,6 +19,7 @@ const Reports = lazy(() => import('./pages/Reports'));
 import More from './pages/More';
 import AddTransactionSheet from './pages/Entries/AddTransactionSheet';
 import AuthModal from './pages/Auth/AuthModal';
+import RevealPickerSheet from './components/security/RevealPickerSheet';
 import LoginScreen from './pages/Auth/LoginScreen';
 const RegisterScreen = lazy(() => import('./pages/Auth/RegisterScreen'));
 import LockScreen from './pages/LockScreen';
@@ -328,6 +329,7 @@ function SignedIn() {
     <>
       {appLocked ? <LockScreen /> : <AppShell />}
       <AuthModal />
+      {!appLocked && <RevealPickerSheet />}
       {appLocked && <Toast />}
     </>
   );

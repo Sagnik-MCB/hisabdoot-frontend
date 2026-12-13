@@ -20,7 +20,7 @@ import type {
   ReportData,
 } from '../types';
 import { useAuthStore, type AuthUser } from '../store/auth';
-import { useUIStore } from '../store';
+import { useUIStore, hiddenOnScreen } from '../store';
 import { queryClient } from '../store/queryClient';
 import { clearPersistedCache } from '../store/persistCache';
 import { useSecurityStore, getUnlockToken, requestUnlock, resetSecurity } from '../store/security';
@@ -107,7 +107,13 @@ interface SendOpts { auth?: boolean; retried?: boolean; unlockRetried?: boolean;
 const SESSION_ERRORS = new Set(['not_authenticated', 'token_expired', 'invalid_token', 'Not authenticated', 'Could not validate credentials']);
 const isSessionError = (code: string) => SESSION_ERRORS.has(code) || /token|authenticat/i.test(code);
 
-const hiddenShown = () => useUIStore.getState().unlocked;
+const hiddenShown = () => hiddenOnScreen(useUIStore.getState());
+/** 13 Dec 2026: which hidden things the server may show (X-Reveal). */
+const revealHeader = () => {
+  const ui = useUIStore.getState();
+  if (!hiddenShown()) return 'none';
+  return ui.revealSel === null ? 'all' : ui.revealSel.join(',');
+};
 /** While hidden entries are shown (lock button), list calls ask the server for them too. */
 const incHidden = () => (hiddenShown() && getUnlockToken() ? { inc_hidden: true } : undefined);
 
@@ -120,7 +126,10 @@ async function send(method: string, url: string, body?: unknown, opts: SendOpts 
   // Hidden entries come back only while the user chose to show them (lock button in the
   // top bar); unlocking the whole app alone does not show them.
   const unlock = getUnlockToken();
-  if (opts.auth !== false && unlock && (hiddenShown() || opts.unlock)) headers['X-Unlock'] = unlock;
+  if (opts.auth !== false && unlock && (hiddenShown() || opts.unlock)) {
+    headers['X-Unlock'] = unlock;
+    headers['X-Reveal'] = revealHeader();
+  }
 
   let res: Response;
   try {
@@ -400,8 +409,22 @@ export interface UnlockOut { unlock_token: string; expires_in: number; }
 export type UnlockMethod = 'password' | 'pattern' | 'bio';
 
 const settingsOut = (s:Wire):SettingsWithSecurity => ({...s,theme:themeFromServer(s.theme),app_lock:!!s.app_lock,finger:!!s.finger,face:!!s.face,has_password:!!s.has_password,has_pattern:!!s.has_pattern,has_recovery:s.has_recovery ?? true,bio_enabled:!!s.bio_enabled,has_keys:!!s.has_keys,onboarded:s.onboarded!==false,reminder:{count:s.rem_count??10,start:s.rem_start??'21:00',gap:s.rem_gap??15,morning:s.rem_morning??'09:00',tone:s.rem_tone??'',tone_name:s.rem_tone_name??'Default alarm'},days:s.days??{},security:{lock_enabled:!!s.app_lock,pattern_set:!!s.has_pattern,lock_timeout_minutes:1,recovery_key_set:!!s.has_recovery},last_choice:s.last_choice ?? {},last_choice_account_id:s.last_choice?.acc??null,last_choice_category_id:s.last_choice?.cat??null} as SettingsWithSecurity);
+export interface HiddenIndexItem { key: string; name: string; month_key: string; budget_paise: number; entries: number; }
+export interface HiddenIndexEntry { key: string; date: string; type: string; amount_paise: number; note: string; category_id: string | null; }
 export const settings = {
   get: async () => settingsOut(await get<Wire>('/settings')),
+  /** 13 Dec 2026: everything hidden, names opened with the data key, for the picker. */
+  hiddenIndex: async (): Promise<{ items: HiddenIndexItem[]; entries: HiddenIndexEntry[] }> => {
+    const r = await request<Wire>('GET', '/settings/hidden-index', undefined, undefined, { unlock: true });
+    return {
+      items: await Promise.all((r.items as Wire[]).map(async (i) => ({
+        key: `i:${i.id}`, name: (await openField(i.enc_name, i.name)) || 'Hidden item',
+        month_key: i.month_key, budget_paise: i.E, entries: i.entries }))),
+      entries: await Promise.all((r.entries as Wire[]).map(async (t) => ({
+        key: `t:${t.id}`, date: t.date, type: t.type, amount_paise: t.amt,
+        note: (await openField(t.enc_note, t.note)) || '', category_id: t.cat ?? null }))),
+    };
+  },
   setTheme: (theme:AppSettings['theme']) => patch('/settings/theme?'+new URLSearchParams({theme:themeToServer(theme)})),
   /** HIS-51/52/57/60: 422 min_reminders below 10. */
   updateReminders: (d:ReminderSettings) => patch('/settings/reminders',{rem_count:d.count,rem_start:d.start,rem_gap:d.gap,rem_morning:d.morning,rem_tone:d.tone,rem_tone_name:d.tone_name}),

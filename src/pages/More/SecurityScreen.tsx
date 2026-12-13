@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { settings, transactions, ApiError, type SettingsWithSecurity } from '../../lib/api';
-import { useUIStore } from '../../store';
-import { useSecurityStore, requestUnlock, lockNow, UnlockCancelled, type UnlockOptions } from '../../store/security';
+import { useUIStore, hiddenOnScreen } from '../../store';
+import { useSecurityStore, requestUnlock, lockNow, showHidden, UnlockCancelled, type UnlockOptions } from '../../store/security';
 import { fmt, dLabel } from '../../lib/format';
 import { Sheet } from '../../components/ui';
 import PatternGrid from '../../components/security/PatternGrid';
@@ -16,7 +16,8 @@ import type { Transaction } from '../../types';
 type SheetKind = null | 'password' | 'pattern' | 'recovery';
 
 export default function SecurityScreen() {
-  const { setSub, unlocked, showToast } = useUIStore();
+  const { setSub, showToast } = useUIStore();
+  const unlocked = useUIStore(hiddenOnScreen);
   const hasDek = useSecurityStore((s) => !!s.dek);
   const qc = useQueryClient();
   const [sheet, setSheet] = useState<SheetKind>(null);
@@ -128,7 +129,7 @@ export default function SecurityScreen() {
         )}
         <button className="btn sm" onClick={() => {
           if (unlocked) { lockNow(!!s?.app_lock); showToast('Locked.'); }
-          else requestUnlock({ reason: 'Unlock to show hidden entries.' }).catch(() => {});
+          else showHidden().catch(() => {});
         }}>
           {unlocked ? 'Lock now' : 'Unlock'}
         </button>

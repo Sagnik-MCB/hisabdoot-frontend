@@ -38,6 +38,12 @@ export default function CloseMonthSheet({ open, onClose, plan }: CloseMonthSheet
     onError: () => { void invalidatePlan(qc, mk); },
   });
 
+  // An ended month is not on the Plan screen, so its items are completed here.
+  const doneMut = useMutation({
+    mutationFn: (itemId: string) => plans.toggleDone(mk, itemId),
+    onSettled: () => { void invalidatePlan(qc, mk); },
+  });
+
   const reviewApprovals = () => { onClose(); setSub('saving-approvals'); };
 
   return (
@@ -61,10 +67,13 @@ export default function CloseMonthSheet({ open, onClose, plan }: CloseMonthSheet
                   <span className="chip on">Open</span>
                 </div>
                 <p className="muted">{fmt(item.spent_paise)} / {fmt(item.budget_paise)} spent</p>
+                <button className="btn sm" onClick={() => doneMut.mutate(item.id)} disabled={doneMut.isPending}>
+                  {item.kind === 'fixed' ? 'Mark paid' : 'Mark complete'}
+                </button>
               </div>
             ))}
           </div>
-          <button className="btn wide" onClick={onClose}>Go back and complete items</button>
+          <button className="btn ghost wide" onClick={onClose}>Back</button>
         </>
       ) : pendingN > 0 ? (
         <>

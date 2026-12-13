@@ -87,4 +87,11 @@ describe('previewEsDelta', () => {
   it('completed item counts the whole amount', () => {
     expect(previewEsDelta('expense', 50_00, { ...item, is_done: true })).toBe(-50_00);
   });
+  it('income on an item only moves ES when it brings overspending back', () => {
+    expect(previewEsDelta('income', 50_00, item)).toBe(0);
+    const over = { budget_paise: 1000_00, spent_paise: 1200_00, is_done: false };
+    expect(previewEsDelta('income', 50_00, over)).toBe(50_00);
+    expect(previewEsDelta('income', 500_00, over)).toBe(200_00);
+    expect(previewEsDelta('income', 50_00, { ...item, is_done: true })).toBe(50_00);
+  });
 });
