@@ -104,7 +104,7 @@ function CategoryChips({ cats, selected, txType, onSelect }: {
 function PreviewLine({ form, plan, amountPaise }: { form: FormState; plan: MonthlyPlan | null; amountPaise: number }) {
   if (!plan || amountPaise <= 0 || form.type === 'transfer') return null;
   if (mkOf(form.date) !== plan.month_key) return null;
-  const item = form.type !== 'transfer' && form.planItemId
+  const item = form.planItemId
     ? plan.items.find((i) => i.id === form.planItemId) ?? null
     : null;
   // Server-engine rule for one entry (see previewEsDelta); stats come from the server plan.
@@ -499,7 +499,7 @@ export default function AddTransactionSheet({ open, onClose, txId, defaultType =
               {activeAccs.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
           </label>
-          {form.type !== 'transfer' && plan && (
+          {plan && (
             <label className="f" htmlFor="eit">
               <span>Estimate item</span>
               <select id="eit" value={form.planItemId} onChange={(e) => { itemTouched.current = true; setF('planItemId', e.target.value); }}>
