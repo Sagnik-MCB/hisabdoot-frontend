@@ -1,4 +1,4 @@
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { hisabBillingPlugin } from './device';
 import { allowAway } from '../store/security';
 import type { BillingStatus } from './api';
 
@@ -13,7 +13,7 @@ interface HisabBillingPlugin {
   manage(o: { productId?: string }): Promise<void>;
 }
 
-const native = Capacitor.isNativePlatform() ? registerPlugin<HisabBillingPlugin>('HisabBilling') : null;
+const native = hisabBillingPlugin as unknown as HisabBillingPlugin | null;
 export const billingAvailable = (): boolean => !!native;
 
 /** The plans (Hisabdoot Subscription Plan doc). Play's own price is shown when it loads. */

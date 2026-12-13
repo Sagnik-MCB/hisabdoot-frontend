@@ -105,6 +105,11 @@ export default function SubscriptionScreen({ mode, onSkip }: Props) {
             <b>Your plan: {current?.label ?? s.product_id}</b>
             <p className="muted">{s.auto_renewing ? 'Renews' : 'Ends'} on {dateOf(s.expires_at)}.</p>
           </>
+        ) : (s?.state === 'expired' || mode === 'paywall') && s?.had_free_month === false ? (
+          <>
+            <b>This phone has already had its free month</b>
+            <p className="muted">Hisabdoot gives one free month per phone. Choose a plan to start using the app.</p>
+          </>
         ) : s?.state === 'expired' || mode === 'paywall' ? (
           <>
             <b>Your free month has ended</b>
