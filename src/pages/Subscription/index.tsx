@@ -28,6 +28,8 @@ export default function SubscriptionScreen({ mode, onSkip }: Props) {
   const setSub = useUIStore((s) => s.setSub);
   const [busy, setBusy] = useState<string>('');
   const [err, setErr] = useState('');
+  /** Where the message shows: the plan whose Buy was tapped, or '' for the buttons below. */
+  const [errAt, setErrAt] = useState('');
   const [done, setDone] = useState('');
 
   const st = useQuery<BillingStatus>({ queryKey: ['billing'], queryFn: () => billingApi.status() });
@@ -45,13 +47,14 @@ export default function SubscriptionScreen({ mode, onSkip }: Props) {
   async function afterVerify(next: BillingStatus) {
     qc.setQueryData(['billing'], next);
     if (next.state === 'active') {
+      setErrAt(''); // the plan list goes away once active
       setDone('Thank you! Your plan is active.');
       await qc.invalidateQueries();
     }
   }
 
   async function buy(p: PlanInfo) {
-    setErr(''); setDone('');
+    setErr(''); setDone(''); setErrAt(p.id);
     const pp = play(p.id);
     if (!billingAvailable()) { setErr('Buy your plan from the Hisabdoot Android app.'); return; }
     if (!pp) { setErr(billingErrorText(new Error('load_products_first'))); void products.refetch(); return; }
@@ -66,7 +69,7 @@ export default function SubscriptionScreen({ mode, onSkip }: Props) {
   }
 
   async function restore() {
-    setErr(''); setDone('');
+    setErr(''); setDone(''); setErrAt('');
     setBusy('restore');
     try {
       const list = (await playRestore()).filter((p) => p.productId && !p.pending);
@@ -135,6 +138,8 @@ export default function SubscriptionScreen({ mode, onSkip }: Props) {
                     {busy === p.id ? '…' : 'Buy'}
                   </button>
                 </div>
+                {errAt === p.id && err && <p className="err" role="alert">{err}</p>}
+                {errAt === p.id && done && <p className="note" role="status">{done}</p>}
               </div>
             );
           })}
@@ -142,8 +147,8 @@ export default function SubscriptionScreen({ mode, onSkip }: Props) {
         </div>
       )}
 
-      {err && <p className="err" role="alert">{err}</p>}
-      {done && <p className="note" role="status">{done}</p>}
+      {!errAt && err && <p className="err" role="alert">{err}</p>}
+      {!errAt && done && <p className="note" role="status">{done}</p>}
 
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, width: '100%', marginTop: 8 }}>
         {s?.state === 'active' ? (
