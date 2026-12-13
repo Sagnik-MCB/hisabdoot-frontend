@@ -120,7 +120,7 @@ export default function AppBar({ plan, planMissing = false, unreadAlerts = 0, on
       )}
 
       {freeDays !== null && (
-        <button className="chip" style={{ margin: '0 16px 6px', alignSelf: 'flex-start' }}
+        <button className="chip" style={{ margin: '0 16px 4px', alignSelf: 'flex-end', minHeight: 24, padding: '2px 9px', fontSize: 11 }}
           onClick={() => { const st = useUIStore.getState(); st.setTab('more'); st.setSub('subscription'); }}
           aria-label={`Free plan, ${freeDays} days left. See plans`}>
           ⭐ Free plan: {freeDays} day{freeDays === 1 ? '' : 's'} left

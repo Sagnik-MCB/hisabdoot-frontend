@@ -85,7 +85,9 @@ export default function SubscriptionScreen({ mode, onSkip }: Props) {
   const current = s?.state === 'active' ? PLANS.find((p) => p.id === s.product_id) : undefined;
 
   return (
-    <div className={mode === 'screen' ? '' : 'lockscreen'} style={mode === 'screen' ? undefined : { flex: 1, minHeight: '100%', overflowY: 'auto', justifyContent: 'flex-start', paddingTop: 32 }}>
+    <div className={mode === 'screen' ? '' : 'lockscreen'} style={mode === 'screen'
+      ? { flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '0 16px 28px', display: 'flex', flexDirection: 'column', gap: 10 }
+      : { flex: 1, minHeight: '100%', overflowY: 'auto', justifyContent: 'flex-start', padding: '32px 16px 28px' }}>
       {mode === 'screen' && (
         <div className="shead">
           <button className="hbtn" onClick={() => setSub(null)} aria-label="Back">‹</button>
@@ -117,7 +119,7 @@ export default function SubscriptionScreen({ mode, onSkip }: Props) {
       </div>
 
       {s?.state !== 'active' && (
-        <div className="list gap" style={{ width: '100%' }}>
+        <div className="list gap" style={{ width: '100%', textAlign: 'left' }}>
           {PLANS.map((p) => {
             const pp = play(p.id);
             const save = savingPct(p);
@@ -136,14 +138,14 @@ export default function SubscriptionScreen({ mode, onSkip }: Props) {
               </div>
             );
           })}
-          <p className="muted" style={{ fontSize: 12 }}>Autopay through Google Play. Cancel any time in Google Play; the plan runs until the paid period ends.</p>
+          <p className="muted" style={{ fontSize: 12, textAlign: 'center' }}>Autopay through Google Play. Cancel any time in Google Play; the plan runs until the paid period ends.</p>
         </div>
       )}
 
       {err && <p className="err" role="alert">{err}</p>}
       {done && <p className="note" role="status">{done}</p>}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', marginTop: 8 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, width: '100%', marginTop: 8 }}>
         {s?.state === 'active' ? (
           <button className="btn ghost wide" onClick={() => void playManage(s.product_id ?? undefined)}>Manage in Google Play</button>
         ) : (
