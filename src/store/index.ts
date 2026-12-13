@@ -34,6 +34,9 @@ interface UIState {
 
   // Lock / auth
   unlocked: boolean;
+  /** 13 Dec 2026: the hidden things the user picked to show ("i:<item id>", "t:<entry id>"),
+   *  null = all of them. Hidden data is shown only while unlocked and something is picked. */
+  revealSel: string[] | null;
   appLocked: boolean;
   /** HD-07: include hidden entries in reports (only honoured while unlocked; cleared on lock). */
   reportIncHidden: boolean;
@@ -66,6 +69,7 @@ interface UIState {
   setSheet: (sheet: SheetState | null) => void;
   closeSheet: () => void;
   setUnlocked: (unlocked: boolean) => void;
+  setRevealSel: (sel: string[] | null) => void;
   setAppLocked: (locked: boolean) => void;
   setReportIncHidden: (on: boolean) => void;
   setReportFilters: (f: ReportFilters) => void;
@@ -107,6 +111,7 @@ const initialUI = () => ({
   sub: null,
   sheet: null,
   unlocked: false,
+  revealSel: [] as string[] | null,
   appLocked: false,
   reportIncHidden: false,
   reportFilters: {} as ReportFilters,
@@ -120,11 +125,16 @@ const initialUI = () => ({
   toast: null,
 });
 
+/** Hidden data is on screen: unlocked and at least one hidden thing picked (or all). */
+export const hiddenOnScreen = (s: { unlocked: boolean; revealSel: string[] | null }) =>
+  s.unlocked && (s.revealSel === null || s.revealSel.length > 0);
+
 export const useUIStore = create<UIState>((set, get) => ({
   tab: 'home',
   sub: null,
   sheet: null,
   unlocked: false,
+  revealSel: [] as string[] | null,
   appLocked: false,
   reportIncHidden: false,
   reportFilters: {},
@@ -150,6 +160,7 @@ export const useUIStore = create<UIState>((set, get) => ({
   closeSheet: () => set({ sheet: null }),
 
   setUnlocked: (unlocked) => set({ unlocked }),
+  setRevealSel: (revealSel) => set({ revealSel }),
   setAppLocked: (appLocked) => set({ appLocked }),
   setReportIncHidden: (reportIncHidden) => set({ reportIncHidden }),
   setReportFilters: (reportFilters) => set({ reportFilters }),

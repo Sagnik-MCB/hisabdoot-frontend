@@ -46,7 +46,11 @@ export const useSecurityStore = create<SecurityState>((set) => ({
       dek: dek === undefined ? s.dek : dek,
       lastActivity: Date.now(),
     }));
-    useUIStore.getState().setUnlocked(true);
+    // Unlocking (for settings, a backup, a hidden write) carries the token but shows nothing
+    // hidden until the user picks what to show (13 Dec 2026).
+    const ui = useUIStore.getState();
+    if (!ui.unlocked) ui.setRevealSel([]);
+    ui.setUnlocked(true);
   },
   setDek: (dek) => set(dek ? { dek, lockedSeen: false } : { dek }),
   touch: () => set({ lastActivity: Date.now() }),
@@ -106,6 +110,7 @@ export function lockNow(appLock: boolean) {
   useSecurityStore.setState({ unlockToken: null, unlockExpiresAt: 0, dek: null, lockedSeen: false });
   const ui = useUIStore.getState();
   ui.setUnlocked(false);
+  ui.setRevealSel([]);
   ui.setReportIncHidden(false);
   if (appLock) ui.setAppLocked(true);
   // Cached rows may contain decrypted hidden data: drop them and refetch without unlock.
@@ -120,6 +125,7 @@ export function hideHidden() {
   const ui = useUIStore.getState();
   if (!ui.unlocked) return;
   ui.setUnlocked(false);
+  ui.setRevealSel([]);
   ui.setReportIncHidden(false);
   // Phone check 11 Dec 2026: the data key stayed in memory, so after 🔒 a pattern unlock showed
   // hidden photos and notes without the password (HD-10). Hiding now forgets the key and token.
@@ -127,12 +133,35 @@ export function hideHidden() {
   queryClient.resetQueries();   // cached rows may hold hidden data
 }
 
-/** Show hidden entries: always asks for the password, pattern or fingerprint. */
-export async function showHidden(): Promise<void> {
-  await requestUnlock({ force: true, reason: 'Unlock to show hidden entries for 1 minute.' });
-  useUIStore.getState().setUnlocked(true);
+// ── Which hidden things to show (13 Dec 2026) ──
+// After the password the user picks hidden items and entries one by one, or all of them.
+let pickWaiter: ((picked: boolean) => void) | null = null;
+export const usePickerStore = create<{ open: boolean }>(() => ({ open: false }));
+
+/** Open the picker; resolves true when something was picked (the selection is then set). */
+export function pickHidden(): Promise<boolean> {
+  pickWaiter?.(false);
+  usePickerStore.setState({ open: true });
+  return new Promise<boolean>((resolve) => { pickWaiter = resolve; });
+}
+
+/** Called by the picker: the chosen keys, null = all, undefined = cancelled. */
+export function finishPick(sel: string[] | null | undefined) {
+  usePickerStore.setState({ open: false });
+  const w = pickWaiter; pickWaiter = null;
+  if (sel === undefined || (sel !== null && sel.length === 0)) { w?.(false); return; }
+  const ui = useUIStore.getState();
+  ui.setRevealSel(sel);
+  ui.setUnlocked(true);
   useSecurityStore.getState().touch();
-  await queryClient.invalidateQueries();   // fetch again, now with the hidden items and entries
+  void queryClient.invalidateQueries();   // fetch again, now with the picked hidden things
+  w?.(true);
+}
+
+/** Show hidden entries: always asks for the password, pattern or fingerprint, then which ones. */
+export async function showHidden(): Promise<boolean> {
+  await requestUnlock({ force: true, reason: 'Unlock to show hidden entries for 1 minute.' });
+  return pickHidden();
 }
 
 // ── Leaving the app on purpose (contact picker, camera, WhatsApp, Google sign-in) ──

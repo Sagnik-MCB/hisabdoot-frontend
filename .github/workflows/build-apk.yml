@@ -213,6 +213,11 @@ jobs:
             || { echo "ERROR: hisab-share plugin not synced"; exit 1; }
           echo "hisab-share plugin registered"
 
+          # 13 Dec 2026: Google Play subscriptions plugin
+          grep -q "dev.sagnikstudio.hisabbilling.HisabBillingPlugin" android/app/src/main/assets/capacitor.plugins.json \
+            || { echo "ERROR: hisab-billing plugin not synced"; exit 1; }
+          echo "hisab-billing plugin registered"
+
       - name: Fixed signing key (HIS-42)
         env:
           ANDROID_DEBUG_KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
@@ -260,7 +265,7 @@ jobs:
 
       - name: Reminder rules unit tests (Sprint 6)
         working-directory: android
-        run: ./gradlew :hisab-alarm:testDebugUnitTest :hisab-share:testDebugUnitTest
+        run: ./gradlew :hisab-alarm:testDebugUnitTest :hisab-share:testDebugUnitTest :hisab-billing:testDebugUnitTest
 
       - name: Verify APK
         run: |

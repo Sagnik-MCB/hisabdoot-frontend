@@ -4,7 +4,7 @@ import { ApiError, accounts, categories, plans, reports, transactions } from '..
 import { entryErrorMessage } from '../../lib/entryErrors';
 import { dFull, fmt, mkOf, addMonth, today } from '../../lib/format';
 import { ordered, periodDates, periodLabel, type PeriodKind, type PeriodState } from '../../lib/reportPeriod';
-import { useUIStore } from '../../store';
+import { useUIStore, hiddenOnScreen } from '../../store';
 import type { Account, Category, MonthlyPlan, ReportData } from '../../types';
 import BarChart from '../../components/charts/BarChart';
 import DonutChart from '../../components/charts/DonutChart';
@@ -155,7 +155,7 @@ export default function Reports() {
 
   const label = periodLabel(period);
   const { setTab, setSub, setReportIncHidden, reportFilters, setReportFilters, reportOptions, drillToEntries } = useUIStore();
-  const incHidden = useUIStore((s) => s.reportIncHidden && s.unlocked);
+  const incHidden = useUIStore((s) => s.reportIncHidden && hiddenOnScreen(s));
   // HD-07: hidden data is included only for the report being looked at; leaving Reports drops it.
   useEffect(() => () => setReportIncHidden(false), [setReportIncHidden]);
 

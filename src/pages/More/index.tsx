@@ -27,6 +27,7 @@ const MENU_ITEMS: MenuItem[] = [
   { id: 'appearance', icon: '🌓', title: 'Appearance', subtitle: 'Light or dark' },
   { id: 'help', icon: '❓', title: 'Help and FAQ', subtitle: 'How to use the app, how figures are worked out' },
   { id: 'tutorial', icon: '▶️', title: 'Tutorial', subtitle: 'A short visual tour' },
+  { id: 'subscription', icon: '⭐', title: 'Subscription', subtitle: 'Free month and plans' },
   { id: 'about', icon: 'ℹ️', title: 'About', subtitle: 'No ads, no tracking' },
 ];
 

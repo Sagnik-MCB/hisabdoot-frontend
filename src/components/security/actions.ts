@@ -202,7 +202,7 @@ export async function hasBioOnDevice(): Promise<boolean> {
 export async function unlockWithBiometric(): Promise<void> {
   await BiometricAuth.authenticate({
     reason: 'Unlock Hisabdoot',
-    cancelTitle: 'Use password',
+    cancelTitle: 'Cancel',
     androidTitle: 'Unlock Hisabdoot',
     androidBiometryStrength: STRENGTH,
   });
