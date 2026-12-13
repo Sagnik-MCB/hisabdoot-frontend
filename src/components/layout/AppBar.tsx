@@ -6,6 +6,9 @@ import OfflineBanner from './OfflineBanner';
 import { slideFor } from '../../pages/Tutorial/slideFor';
 import { useSecurityStore, hideHidden, showHidden, IDLE_LOCK_MS } from '../../store/security';
 import type { MonthlyPlan } from '../../types';
+import { useQuery } from '@tanstack/react-query';
+import { billingApi, type BillingStatus } from '../../lib/api';
+import { trialDaysLeft } from '../../lib/billing';
 
 interface AppBarProps {
   plan?: MonthlyPlan | null;
@@ -56,6 +59,9 @@ export default function AppBar({ plan, planMissing = false, unreadAlerts = 0, on
   const openApprovals = () => useUIStore.getState().setSub('saving-approvals');
   const isShort = approvedESVal !== null && approvedESVal < 0;
   const hasPlan = !!plan;
+  // 13 Dec 2026: the free month's days left; the chip opens the Plans screen
+  const { data: billing } = useQuery<BillingStatus>({ queryKey: ['billing'], queryFn: () => billingApi.status(), staleTime: 3600_000 });
+  const freeDays = billing?.enforced ? trialDaysLeft(billing) : null;
 
   return (
     <header className="hdr" style={{ position: 'relative', zIndex: 20 }}>
@@ -111,6 +117,14 @@ export default function AppBar({ plan, planMissing = false, unreadAlerts = 0, on
             <button type="button" role="menuitem" onClick={openHelp}>❓ Help and FAQ</button>
           </div>
         </>
+      )}
+
+      {freeDays !== null && (
+        <button className="chip" style={{ margin: '0 16px 6px', alignSelf: 'flex-start' }}
+          onClick={() => { const st = useUIStore.getState(); st.setTab('more'); st.setSub('subscription'); }}
+          aria-label={`Free plan, ${freeDays} days left. See plans`}>
+          ⭐ Free plan: {freeDays} day{freeDays === 1 ? '' : 's'} left
+        </button>
       )}
 
       {!hasPlan && planMissing && (

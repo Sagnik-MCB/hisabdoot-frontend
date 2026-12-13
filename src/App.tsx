@@ -6,7 +6,8 @@ import { useAuthStore } from './store/auth';
 import { queryClient } from './store/queryClient';
 import { isUnlocked, useSecurityStore, requestUnlock } from './store/security';
 import { autoBackup } from './lib/drive';
-import { plans, settings, auth, type SettingsWithSecurity } from './lib/api';
+import { plans, settings, auth, billingApi, type SettingsWithSecurity, type BillingStatus } from './lib/api';
+import { access } from './lib/billing';
 import { today, mkOf } from './lib/format';
 import AppBar from './components/layout/AppBar';
 import BottomNav from './components/layout/BottomNav';
@@ -45,6 +46,7 @@ const AboutScreen = lazy(() => import('./pages/More/AboutScreen'));
 const PendingDaysScreen = lazy(() => import('./pages/More/PendingDaysScreen'));
 const AlertsScreen = lazy(() => import('./pages/More/AlertsScreen'));
 const HelpScreen = lazy(() => import('./pages/Help'));
+const SubscriptionScreen = lazy(() => import('./pages/Subscription'));
 const ItemDetailSheet = lazy(() => import('./pages/Plan/ItemDetailSheet'));
 const Tutorial = lazy(() => import('./pages/Tutorial'));
 const WhatsAppSheet = lazy(() => import('./pages/Reports/WhatsAppSheet'));
@@ -67,6 +69,7 @@ function SubScreen({ sub }: { sub: string }) {
     case 'pending-days': return <PendingDaysScreen />;
     case 'alerts': return <AlertsScreen />;
     case 'help': return <HelpScreen />;
+    case 'subscription': return <SubscriptionScreen mode="screen" />;
     default: return <More />;
   }
 }
@@ -271,8 +274,15 @@ function AuthScreens() {
     : <Suspense fallback={<Splash />}><RegisterScreen onLogin={() => setMode('login')} /></Suspense>;
 }
 
+// 13 Dec 2026: during the free month the Plans screen opens once each time the app starts
+let welcomeShown = false;
+
 function SignedIn() {
   const appLocked = useUIStore((s) => s.appLocked);
+  const billing = useQuery<BillingStatus>({
+    queryKey: ['billing'], queryFn: () => billingApi.status(), refetchInterval: 3600_000, retry: 1,
+  });
+  const [welcomeDone, setWelcomeDone] = useState(welcomeShown);
   const setAppLocked = useUIStore((s) => s.setAppLocked);
   const { data: s, error, isLoading, refetch } = useQuery<SettingsWithSecurity>({
     queryKey: ['settings'],
@@ -296,6 +306,24 @@ function SignedIn() {
 
   useAutoLock(!!s?.app_lock && !onboarding);
 
+  // After the free month only the Plans screen is reachable, until a plan is bought.
+  const gate = access(billing.data, Date.now(), billing.dataUpdatedAt || Date.now());
+  const wasPaywall = useRef(false);
+  useEffect(() => {
+    // a plan just started: everything that failed with 402 behind the paywall loads again
+    if (gate === 'open' && wasPaywall.current) void queryClient.resetQueries();
+    wasPaywall.current = gate === 'paywall';
+  }, [gate]);
+  if (billing.isLoading && !billing.data) return <Splash />;
+  if (gate === 'paywall') {
+    return (
+      <Suspense fallback={<Splash />}>
+        <SubscriptionScreen mode="paywall" />
+        <Toast />
+      </Suspense>
+    );
+  }
+
   if (isLoading) return <Splash />;
   if (error || !s) {
     return (
@@ -306,6 +334,14 @@ function SignedIn() {
         <button className="btn wide" onClick={() => refetch()}>Try again</button>
         <button className="link" onClick={() => void auth.logout()}>Log out</button>
       </div>
+    );
+  }
+
+  if (!appLocked && !welcomeDone && billing.data?.state === 'trial' && billing.data.enforced) {
+    return (
+      <Suspense fallback={<Splash />}>
+        <SubscriptionScreen mode="welcome" onSkip={() => { welcomeShown = true; setWelcomeDone(true); }} />
+      </Suspense>
     );
   }
 

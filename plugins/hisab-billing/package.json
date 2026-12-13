@@ -1,0 +1,13 @@
+{
+  "name": "hisab-billing",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HisabDoot Google Play subscriptions (Android, 13 Dec 2026). Local Capacitor plugin.",
+  "license": "UNLICENSED",
+  "files": ["android/src/", "android/build.gradle"],
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  }
+}

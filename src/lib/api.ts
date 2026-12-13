@@ -149,6 +149,16 @@ async function send(method: string, url: string, body?: unknown, opts: SendOpts 
     return res;
   }
 
+  // 13 Dec 2026: the free month ended and no plan is active: show only the Plans screen
+  if (res.status === 402) {
+    const err = await errorFrom(res.clone());
+    if (err.message === 'subscription_required') {
+      queryClient.setQueryData(['billing'], (old: Record<string, unknown> | undefined) => ({ ...(old ?? {}), state: 'expired', enforced: true }));
+      void queryClient.invalidateQueries({ queryKey: ['billing'] });
+    }
+    return res;
+  }
+
   if (res.status === 403 && !opts.unlockRetried) {
     const err = await errorFrom(res.clone());
     // HIS-48: unhiding and lock settings need the password or biometric; a pattern unlock
@@ -411,6 +421,21 @@ export type UnlockMethod = 'password' | 'pattern' | 'bio';
 const settingsOut = (s:Wire):SettingsWithSecurity => ({...s,theme:themeFromServer(s.theme),app_lock:!!s.app_lock,finger:!!s.finger,face:!!s.face,has_password:!!s.has_password,has_pattern:!!s.has_pattern,has_recovery:s.has_recovery ?? true,bio_enabled:!!s.bio_enabled,has_keys:!!s.has_keys,onboarded:s.onboarded!==false,reminder:{count:s.rem_count??10,start:s.rem_start??'21:00',gap:s.rem_gap??15,morning:s.rem_morning??'09:00',tone:s.rem_tone??'',tone_name:s.rem_tone_name??'Default alarm'},days:s.days??{},security:{lock_enabled:!!s.app_lock,pattern_set:!!s.has_pattern,lock_timeout_minutes:1,recovery_key_set:!!s.has_recovery},last_choice:s.last_choice ?? {},last_choice_account_id:s.last_choice?.acc??null,last_choice_category_id:s.last_choice?.cat??null} as SettingsWithSecurity);
 export interface HiddenIndexItem { key: string; name: string; month_key: string; budget_paise: number; entries: number; }
 export interface HiddenIndexEntry { key: string; date: string; type: string; amount_paise: number; note: string; category_id: string | null; }
+export interface BillingStatus {
+  state: 'trial' | 'active' | 'expired';
+  enforced: boolean;
+  trial_ends_at: string | null;
+  expires_at: string | null;
+  product_id: string | null;
+  auto_renewing: boolean;
+  products: string[];
+  server_time: string;
+}
+export const billingApi = {
+  status: () => get<BillingStatus>('/billing/status'),
+  verify: (product_id: string, purchase_token: string) => post<BillingStatus>('/billing/verify', { product_id, purchase_token }),
+};
+
 export const settings = {
   get: async () => settingsOut(await get<Wire>('/settings')),
   /** 13 Dec 2026: everything hidden, names opened with the data key, for the picker. */

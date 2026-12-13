@@ -13,7 +13,8 @@ const MAX_AGE_MS = 7 * 24 * 3600_000;
 
 export function persistedKeys(): QueryKey[] {
   const td = today();
-  return [['settings'], ['plan', mkOf(td)], ['transactions', 'today', td]];
+  // ['billing']: the plan last seen keeps the app open offline for up to a week (13 Dec 2026)
+  return [['settings'], ['plan', mkOf(td)], ['transactions', 'today', td], ['billing']];
 }
 
 const same = (a: QueryKey, b: QueryKey) => JSON.stringify(a) === JSON.stringify(b);
