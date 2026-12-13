@@ -49,7 +49,7 @@ export const FAQ: FaqSection[] = [
         'Yes. Edit an item\'s estimate, add a new item or remove one. Each change shows as a saving change waiting for approval, so you always see how the plan moved from where it started.',
       ] },
       { id: 'close', q: 'How do I close a month?', a: [
-        'After the month ends, open Plan → Close month. Every item must be complete (done) first. The closed month keeps its record; a backdated entry later still updates that record.',
+        'After the month ends, Plan shows a card such as "Nov 2026 is not closed". Tap Close Nov 2026. Every item must be complete (you can mark them complete in that sheet) and every pending saving change must be approved first. The closed month keeps its record in Month records; a backdated entry later still updates that record after you approve its saving change. A closed month cannot be opened again.',
       ] },
       { id: 'next', q: 'Do I need a new plan every month?', a: [
         'Yes, one plan per month. When you create the next plan you can copy last month\'s list and just change the amounts.',
