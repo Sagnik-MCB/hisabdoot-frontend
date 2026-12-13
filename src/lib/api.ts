@@ -25,6 +25,7 @@ import { queryClient } from '../store/queryClient';
 import { clearPersistedCache } from '../store/persistCache';
 import { useSecurityStore, getUnlockToken, requestUnlock, resetSecurity } from '../store/security';
 import { encryptString, decryptString, type KeyBundle } from './crypto';
+import { deviceId } from './device';
 
 const BASE =`${(import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')}/api/v1`;
 
@@ -102,7 +103,7 @@ export async function clearSession() {
   await useAuthStore.getState().clear();
 }
 
-interface SendOpts { auth?: boolean; retried?: boolean; unlockRetried?: boolean; /** send the unlock token even while hidden entries are not shown (backup) */ unlock?: boolean }
+interface SendOpts { /** phone id for one free month per phone (X-Device) */ device?: string | null; auth?: boolean; retried?: boolean; unlockRetried?: boolean; /** send the unlock token even while hidden entries are not shown (backup) */ unlock?: boolean }
 
 const SESSION_ERRORS = new Set(['not_authenticated', 'token_expired', 'invalid_token', 'Not authenticated', 'Could not validate credentials']);
 const isSessionError = (code: string) => SESSION_ERRORS.has(code) || /token|authenticat/i.test(code);
@@ -125,6 +126,7 @@ async function send(method: string, url: string, body?: unknown, opts: SendOpts 
   if (opts.auth !== false && access) headers['Authorization'] = `Bearer ${access}`;
   // Hidden entries come back only while the user chose to show them (lock button in the
   // top bar); unlocking the whole app alone does not show them.
+  if (opts.device) headers['X-Device'] = opts.device;
   const unlock = getUnlockToken();
   if (opts.auth !== false && unlock && (hiddenShown() || opts.unlock)) {
     headers['X-Unlock'] = unlock;
@@ -430,9 +432,11 @@ export interface BillingStatus {
   auto_renewing: boolean;
   products: string[];
   server_time: string;
+  /** false when this account never had the month (its phone already gave one) */
+  had_free_month?: boolean;
 }
 export const billingApi = {
-  status: () => get<BillingStatus>('/billing/status'),
+  status: async () => request<BillingStatus>('GET', '/billing/status', undefined, undefined, { device: await deviceId() }),
   verify: (product_id: string, purchase_token: string) => post<BillingStatus>('/billing/verify', { product_id, purchase_token }),
 };
 
@@ -482,8 +486,8 @@ export const settings = {
 
 interface SessionOut { access_token: string; refresh_token: string; user: AuthUser; }
 export const auth = {
-  register: async (email:string, password:string) => { const s = await request<SessionOut>('POST','/auth/register',{email:email.trim().toLowerCase(),password},undefined,{auth:false}); await useAuthStore.getState().setSession(s); return s.user; },
-  login: async (email:string, password:string) => { const s = await request<SessionOut>('POST','/auth/login',{email:email.trim().toLowerCase(),password},undefined,{auth:false}); await useAuthStore.getState().setSession(s); return s.user; },
+  register: async (email:string, password:string) => { const s = await request<SessionOut>('POST','/auth/register',{email:email.trim().toLowerCase(),password,device_id:await deviceId()},undefined,{auth:false}); await useAuthStore.getState().setSession(s); return s.user; },
+  login: async (email:string, password:string) => { const s = await request<SessionOut>('POST','/auth/login',{email:email.trim().toLowerCase(),password,device_id:await deviceId()},undefined,{auth:false}); await useAuthStore.getState().setSession(s); return s.user; },
   refresh: () => refreshSession(),
   me: async () => { const u = await get<AuthUser>('/auth/me'); await useAuthStore.getState().setUser(u); return u; },
   /** Revoke the refresh token on the server (best effort), then clear everything locally. */

@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
+import android.provider.Settings;
 import com.android.billingclient.api.BillingClient;
 import com.android.billingclient.api.BillingClientStateListener;
 import com.android.billingclient.api.BillingFlowParams;
@@ -58,6 +59,15 @@ public class HisabBillingPlugin extends Plugin implements PurchasesUpdatedListen
     }
 
     /** Prices of the plans as Play shows them to this user (local currency, taxes included). */
+    /** 13 Dec 2026: Android ID for one free month per phone (the server stores only an HMAC). */
+    @PluginMethod
+    public void deviceId(PluginCall call) {
+        String id = Settings.Secure.getString(getContext().getContentResolver(), Settings.Secure.ANDROID_ID);
+        JSObject o = new JSObject();
+        o.put("id", id == null ? "" : id);
+        call.resolve(o);
+    }
+
     @PluginMethod
     public void products(PluginCall call) {
         JSArray ids = call.getArray("ids");

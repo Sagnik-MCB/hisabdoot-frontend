@@ -210,7 +210,7 @@ export const FAQ: FaqSection[] = [
   {
     id: 'subscription', title: 'Free month and subscription', icon: '⭐', items: [
       { id: 'free', q: 'Is Hisabdoot free?', a: [
-        'The first month after you create your account is free, with every feature. The top bar shows "Free plan: N days left". After that you need a subscription to keep using the app.',
+        'The first month is free, with every feature. It starts when you first sign in on your phone, and each phone gets one free month: a new account on the same phone starts without it. The top bar shows "Free plan: N days left". After that you need a subscription to keep using the app.',
       ] },
       { id: 'plans', q: 'What plans are there?', a: [
         '₹99 a month, ₹249 every 3 months, ₹449 every 6 months or ₹799 a year. All renew automatically (autopay) until you cancel. The longer plans cost less per month. Open them from More → Subscription or the free plan chip at the top.',
