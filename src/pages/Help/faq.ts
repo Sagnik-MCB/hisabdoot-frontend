@@ -66,7 +66,8 @@ export const FAQ: FaqSection[] = [
       { id: 'moves', q: 'What changes the estimated saving during the month?', a: [
         '• An item going over its estimate: the extra comes off your saving (Food spent ₹6,500 of ₹6,000 → −₹500).',
         '• An item marked done below its estimate: the unspent part is added.',
-        '• Income: added in full.',
+        '• Income not linked to an item ("Unplanned"): added in full.',
+        '• Income linked to an item, such as a refund: it lowers that item\'s spending. It moves the saving only when the item was over its estimate or is marked done (Food spent ₹6,500 of ₹6,000, ₹300 refund → +₹300).',
         '• An expense not linked to any item: taken off in full.',
         '• Changing an estimate or the money in hand: the difference.',
         'Spending within an estimate does not change the saving: that money was already planned.',
@@ -120,7 +121,7 @@ export const FAQ: FaqSection[] = [
   {
     id: 'entries', title: 'Entries', icon: '🧾', items: [
       { id: 'add', q: 'How do I add an expense, income or transfer?', a: [
-        'Use + Add expense, + Add income or ⇄ Transfer on Home. Enter the amount, pick the account and (for an expense) the estimate item, then Save. A transfer moves money between your own accounts and does not change your saving.',
+        'Use + Add expense, + Add income or ⇄ Transfer on Home. Enter the amount, pick the account and the estimate item ("Unplanned" if none), then Save. Income can be linked to an item too, for example a refund for something you bought for it: it then counts against that item\'s spending. A transfer moves money between your own accounts and does not change your saving.',
       ] },
       { id: 'preview', q: 'What is the preview line in the entry form?', a: [
         'Before you save, the form shows what the entry will do: how much of the item is left, today\'s limit, the item status and the change to your estimated and forecast saving. It is worked out by the same engine that saves entries, and nothing is saved until you tap Save.',
@@ -190,10 +191,10 @@ export const FAQ: FaqSection[] = [
   {
     id: 'privacy', title: 'Hidden entries, lock and security', icon: '🔒', items: [
       { id: 'hidden', q: 'What is a hidden entry or hidden item?', a: [
-        'Something private you still want to record. While hidden, entries and items are not counted in your estimated saving, balances, reports or any total. Tap the lock button to show them for 1 minute: then they show and every figure counts them, as if they were never hidden. Their notes and photos are encrypted on your phone before they are sent.',
+        'Something private you still want to record. While hidden, entries and items are not counted in your estimated saving, balances, reports or any total. Tap the lock button and choose which of them to show, or Show all, for 1 minute: the ones you chose show and every figure counts them, as if they were never hidden. The rest stay hidden and uncounted. Their notes and photos are encrypted on your phone before they are sent.',
       ] },
       { id: 'unlock', q: 'How do I see hidden entries?', a: [
-        'Tap the lock at the top and enter your password, pattern or fingerprint. They show for 1 minute (the countdown is next to the lock) and hide again after that, or when you tap the lock again. The lock button only shows or hides hidden entries; it never locks the app.',
+        'Tap the lock at the top and enter your password, pattern or fingerprint. A list of your hidden items and hidden entries opens: tick the ones you want (for example only the 1st and 3rd) and tap Show selected, or tap Show all. Hidden recurring entries show only with Show all. Reports "Include hidden" uses the same list. They show for 1 minute (the countdown is next to the lock) and hide again after that, or when you tap the lock again. The lock button only shows or hides hidden entries; it never locks the app.',
       ] },
       { id: 'recovery', q: 'I forgot my password. What now?', a: [
         'On the unlock screen tap "Forgot password?" and enter the recovery key you saved during setup, then set a new password. Without the password or the recovery key, hidden notes and photos cannot be read by anyone, including us.',
@@ -203,6 +204,31 @@ export const FAQ: FaqSection[] = [
       ] },
       { id: 'ads', q: 'Does the app track me or show ads?', a: [
         'No. There are no ads, trackers or analytics in the app.',
+      ] },
+    ],
+  },
+  {
+    id: 'subscription', title: 'Free month and subscription', icon: '⭐', items: [
+      { id: 'free', q: 'Is Hisabdoot free?', a: [
+        'The first month after you create your account is free, with every feature. The top bar shows "Free plan: N days left". After that you need a subscription to keep using the app.',
+      ] },
+      { id: 'plans', q: 'What plans are there?', a: [
+        '₹99 a month, ₹249 every 3 months, ₹449 every 6 months or ₹799 a year. All renew automatically (autopay) until you cancel. The longer plans cost less per month. Open them from More → Subscription or the free plan chip at the top.',
+      ] },
+      { id: 'pay', q: 'How do I pay?', a: [
+        'Tap Buy on a plan. Google Play\'s own payment sheet opens: pay with UPI, a card or any other method Play offers on your Google account. Hisabdoot never sees your card or UPI details. Each renewal is charged by Google Play.',
+      ] },
+      { id: 'ends', q: 'What happens when the free month or my plan ends?', a: [
+        'Only the subscription screen opens until you subscribe; nothing else in the app, including export and backup, can be used. Your data stays safe on the server and is all there again once you subscribe. You can still log out.',
+      ] },
+      { id: 'cancel', q: 'How do I cancel or change my plan?', a: [
+        'More → Subscription → Manage in Google Play (or Play Store → Profile → Payments and subscriptions). After you cancel, the app keeps working until the end of the period you paid for.',
+      ] },
+      { id: 'newphone', q: 'I changed my phone. Do I pay again?', a: [
+        'No. The plan belongs to your Hisabdoot account. Log in on the new phone with the same Google account in Play Store and tap Restore purchase on the subscription screen if the app asks.',
+      ] },
+      { id: 'offline', q: 'Does it work offline?', a: [
+        'Yes, for up to 7 days the app trusts the plan it last saw. After that it needs the internet once to check your plan.',
       ] },
     ],
   },

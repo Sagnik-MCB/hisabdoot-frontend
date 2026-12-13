@@ -178,6 +178,7 @@ export const SLIDES: Slide[] = [
     id: 'saving', title: '9. Saving changes and forecast',
     body: [
       'Overspending, income, an expense with no item, or changing an estimate moves your saving. Each change waits in Saving approvals (tap the top bar) until you approve it.',
+      'Income linked to an item (a refund, for example) lowers that item\'s spending instead of being added in full.',
       'Forecast saving shows where you are heading by month end at your current pace.',
     ],
     visual: (
@@ -196,13 +197,15 @@ export const SLIDES: Slide[] = [
     id: 'close', title: '10. Finish items and close the month',
     body: [
       'On Plan, tap "Mark paid" or "Mark complete" when an item is finished; anything not spent goes to your saving. "Reopen" undoes it.',
-      'After the month ends, close it. Plan keeps the month records and every item that went over (Exceeded records).',
+      'After the month ends, Plan shows a card "Nov 2026 is not closed". Tap Close Nov 2026: mark any open items complete in that sheet and approve pending changes, then close. Closing cannot be undone.',
+      'Plan keeps the month records and every item that went over (Exceeded records).',
     ],
     visual: (
       <Mock label="Plan item actions and close month">
         <Kv k="⚡ Electricity ₹1,700 of ₹2,000" v="+₹300 saved" cls="pos" />
         <div className="tut-row"><Btn>Mark paid</Btn><Btn ghost>Edit</Btn></div>
         <div className="tut-line" />
+        <Kv k="Nov 2026 is not closed" v="" />
         <Btn ghost>Close Nov 2026</Btn>
       </Mock>
     ),
@@ -224,14 +227,15 @@ export const SLIDES: Slide[] = [
   {
     id: 'hidden', title: '12. Private (hidden) entries',
     body: [
-      'While hidden, entries and items are not counted anywhere; shown with the lock button, every figure counts them. Their notes and photos are encrypted on your phone.',
-      'Tap 🔒 at the top to show them for 1 minute (the countdown shows next to it); tap again to hide them. This never locks the app.',
+      'While hidden, entries and items are not counted anywhere. Their notes and photos are encrypted on your phone.',
+      'Tap 🔒 at the top, unlock, then tick which hidden items and entries to show (or Show all). Those show for 1 minute and every figure counts them; the rest stay hidden. Tap 🔒 again to hide them. This never locks the app.',
     ],
     visual: (
-      <Mock label="Hidden entry shown for one minute">
+      <Mock label="Choosing which hidden things to show">
         <div className="tut-row"><span className="tut-lock">🔓 45s</span></div>
-        <Kv k="🎁 Personal gift  Hidden" v="₹2,000" />
-        <Kv k="Counted in saving" v="No" />
+        <Kv k="☑ 🎁 Personal gift" v="₹2,000" />
+        <Kv k="☐ 💊 Medicine" v="₹800" />
+        <div className="tut-row"><Btn>Show selected (1)</Btn><Btn ghost>Show all</Btn></div>
       </Mock>
     ),
   },
@@ -304,6 +308,21 @@ export const SLIDES: Slide[] = [
         <Kv k="Google Drive backup" v="Today ✓" />
         <Kv k="Encrypted backup file" v="Save · Restore" />
         <Kv k="Theme" v="Follow phone" />
+      </Mock>
+    ),
+  },
+  {
+    id: 'plans', title: '18. Free month and plans',
+    body: [
+      'Your first month is free. After that, pick a plan: ₹99 a month, ₹249 for 3 months, ₹449 for 6 months or ₹799 a year, paid and renewed through Google Play.',
+      'Open More → Subscription (or the free plan chip at the top) any time. When the free month or a plan ends, only this screen opens until you subscribe; your data stays safe.',
+    ],
+    visual: (
+      <Mock label="Subscription plans">
+        <Kv k="⭐ Free plan" v="12 days left" />
+        <Kv k="Monthly" v="₹99" />
+        <Kv k="Yearly · ₹66.58 a month" v="₹799" cls="pos" />
+        <Btn>Buy</Btn>
       </Mock>
     ),
   },
