@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import Shield from '../../components/ui/Shield';
 import { mmss, useOnline } from './authErrors';
+import { openExternal } from '../../lib/shareNative';
+import { PRIVACY_URL } from '../../lib/links';
 
 /** Shared shell for Login / Register (prototype `.onb` layout). */
 export function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
@@ -13,6 +15,10 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
       <h2 style={{ fontSize: 20, fontWeight: 800, margin: '8px 0 0' }}>{title}</h2>
       {!online && <div className="banner warn" role="status"><span>You are offline. Connect to the internet to continue.</span></div>}
       {children}
+      <p className="muted" style={{ textAlign: 'center', fontSize: 13, margin: 0 }}>
+        By creating an account you agree to the{' '}
+        <a href={PRIVACY_URL} className="link" onClick={(e) => { e.preventDefault(); void openExternal(PRIVACY_URL); }}>Privacy Policy</a>
+      </p>
       <p className="muted" style={{ textAlign: 'center' }}>No ads, no tracking. We only ask for your email.</p>
     </div>
   );

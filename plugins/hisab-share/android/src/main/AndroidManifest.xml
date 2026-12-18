@@ -2,9 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Sprint 8 (HIS-73, HIS-75). No other permissions: the system contact picker grants access to the
          one picked contact only, and the report file is shared through the app's FileProvider. -->
-    <!-- Phone testing 07 Dec 2026: read only to check whether a number is on WhatsApp before
-         sharing; asked at the first WhatsApp share, never required. -->
-    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- 18 Dec 2026: READ_CONTACTS removed for the Play Data safety declaration (no contact-list reading). -->
     <!-- Phone testing 09 Dec 2026: backup file into Downloads; needed only before Android 10. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <queries>

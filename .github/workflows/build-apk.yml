@@ -13,7 +13,13 @@ env:
   # Version = <base>.<build number>. github.run_number goes up by 1 on every run of this
   # workflow (every push, and every manual run), so each APK gets a higher version.
   # Raise the base (e.g. 1.1) for a bigger release; the build number keeps counting.
-  APP_VERSION_BASE: '1.0'
+  APP_VERSION_BASE: '1.1'
+  # 18 Dec 2026: Google Play needs target API 35 or higher; we build against and target 36.
+  # Capacitor 6 ships AGP 8.2 (API 34), so CI raises AGP and Gradle in the generated project.
+  ANDROID_API: '36'
+  BUILD_TOOLS: '36.0.0'
+  AGP_VERSION: '8.9.1'
+  GRADLE_VERSION: '8.11.1'
 
 jobs:
   build-apk:
@@ -109,14 +115,40 @@ jobs:
           "$SDKMANAGER" --licenses < <(yes)
 
           "$SDKMANAGER" \
-            "platforms;android-34" \
-            "build-tools;34.0.0"
+            "platforms;android-${ANDROID_API}" \
+            "build-tools;${BUILD_TOOLS}"
 
       - name: Add Android platform
         run: |
           if [ ! -d "android" ]; then
             npx cap add android
           fi
+
+      - name: Target API, Gradle and edge-to-edge (Play release)
+        run: |
+          V=android/variables.gradle
+          sed -i -E "s/compileSdkVersion = [0-9]+/compileSdkVersion = $ANDROID_API/; s/targetSdkVersion = [0-9]+/targetSdkVersion = $ANDROID_API/" "$V"
+          sed -i -E "s#com.android.tools.build:gradle:[0-9.]+#com.android.tools.build:gradle:$AGP_VERSION#" android/build.gradle
+          sed -i -E "s#gradle-[0-9.]+-all.zip#gradle-$GRADLE_VERSION-all.zip#" android/gradle/wrapper/gradle-wrapper.properties
+          grep -E "compileSdkVersion|targetSdkVersion" "$V"
+          grep -q "targetSdkVersion = $ANDROID_API" "$V"
+          grep -q "gradle:$AGP_VERSION" android/build.gradle
+          grep -q "gradle-$GRADLE_VERSION-all.zip" android/gradle/wrapper/gradle-wrapper.properties
+          # Keep the web view clear of the system bars (Android 15+ draws apps edge to edge).
+          MA=$(find android/app/src/main/java -name MainActivity.java)
+          test -n "$MA"
+          cp native/MainActivity.java "$MA"
+          echo "MainActivity replaced: $MA"
+          # Play Data safety: no advertising ID. Remove it even if a library ever adds it.
+          node -e '
+            const fs = require("fs");
+            const f = "android/app/src/main/AndroidManifest.xml";
+            let m = fs.readFileSync(f, "utf8");
+            if (!m.includes("xmlns:tools")) m = m.replace("<manifest ", "<manifest xmlns:tools=\"http://schemas.android.com/tools\" ");
+            m = m.replace("</manifest>", "    <uses-permission android:name=\"com.google.android.gms.permission.AD_ID\" tools:node=\"remove\" />\n</manifest>");
+            fs.writeFileSync(f, m);
+          '
+          grep -n "AD_ID" android/app/src/main/AndroidManifest.xml
 
       - name: Set Android version
         run: |
@@ -263,6 +295,16 @@ jobs:
 
           ./gradlew clean assembleDebug --no-build-cache
 
+      - name: Check permissions against the Play Data safety form
+        run: |
+          MM=$(find android/app/build/intermediates -path '*merged_manifest*' -name AndroidManifest.xml | head -1)
+          test -n "$MM"
+          echo "Permissions in the built app ($MM):"
+          grep -o 'android:name="[^"]*permission[^"]*"' "$MM" | sort -u
+          BAD=$(grep -o -E 'permission\.(READ_CONTACTS|WRITE_CONTACTS|READ_SMS|RECEIVE_SMS|SEND_SMS|READ_CALL_LOG|READ_PHONE_STATE|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION|ACCESS_BACKGROUND_LOCATION|AD_ID|GET_ACCOUNTS)"' "$MM" || true)
+          if [ -n "$BAD" ]; then echo "ERROR: permission not allowed by the Data safety form: $BAD"; exit 1; fi
+          echo "No contacts, SMS, location, phone or advertising ID permissions"
+
       - name: Reminder rules unit tests (Sprint 6)
         working-directory: android
         run: ./gradlew :hisab-alarm:testDebugUnitTest :hisab-share:testDebugUnitTest :hisab-billing:testDebugUnitTest
@@ -282,9 +324,9 @@ jobs:
           cmp dist/build-version.txt /tmp/apk-version.txt
 
           echo "APK signing certificate (must match the SHA-1 in Google Cloud):"
-          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$APK" | grep -E "SHA-1|DN"
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --print-certs "$APK" | grep -E "SHA-1|DN"
           if [ -n "$EXPECTED_SHA1" ]; then
-            "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$APK" \
+            "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --print-certs "$APK" \
               | grep -q "SHA-1 digest: $EXPECTED_SHA1" \
               || { echo "ERROR: APK is not signed with the fixed key ($EXPECTED_SHA1)"; exit 1; }
             echo "APK is signed with the fixed key"
@@ -305,4 +347,63 @@ jobs:
         with:
           name: Hisabdoot-v${{ env.APP_VERSION }}-${{ github.sha }}
           path: android/app/build/outputs/apk/debug/Hisabdoot-*.apk
+          retention-days: 30
+
+      # 18 Dec 2026: signed release bundle for Google Play, with the upload key from repo secrets.
+      # The keystore and passwords are never written to the repo or printed.
+      - name: Build signed release AAB
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_B64" ] || [ -z "$RELEASE_STORE_PASSWORD" ]; then
+            echo "::warning::ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD are not set: no release AAB"
+            exit 0
+          fi
+          export RELEASE_KS="$RUNNER_TEMP/upload.keystore"
+          echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$RELEASE_KS"
+          ALIASES=$(keytool -list -keystore "$RELEASE_KS" -storepass "$RELEASE_STORE_PASSWORD" 2>/dev/null \
+            | sed -n 's/^\([^,]*\),.*PrivateKeyEntry.*/\1/p')
+          if [ -z "$ALIASES" ]; then echo "ERROR: cannot open the keystore (wrong ANDROID_KEYSTORE_PASSWORD or file)"; exit 1; fi
+          echo "Key aliases in the keystore: $ALIASES"
+          if [ -z "$RELEASE_KEY_ALIAS" ]; then
+            RELEASE_KEY_ALIAS=$(echo "$ALIASES" | head -1)
+            echo "::warning::ANDROID_KEY_ALIAS is not set, using $RELEASE_KEY_ALIAS"
+          fi
+          [ -n "$RELEASE_KEY_PASSWORD" ] || RELEASE_KEY_PASSWORD="$RELEASE_STORE_PASSWORD"
+          export RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD
+          cat >> android/app/build.gradle << 'GRADLEEOF'
+
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("RELEASE_KS"))
+                      storePassword System.getenv("RELEASE_STORE_PASSWORD")
+                      keyAlias System.getenv("RELEASE_KEY_ALIAS")
+                      keyPassword System.getenv("RELEASE_KEY_PASSWORD")
+                  }
+              }
+              buildTypes { release { signingConfig signingConfigs.release } }
+          }
+          GRADLEEOF
+          cd android
+          ./gradlew bundleRelease --no-build-cache
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          test -f "$AAB"
+          jarsigner -verify "$AAB" > /tmp/verify.txt 2>&1 || { tail -5 /tmp/verify.txt; echo "ERROR: AAB signature check failed"; exit 1; }
+          echo "Upload key certificate (give this SHA-1 to nobody but Play if asked):"
+          keytool -printcert -jarfile "$AAB" | grep -E "Owner|SHA1|SHA256"
+          unzip -p "$AAB" base/assets/public/build-version.txt | cmp - ../dist/build-version.txt
+          mv "$AAB" "app/build/outputs/bundle/release/Hisabdoot-v${APP_VERSION}-code${APP_VERSION_CODE}.aab"
+          echo "HAVE_AAB=1" >> "$GITHUB_ENV"
+          rm -f "$RELEASE_KS"
+
+      - name: Upload release AAB
+        if: env.HAVE_AAB == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hisabdoot-release-v${{ env.APP_VERSION }}-code${{ env.APP_VERSION_CODE }}
+          path: android/app/build/outputs/bundle/release/Hisabdoot-*.aab
           retention-days: 30

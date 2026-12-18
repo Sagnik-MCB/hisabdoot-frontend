@@ -141,6 +141,16 @@ public class AlarmActivity extends Activity {
         sv.setFillViewport(true);
         sv.setBackgroundColor(GREEN);
         sv.addView(col);
+        // 18 Dec 2026, targetSdk 36: Android 15+ draws the activity under the status and
+        // navigation bars, so keep the buttons clear of them.
+        sv.setOnApplyWindowInsetsListener((v, in) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets b = in.getInsets(
+                    android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+                v.setPadding(b.left, b.top, b.right, b.bottom);
+            }
+            return in;
+        });
         setContentView(sv);
     }
 }

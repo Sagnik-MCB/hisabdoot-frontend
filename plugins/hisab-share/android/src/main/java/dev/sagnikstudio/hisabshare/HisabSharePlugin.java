@@ -1,6 +1,5 @@
 package dev.sagnikstudio.hisabshare;
 
-import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
@@ -21,10 +20,7 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
-import com.getcapacitor.PermissionState;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import com.getcapacitor.annotation.Permission;
-import com.getcapacitor.annotation.PermissionCallback;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -32,10 +28,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 /** Sprint 8: phone contact picker (HIS-73) and one-button WhatsApp share (HIS-75). See src/lib/shareNative.ts. */
-@CapacitorPlugin(
-    name = "HisabShare",
-    permissions = { @Permission(alias = "contacts", strings = { Manifest.permission.READ_CONTACTS }) }
-)
+@CapacitorPlugin(name = "HisabShare")
 public class HisabSharePlugin extends Plugin {
 
     /** Android's own picker: the user picks one contact, the app only gets that name and number. */
@@ -140,52 +133,6 @@ public class HisabSharePlugin extends Plugin {
     }
 
     /**
-     * {phone} -> {status: yes|no|unknown}. Whether WhatsApp (or Business) lists this number in the
-     * phone's contacts, so a number that is not on WhatsApp is not sent to a chat that WhatsApp
-     * would turn into an SMS invite (phone testing 07 Dec 2026). Asks for contacts access once;
-     * "unknown" when it is refused.
-     */
-    @PluginMethod
-    public void hasWhatsApp(PluginCall call) {
-        if (getPermissionState("contacts") != PermissionState.GRANTED) {
-            requestPermissionForAlias("contacts", call, "contactsPermission");
-            return;
-        }
-        answerWhatsApp(call);
-    }
-
-    @PermissionCallback
-    private void contactsPermission(PluginCall call) {
-        if (getPermissionState("contacts") != PermissionState.GRANTED) {
-            JSObject ret = new JSObject();
-            ret.put("status", "unknown");
-            call.resolve(ret);
-            return;
-        }
-        answerWhatsApp(call);
-    }
-
-    private void answerWhatsApp(PluginCall call) {
-        JSObject ret = new JSObject();
-        ret.put("status", waStatus(getContext(), call.getString("phone")));
-        call.resolve(ret);
-    }
-
-    /** yes | no | unknown: whether the phone's contacts show this number on WhatsApp (tested). */
-    static String waStatus(Context ctx, String phone) {
-        String jid = Wa.jid(phone);
-        if (jid == null) return "unknown";
-        String sel = ContactsContract.Data.MIMETYPE + " IN (?, ?) AND " + ContactsContract.Data.DATA1 + " = ?";
-        String[] args = { Wa.MIME_PROFILE, Wa.MIME_PROFILE_W4B, jid };
-        try (Cursor c = ctx.getContentResolver().query(
-                ContactsContract.Data.CONTENT_URI, new String[] { ContactsContract.Data._ID }, sel, args, null)) {
-            return c != null && c.moveToFirst() ? "yes" : "no";
-        } catch (RuntimeException e) {
-            return "unknown";
-        }
-    }
-
-    /**
      * {name, data (text)} -> {name, folder}. Phone testing 09 Dec 2026: "Back up now" saves the
      * encrypted backup straight into the phone's Downloads folder instead of opening the share sheet.
      * Android 10+: MediaStore (no permission). Older: the public Downloads folder.
@@ -244,5 +191,28 @@ public class HisabSharePlugin extends Plugin {
         } catch (PackageManager.NameNotFoundException e) {
             return false;
         }
+    }
+
+    /**
+     * {url} -> opens an https page in the phone's browser, outside the app (18 Dec 2026: privacy
+     * policy and account deletion pages for Google Play).
+     */
+    @PluginMethod
+    public void openUrl(PluginCall call) {
+        String url = call.getString("url");
+        if (!isWebUrl(url)) { call.reject("bad_url"); return; }
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        i.addCategory(Intent.CATEGORY_BROWSABLE);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            getActivity().startActivity(i);
+            call.resolve();
+        } catch (ActivityNotFoundException e) {
+            call.reject("no_browser");
+        }
+    }
+
+    static boolean isWebUrl(String url) {
+        return url != null && url.startsWith("https://") && url.length() > 8 && !url.contains(" ");
     }
 }

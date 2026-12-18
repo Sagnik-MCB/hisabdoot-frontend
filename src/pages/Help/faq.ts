@@ -181,7 +181,7 @@ export const FAQ: FaqSection[] = [
         'A category is flagged when it is at least 1.5 times its average of the previous 3 months and at least ₹500 more. A single entry is flagged when it is at least 3 times that category\'s usual entry (and ₹500 more).',
       ] },
       { id: 'share', q: 'How do I share a report on WhatsApp?', a: [
-        'Tap Share on WhatsApp on Reports and pick a saved contact, a phone contact or type a number: WhatsApp opens that chat with the report attached. If the number is not on WhatsApp, WhatsApp\'s own chat list opens instead, so you never end up in SMS. Report options let you choose pages and leave out amounts or notes; preview the file (full screen too) before sending. The file stays under 5 MB.',
+        'Tap Share on WhatsApp on Reports and pick a saved contact, a phone contact or type a number: WhatsApp opens that chat with the report attached. The app does not read your phone\'s contacts, so it cannot check the number first: if the number is not on WhatsApp, WhatsApp itself tells you. Report options let you choose pages and leave out amounts or notes; preview the file (full screen too) before sending. The file stays under 5 MB.',
       ] },
       { id: 'rate', q: 'What is the savings rate?', a: [
         'Savings rate = (income − expenses) ÷ income, as a percentage. On Reports, income is that month\'s money in hand + the income entries of the period, and Balance = that income − expenses.',
