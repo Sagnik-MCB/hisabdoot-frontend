@@ -7,9 +7,9 @@ export type WhatsAppOpened = 'whatsapp' | 'business' | 'none';
 
 interface HisabSharePlugin {
   pickContact(): Promise<PickedContact>;
-  hasWhatsApp(o: { phone: string }): Promise<{ status: 'yes' | 'no' | 'unknown' }>;
   shareToWhatsApp(o: { path: string; phone?: string; caption?: string }): Promise<{ opened: WhatsAppOpened }>;
   saveToDownloads(o: { name: string; data: string }): Promise<{ name: string; folder: string }>;
+  openUrl(o: { url: string }): Promise<void>;
 }
 
 const native = Capacitor.isNativePlatform() ? registerPlugin<HisabSharePlugin>('HisabShare') : null;
@@ -28,18 +28,10 @@ export async function pickContact(): Promise<PickedContact> {
 export async function shareToWhatsApp(path: string, phone?: string, caption?: string): Promise<WhatsAppOpened> {
   if (!native) return 'none';
   allowAway();
-  // Phone testing 07 Dec 2026: a number that is not on WhatsApp made WhatsApp offer an SMS
-  // invite. Such a number now opens WhatsApp's own chat list instead, so it stays in WhatsApp.
-  if (phone && (await whatsAppStatus(phone)) === 'no') phone = undefined;
+  // 18 Dec 2026: the app no longer reads the phone's contacts (Play Data safety), so it cannot
+  // check whether a number is on WhatsApp first; WhatsApp handles a number that is not on it.
   try { return (await native.shareToWhatsApp({ path, phone, caption })).opened; }
   catch { return 'none'; }   // an older APK without the plugin
-}
-
-/** Whether the number is on WhatsApp, from the phone's contacts (asks for contacts access once). */
-export async function whatsAppStatus(phone: string): Promise<'yes' | 'no' | 'unknown'> {
-  if (!native) return 'unknown';
-  try { allowAway(); return (await native.hasWhatsApp({ phone })).status; }
-  catch { return 'unknown'; }   // an older APK without this method
 }
 
 /** Save a text file into the phone's Downloads folder. Null on the web, an older APK or a failure. */
@@ -47,4 +39,12 @@ export async function saveToDownloads(name: string, data: string): Promise<{ nam
   if (!native) return null;
   try { return await native.saveToDownloads({ name, data }); }
   catch { return null; }   // the caller falls back to the share sheet
+}
+
+/** Open a web page in the phone's browser, not inside the app (privacy policy, account deletion). */
+export async function openExternal(url: string): Promise<void> {
+  if (!native) { window.open(url, '_blank', 'noopener,noreferrer'); return; }
+  allowAway();
+  try { await native.openUrl({ url }); }
+  catch { window.location.href = url; }   // Capacitor sends other sites to the browser
 }

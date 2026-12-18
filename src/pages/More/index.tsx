@@ -6,6 +6,8 @@ import { useAuthStore } from '../../store/auth';
 import { Sheet } from '../../components/ui';
 import { today, mkOf } from '../../lib/format';
 import type { MonthlyPlan } from '../../types';
+import { openExternal } from '../../lib/shareNative';
+import { PRIVACY_URL, DELETE_ACCOUNT_URL } from '../../lib/links';
 
 interface MenuItem {
   id: string;
@@ -13,6 +15,8 @@ interface MenuItem {
   title: string;
   subtitle: string;
   badge?: number;
+  /** Opens this page in the phone's browser instead of a screen. */
+  url?: string;
 }
 
 const MENU_ITEMS: MenuItem[] = [
@@ -29,6 +33,7 @@ const MENU_ITEMS: MenuItem[] = [
   { id: 'tutorial', icon: '▶️', title: 'Tutorial', subtitle: 'A short visual tour' },
   { id: 'subscription', icon: '⭐', title: 'Subscription', subtitle: 'Free month and plans' },
   { id: 'about', icon: 'ℹ️', title: 'About', subtitle: 'No ads, no tracking' },
+  { id: 'privacy', icon: '📄', title: 'Privacy policy', subtitle: 'What we store and why', url: PRIVACY_URL },
 ];
 
 export default function More() {
@@ -68,7 +73,7 @@ export default function More() {
           return (
             <button
               key={item.id}
-              onClick={() => (item.id === 'tutorial' ? openTutorial(0) : setSub(item.id))}
+              onClick={() => (item.url ? void openExternal(item.url) : item.id === 'tutorial' ? openTutorial(0) : setSub(item.id))}
               className="row"
             >
               <span className="av">{item.icon}</span>
@@ -98,6 +103,14 @@ export default function More() {
           <span className="mid">
             <b className="neg">Log out</b>
             <small>{email ? `Signed in as ${email}` : 'Sign out of this phone'}</small>
+          </span>
+          <span className="chev">›</span>
+        </button>
+        <button className="row" onClick={() => void openExternal(DELETE_ACCOUNT_URL)}>
+          <span className="av">🗑️</span>
+          <span className="mid">
+            <b className="neg">Delete account</b>
+            <small>How to delete your account and data</small>
           </span>
           <span className="chev">›</span>
         </button>

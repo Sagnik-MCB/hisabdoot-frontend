@@ -136,9 +136,10 @@ public class ShareAndroidTest {
     }
 
     @Test
-    public void tellsWhetherANumberIsOnWhatsApp_phoneFixReports6() {
-        assertEquals("yes", HisabSharePlugin.waStatus(ctx, "+91 98765 43210"));
-        assertEquals("no", HisabSharePlugin.waStatus(ctx, "+91 91234 56789"));
-        assertEquals("unknown", HisabSharePlugin.waStatus(ctx, "12"));
+    public void opensOnlyHttpsPages() {
+        assertTrue(HisabSharePlugin.isWebUrl("https://sagnik-mcb.github.io/hisabdoot-frontend/privacy.html"));
+        assertFalse(HisabSharePlugin.isWebUrl("http://example.com"));
+        assertFalse(HisabSharePlugin.isWebUrl("intent://x"));
+        assertFalse(HisabSharePlugin.isWebUrl(null));
     }
 }
