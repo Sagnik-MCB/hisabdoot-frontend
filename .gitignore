@@ -25,3 +25,11 @@ design/
 *.njsproj
 *.sln
 *.sw?
+
+# Signing keys and the upload-key script: never commit (19 Dec 2026)
+*.p12
+*.jks
+*.keystore
+*.keystore.b64
+make-upload-key.mjs
+hisabdoot-upload*
