@@ -46,8 +46,8 @@ dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
     implementation project(':capacitor-android')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
-    // Google Play Billing (subscriptions, 13 Dec 2026)
-    implementation "com.android.billingclient:billing:7.1.1"
+    // Google Play Billing (subscriptions). Play requires 8.0.0 or newer (19 Dec 2026).
+    implementation "com.android.billingclient:billing:8.3.0"
     testImplementation "junit:junit:$junitVersion"
     testImplementation "org.robolectric:robolectric:4.13"
     testImplementation "androidx.test:core:1.6.1"
