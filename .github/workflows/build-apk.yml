@@ -301,7 +301,7 @@ jobs:
           test -n "$MM"
           echo "Permissions in the built app ($MM):"
           grep -o 'android:name="[^"]*permission[^"]*"' "$MM" | sort -u
-          BAD=$(grep -o -E 'permission\.(READ_CONTACTS|WRITE_CONTACTS|READ_SMS|RECEIVE_SMS|SEND_SMS|READ_CALL_LOG|READ_PHONE_STATE|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION|ACCESS_BACKGROUND_LOCATION|AD_ID|GET_ACCOUNTS)"' "$MM" || true)
+          BAD=$(grep -o -E 'permission\.(READ_CONTACTS|WRITE_CONTACTS|READ_SMS|RECEIVE_SMS|SEND_SMS|READ_CALL_LOG|READ_PHONE_STATE|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION|ACCESS_BACKGROUND_LOCATION|AD_ID|GET_ACCOUNTS|USE_EXACT_ALARM)"' "$MM" || true)
           if [ -n "$BAD" ]; then echo "ERROR: permission not allowed by the Data safety form: $BAD"; exit 1; fi
           echo "No contacts, SMS, location, phone or advertising ID permissions"
 
