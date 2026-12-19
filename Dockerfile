@@ -2,8 +2,10 @@
 FROM node:20-alpine AS builder
 WORKDIR /app
 
-# Copy only package.json — no package-lock.json to avoid Windows/Linux binary mismatch
+# Copy only package.json — no package-lock.json to avoid Windows/Linux binary mismatch.
+# scripts/ is needed before npm install: the postinstall step runs scripts/patch-google-auth.mjs.
 COPY package.json ./
+COPY scripts ./scripts
 RUN npm install
 
 # Copy source and build
