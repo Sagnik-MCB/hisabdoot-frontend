@@ -6,7 +6,7 @@ import { allowAway } from '../store/security';
  * Every call is a no-op on the web and on an older APK without the plugin.
  */
 export type DayState = 'done' | 'none' | 'pending';
-export type AlarmPermission = 'notifications' | 'exactAlarm' | 'fullScreen' | 'battery' | 'dnd';
+export type AlarmPermission = 'notifications' | 'exactAlarm' | 'dnd';
 export type PermissionStatus = Record<AlarmPermission, boolean>;
 
 export interface AlarmConfig {

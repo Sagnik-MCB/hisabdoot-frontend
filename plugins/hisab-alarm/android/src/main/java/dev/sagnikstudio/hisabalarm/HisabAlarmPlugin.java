@@ -12,7 +12,6 @@ import android.media.Ringtone;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
-import android.os.PowerManager;
 import android.provider.Settings;
 import androidx.activity.result.ActivityResult;
 import androidx.core.app.ActivityCompat;
@@ -192,7 +191,7 @@ public class HisabAlarmPlugin extends Plugin {
         call.resolve();
     }
 
-    /** {notifications, exactAlarm, fullScreen, battery, dnd}: true = allowed. */
+    /** {notifications, exactAlarm, dnd}: true = allowed. */
     @PluginMethod
     public void permissionStatus(PluginCall call) {
         Context ctx = getContext();
@@ -201,19 +200,12 @@ public class HisabAlarmPlugin extends Plugin {
         AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
         ret.put("exactAlarm", am == null || Scheduler.canExact(am));
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-        ret.put("fullScreen", Build.VERSION.SDK_INT < 34 || nm == null || nm.canUseFullScreenIntent());
-        boolean battery = true;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
-            battery = pm == null || pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
-        }
-        ret.put("battery", battery);
         ret.put("dnd", Build.VERSION.SDK_INT < Build.VERSION_CODES.M || nm == null
             || nm.isNotificationPolicyAccessGranted());
         call.resolve(ret);
     }
 
-    /** {kind: notifications|exactAlarm|fullScreen|battery|dnd}: opens the matching setting. */
+    /** {kind: notifications|exactAlarm|dnd}: opens the matching setting. */
     @PluginMethod
     public void openSetting(PluginCall call) {
         Context ctx = getContext();
@@ -237,16 +229,6 @@ public class HisabAlarmPlugin extends Plugin {
             case "exactAlarm":
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg);
-                }
-                break;
-            case "fullScreen":
-                if (Build.VERSION.SDK_INT >= 34) {
-                    i = new Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", pkg);
-                }
-                break;
-            case "battery":
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg);
                 }
                 break;
             case "dnd":

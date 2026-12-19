@@ -156,12 +156,13 @@ public class AlarmAndroidTest {
     }
 
     @Test
-    public void reminderOpensThePageOverTheLockScreenAndTurnsTheScreenOn_HIS50_2() {
+    public void reminderOpensThePageWhenTappedWithoutFullScreenIntent_HIS50_2() {
         long d = Scheduler.today();
         Alarms.show(ctx, d, 0, false, false);
         Notification n = posted();
-        assertNotNull("full-screen intent", n.fullScreenIntent);
-        Intent target = shadowOf(n.fullScreenIntent).getSavedIntent();
+        assertNull("no full-screen intent (Play policy, 19 Dec 2026)", n.fullScreenIntent);
+        assertEquals(3, n.actions.length);
+        Intent target = shadowOf(n.contentIntent).getSavedIntent();
         assertEquals(AlarmActivity.class.getName(), target.getComponent().getClassName());
         AlarmActivity a = page(d, 0, false).get();
         assertTrue(shadowOf(a).getShowWhenLocked());

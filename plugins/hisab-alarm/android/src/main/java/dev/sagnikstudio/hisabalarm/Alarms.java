@@ -179,7 +179,6 @@ final class Alarms {
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                 .setContentTitle("HisabDoot day-end reminder").build())
             .setContentIntent(full)
-            .setFullScreenIntent(full, true)
             .setTimeoutAfter(Schedule.RING_MS)
             .setAutoCancel(true)
             .addAction(0, "Done for today", button(ctx, A_DONE, day, index, morning, test))

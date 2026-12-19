@@ -126,7 +126,6 @@ export default function Onboarding({ resume, onComplete }: { resume?: boolean; o
       <p style={{ color: 'var(--brandink)', fontWeight: 600, fontSize: 14, textAlign: 'center' }}>हिसाबदूत</p>
       <button className="btn wide" onClick={() => start(false)}>Set up my app</button>
       <button className="btn ghost wide" onClick={() => start(true)}>Use sample data instead</button>
-      <button className="btn ghost wide" disabled title="Coming soon">Restore from Google Drive · Coming soon</button>
       <div className="chips" style={{ justifyContent: 'center' }}>
         {['No ads', 'No tracking', 'Hidden entries encrypted'].map((f) => <span key={f} className="chip">{f}</span>)}
       </div>
