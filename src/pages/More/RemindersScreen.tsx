@@ -11,8 +11,6 @@ import type { ReminderSettings } from '../../types';
 const PERMISSIONS: { id: AlarmPermission; label: string; desc: string; optional?: boolean }[] = [
   { id: 'notifications', label: 'Notifications', desc: 'Needed to ring and show the buttons' },
   { id: 'exactAlarm', label: 'Alarms & reminders', desc: 'Rings at the exact time' },
-  { id: 'fullScreen', label: 'Full-screen alarm', desc: 'Shows the alarm over the lock screen' },
-  { id: 'battery', label: 'No battery limits', desc: 'Stops the phone delaying reminders' },
   { id: 'dnd', label: 'Do Not Disturb access', desc: 'Optional: ring while Do Not Disturb is on', optional: true },
 ];
 

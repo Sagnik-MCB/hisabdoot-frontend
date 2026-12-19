@@ -22,13 +22,13 @@ export default function AboutScreen() {
           <li>No ads, no tracking, no account sign-up.</li>
           <li>Amounts are stored as whole paise.</li>
           <li>Every saved entry is written to storage at once.</li>
+          <li>Encrypted backup to your own Google Drive, once a day (More → Backup and restore).</li>
         </ul>
       </div>
       <div className="card">
         <h3>What this prototype simulates</h3>
         <ul>
           <li>WhatsApp sharing is simulated — nothing is actually sent.</li>
-          <li>Google Drive backup is simulated.</li>
           <li>Fingerprint unlock is not available.</li>
           <li>Alarm scheduling is simulated.</li>
           <li>Pattern lock is a UI prototype.</li>

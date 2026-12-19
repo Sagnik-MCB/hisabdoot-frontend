@@ -7,12 +7,12 @@
          SCHEDULE_EXACT_ALARM is granted by the user (More → Day-end alarms → Alarms & reminders);
          without it the reminder still rings, possibly a little late (Scheduler.canExact). -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- 19 Dec 2026: USE_FULL_SCREEN_INTENT and REQUEST_IGNORE_BATTERY_OPTIMIZATIONS removed for
+         Google Play. The reminder rings as a high-priority alarm notification; tapping it opens the page. -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application>
         <activity
