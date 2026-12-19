@@ -19,7 +19,7 @@ export default function AboutScreen() {
       <div className="card">
         <ul>
           <li>Entry, calculations, alerts, reports and report files work offline.</li>
-          <li>No ads, no tracking, no account sign-up.</li>
+          <li>No ads, no tracking.</li>
           <li>Amounts are stored as whole paise.</li>
           <li>Every saved entry is written to storage at once.</li>
           <li>Encrypted backup to your own Google Drive, once a day (More → Backup and restore).</li>
