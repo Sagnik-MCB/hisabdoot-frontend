@@ -25,15 +25,6 @@ export default function AboutScreen() {
           <li>Encrypted backup to your own Google Drive, once a day (More → Backup and restore).</li>
         </ul>
       </div>
-      <div className="card">
-        <h3>What this prototype simulates</h3>
-        <ul>
-          <li>WhatsApp sharing is simulated — nothing is actually sent.</li>
-          <li>Fingerprint unlock is not available.</li>
-          <li>Alarm scheduling is simulated.</li>
-          <li>Pattern lock is a UI prototype.</li>
-        </ul>
-      </div>
     </div>
   );
 }
