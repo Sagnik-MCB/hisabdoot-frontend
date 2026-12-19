@@ -92,6 +92,12 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+          # Keep Gradle's downloads between runs, so Maven Central is asked less often (it answers 429 when busy)
+          cache: 'gradle'
+          cache-dependency-path: |
+            .github/workflows/build-apk.yml
+            plugins/*/android/build.gradle
+            package-lock.json
 
       - name: Setup Android SDK
         run: |
@@ -294,8 +300,15 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-
-          ./gradlew clean assembleDebug --no-build-cache
+          # The first build downloads every dependency. Maven Central sometimes answers
+          # 429 Too Many Requests, so try up to 3 times with a pause in between.
+          for n in 1 2 3; do
+            ./gradlew clean assembleDebug --no-build-cache && break
+            if [ "$n" = 3 ]; then echo "ERROR: debug build failed 3 times"; exit 1; fi
+            echo "::warning::Gradle build failed (try $n of 3), retrying in $((n * 60))s"
+            ./gradlew --stop || true
+            sleep $((n * 60))
+          done
 
       - name: Check permissions against the Play Data safety form
         run: |
