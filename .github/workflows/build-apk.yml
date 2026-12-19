@@ -311,6 +311,17 @@ jobs:
         working-directory: android
         run: ./gradlew :hisab-alarm:testDebugUnitTest :hisab-share:testDebugUnitTest :hisab-billing:testDebugUnitTest
 
+      - name: Play Billing Library 8 or newer (Play Console rule)
+        working-directory: android
+        run: |
+          DEPS=$(./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath | grep 'com.android.billingclient:billing' || true)
+          echo "$DEPS"
+          test -n "$DEPS" || { echo "ERROR: billing library not found in the release app"; exit 1; }
+          # take the version Gradle finally picked (after "->" when it was raised)
+          OLD=$(echo "$DEPS" | sed -E 's/.*billing:([0-9.]+)( -> ([0-9.]+))?.*/\1 \3/' | awk '{v=($2!="")?$2:$1; split(v,a,"."); if (a[1]+0<8) print v}')
+          if [ -n "$OLD" ]; then echo "ERROR: Play Billing Library $OLD is older than 8.0.0"; exit 1; fi
+          echo "Play Billing Library is 8.0.0 or newer"
+
       - name: Verify APK
         run: |
           APK="android/app/build/outputs/apk/debug/app-debug.apk"

@@ -14,6 +14,7 @@ import com.android.billingclient.api.ProductDetails;
 import com.android.billingclient.api.Purchase;
 import com.android.billingclient.api.PurchasesUpdatedListener;
 import com.android.billingclient.api.QueryProductDetailsParams;
+import com.android.billingclient.api.QueryProductDetailsResult;
 import com.android.billingclient.api.QueryPurchasesParams;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -46,6 +47,8 @@ public class HisabBillingPlugin extends Plugin implements PurchasesUpdatedListen
             client = BillingClient.newBuilder(getContext())
                 .setListener(this)
                 .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
+                // Billing 8: Play reconnects by itself when the service drops
+                .enableAutoServiceReconnection()
                 .build();
         }
         if (client.isReady()) { task.run(); return; }
@@ -58,7 +61,6 @@ public class HisabBillingPlugin extends Plugin implements PurchasesUpdatedListen
         });
     }
 
-    /** Prices of the plans as Play shows them to this user (local currency, taxes included). */
     /** 13 Dec 2026: Android ID for one free month per phone (the server stores only an HMAC). */
     @PluginMethod
     public void deviceId(PluginCall call) {
@@ -68,6 +70,7 @@ public class HisabBillingPlugin extends Plugin implements PurchasesUpdatedListen
         call.resolve(o);
     }
 
+    /** Prices of the plans as Play shows them to this user (local currency, taxes included). */
     @PluginMethod
     public void products(PluginCall call) {
         JSArray ids = call.getArray("ids");
@@ -81,10 +84,10 @@ public class HisabBillingPlugin extends Plugin implements PurchasesUpdatedListen
         if (list.isEmpty()) { call.reject("bad_ids"); return; }
         withClient(call, () -> client.queryProductDetailsAsync(
             QueryProductDetailsParams.newBuilder().setProductList(list).build(),
-            (r, found) -> {
+            (r, result) -> {
                 if (r.getResponseCode() != BillingClient.BillingResponseCode.OK) { call.reject(errorCode(r.getResponseCode())); return; }
                 JSArray out = new JSArray();
-                for (ProductDetails pd : found == null ? Collections.<ProductDetails>emptyList() : found) {
+                for (ProductDetails pd : foundProducts(result)) {
                     details.put(pd.getProductId(), pd);
                     List<ProductDetails.SubscriptionOfferDetails> offers = pd.getSubscriptionOfferDetails();
                     if (offers == null || offers.isEmpty()) continue;
@@ -174,6 +177,12 @@ public class HisabBillingPlugin extends Plugin implements PurchasesUpdatedListen
     }
 
     // ── pure helpers (unit tested) ────────────────────────────────────────────
+
+    /** Billing 8 wraps the found products in QueryProductDetailsResult (unknown ids are left out). */
+    static List<ProductDetails> foundProducts(QueryProductDetailsResult result) {
+        List<ProductDetails> list = result == null ? null : result.getProductDetailsList();
+        return list == null ? Collections.<ProductDetails>emptyList() : list;
+    }
 
     static JSObject productJson(String id, String offerToken, String price, long micros, String currency, String period) {
         JSObject o = new JSObject();

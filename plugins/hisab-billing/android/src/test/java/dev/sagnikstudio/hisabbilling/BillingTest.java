@@ -48,6 +48,11 @@ public class BillingTest {
     }
 
     @Test
+    public void missingProductResultGivesEmptyList() {
+        assertTrue(HisabBillingPlugin.foundProducts(null).isEmpty());
+    }
+
+    @Test
     public void errorCodesAreReadable() {
         assertEquals("cancelled", HisabBillingPlugin.errorCode(BillingClient.BillingResponseCode.USER_CANCELED));
         assertEquals("already_owned", HisabBillingPlugin.errorCode(BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED));
