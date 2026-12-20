@@ -68,6 +68,30 @@ export function access(st: BillingStatus | undefined, now = Date.now(), fetchedA
   return 'open';
 }
 
+/**
+ * 20 Dec 2026, auto-restore: on app start / return to the app, Play's active purchases are sent
+ * to the server again, so a renewal (or a purchase whose verify failed) opens the app without
+ * tapping Restore purchase. Rate limit:
+ * - never more often than AUTO_RESTORE_MIN_GAP (a quick back-and-forth sends nothing);
+ * - soon (after the minimum gap) when the app is locked, or the paid plan ends within a day;
+ * - otherwise at most once per AUTO_RESTORE_EVERY.
+ */
+export const AUTO_RESTORE_MIN_GAP = 10 * 60_000;
+export const AUTO_RESTORE_EVERY = 12 * 3600_000;
+export function autoRestoreDue(st: BillingStatus | undefined, lastAt: number | null, now = Date.now()): boolean {
+  if (!st) return false;                                   // wait for the server's status first
+  const since = lastAt == null ? Infinity : now - lastAt;
+  if (since < AUTO_RESTORE_MIN_GAP) return false;
+  if (st.state === 'expired') return true;
+  if (st.state === 'trial' && st.trial_ends_at && Date.parse(st.trial_ends_at) < now) return true;
+  if (st.state === 'active' && st.expires_at && Date.parse(st.expires_at) - now < DAY) return true;
+  return since >= AUTO_RESTORE_EVERY;
+}
+
+/** Play purchases worth sending to the server: one of our plans, and paid (not pending). */
+export const restorable = (list: PlayPurchase[]): PlayPurchase[] =>
+  list.filter((p) => !!p.productId && !p.pending && PLANS.some((x) => x.id === p.productId));
+
 export function trialDaysLeft(st: BillingStatus | undefined, now = Date.now()): number | null {
   if (!st || st.state !== 'trial' || !st.trial_ends_at) return null;
   return Math.max(0, Math.ceil((Date.parse(st.trial_ends_at) - now) / DAY));

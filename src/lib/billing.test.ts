@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { access, PLANS, savingPct, perMonth, trialDaysLeft, OFFLINE_GRACE_MS } from './billing';
+import { access, PLANS, savingPct, perMonth, trialDaysLeft, OFFLINE_GRACE_MS,
+  autoRestoreDue, restorable, AUTO_RESTORE_MIN_GAP, AUTO_RESTORE_EVERY } from './billing';
 import type { BillingStatus } from './api';
 
 const base: BillingStatus = { state: 'trial', enforced: true, trial_ends_at: null, expires_at: null, product_id: null,
@@ -29,5 +30,34 @@ describe('subscription access', () => {
     expect(PLANS.map((p) => p.rupees)).toEqual([99, 249, 449, 799]);
     expect(PLANS.map(savingPct)).toEqual([0, 16, 24, 33]);
     expect(perMonth(PLANS[3])).toBe(66.58);
+  });
+});
+
+describe('auto-restore rate limit (20 Dec 2026)', () => {
+  const H = 3600_000;
+  const trial = { ...base, trial_ends_at: '2027-01-12T10:00:00Z' };
+  const active = (expires: string) => ({ ...base, state: 'active' as const, expires_at: expires });
+  it('waits for the server status, then runs once on first open', () => {
+    expect(autoRestoreDue(undefined, null, now)).toBe(false);
+    expect(autoRestoreDue(trial, null, now)).toBe(true);
+  });
+  it('never twice within the minimum gap, even when locked', () => {
+    expect(autoRestoreDue({ ...base, state: 'expired' }, now - AUTO_RESTORE_MIN_GAP + 1, now)).toBe(false);
+    expect(autoRestoreDue({ ...base, state: 'expired' }, now - AUTO_RESTORE_MIN_GAP, now)).toBe(true);
+  });
+  it('soon when locked or the free month ended; when the plan ends within a day', () => {
+    expect(autoRestoreDue({ ...base, trial_ends_at: '2026-12-13T09:00:00Z' }, now - 11 * 60_000, now)).toBe(true);
+    expect(autoRestoreDue(active('2026-12-14T09:00:00Z'), now - 11 * 60_000, now)).toBe(true);
+    expect(autoRestoreDue(active('2026-12-12T00:00:00Z'), now - 11 * 60_000, now)).toBe(true);
+  });
+  it('otherwise at most every 12 hours', () => {
+    expect(autoRestoreDue(active('2027-01-13T10:00:00Z'), now - 11 * H, now)).toBe(false);
+    expect(autoRestoreDue(active('2027-01-13T10:00:00Z'), now - AUTO_RESTORE_EVERY, now)).toBe(true);
+    expect(autoRestoreDue(trial, now - 2 * H, now)).toBe(false);
+  });
+  it('sends only paid purchases of our plans', () => {
+    const p = (productId: string | null, pending = false) => ({ purchaseToken: 't', productId, acknowledged: false, pending });
+    expect(restorable([p('hd_monthly'), p('hd_yearly', true), p(null), p('other_app_plan')]).map((x) => x.productId))
+      .toEqual(['hd_monthly']);
   });
 });

@@ -27,6 +27,7 @@ import LockScreen from './pages/LockScreen';
 const Onboarding = lazy(() => import('./pages/Onboarding'));
 import { useAutoLock } from './components/security/useAutoLock';
 import { useReminderSync } from './components/reminders/useReminderSync';
+import { useAutoRestore } from './components/billing/useAutoRestore';
 import { useAndroidBack } from './lib/back';
 import { persistQueryCache, restoreQueryCache } from './store/persistCache';
 import { Preferences } from '@capacitor/preferences';
@@ -282,6 +283,9 @@ function SignedIn() {
   const billing = useQuery<BillingStatus>({
     queryKey: ['billing'], queryFn: () => billingApi.status(), refetchInterval: 3600_000, retry: 1,
   });
+  // 20 Dec 2026: a Play renewal reaches the server without tapping Restore purchase
+  const billingUser = useAuthStore((st) => st.user?.id ?? '');
+  useAutoRestore(billingUser, billing.data);
   const [welcomeDone, setWelcomeDone] = useState(welcomeShown);
   const setAppLocked = useUIStore((s) => s.setAppLocked);
   const { data: s, error, isLoading, refetch } = useQuery<SettingsWithSecurity>({
