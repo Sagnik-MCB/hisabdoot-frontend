@@ -35,9 +35,12 @@ export function useAutoRestore(userId: string, status: BillingStatus | undefined
     const run = async () => {
       if (busy || !autoRestoreDue(st.current, lastAt(userId))) return;
       busy = true;
-      markNow(userId);                                   // failures count too: no retry storm
       try {
         const list = restorable(await playRestore());
+        // 21 Dec 2026: the gap starts only when Play has a purchase to send, so "nothing on Play"
+        // (a free-month user) never delays the next check. Verify failures still count: no retry storm.
+        if (list.length === 0) return;
+        markNow(userId);
         let best: BillingStatus | null = null;
         for (const p of list) {
           try {

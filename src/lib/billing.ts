@@ -73,8 +73,11 @@ export function access(st: BillingStatus | undefined, now = Date.now(), fetchedA
  * to the server again, so a renewal (or a purchase whose verify failed) opens the app without
  * tapping Restore purchase. Rate limit:
  * - never more often than AUTO_RESTORE_MIN_GAP (a quick back-and-forth sends nothing);
- * - soon (after the minimum gap) when the app is locked, or the paid plan ends within a day;
+ * - soon (after the minimum gap) whenever the server has no active plan, or the plan ends within
+ *   a day. 21 Dec 2026: this includes 'trial': a paid plan that ended while the free month still
+ *   runs comes back as 'trial' (no expires_at), and its Play renewal was never checked;
  * - otherwise at most once per AUTO_RESTORE_EVERY.
+ * The Play check itself stays on the phone; only purchases found there reach the server.
  */
 export const AUTO_RESTORE_MIN_GAP = 10 * 60_000;
 export const AUTO_RESTORE_EVERY = 12 * 3600_000;
@@ -82,9 +85,8 @@ export function autoRestoreDue(st: BillingStatus | undefined, lastAt: number | n
   if (!st) return false;                                   // wait for the server's status first
   const since = lastAt == null ? Infinity : now - lastAt;
   if (since < AUTO_RESTORE_MIN_GAP) return false;
-  if (st.state === 'expired') return true;
-  if (st.state === 'trial' && st.trial_ends_at && Date.parse(st.trial_ends_at) < now) return true;
-  if (st.state === 'active' && st.expires_at && Date.parse(st.expires_at) - now < DAY) return true;
+  if (st.state !== 'active') return true;                  // trial or expired: check Play now
+  if (st.expires_at && Date.parse(st.expires_at) - now < DAY) return true;
   return since >= AUTO_RESTORE_EVERY;
 }
 
