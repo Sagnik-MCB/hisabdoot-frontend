@@ -53,7 +53,14 @@ describe('auto-restore rate limit (20 Dec 2026)', () => {
   it('otherwise at most every 12 hours', () => {
     expect(autoRestoreDue(active('2027-01-13T10:00:00Z'), now - 11 * H, now)).toBe(false);
     expect(autoRestoreDue(active('2027-01-13T10:00:00Z'), now - AUTO_RESTORE_EVERY, now)).toBe(true);
-    expect(autoRestoreDue(trial, now - 2 * H, now)).toBe(false);
+  });
+  it('paid plan ended while the free month runs: checks Play after the minimum gap (21 Dec 2026)', () => {
+    // bought 08:26 (5 min test renewal), app reopened 08:36: the server says 'trial', no expires_at
+    const bought = Date.parse('2026-12-21T08:26:00Z');
+    const lapsed: BillingStatus = { ...trial, expires_at: null, product_id: null };
+    expect(autoRestoreDue(lapsed, bought, Date.parse('2026-12-21T08:36:00Z'))).toBe(true);
+    expect(autoRestoreDue(lapsed, bought, Date.parse('2026-12-21T08:33:00Z'))).toBe(false);
+    expect(autoRestoreDue(trial, now - 2 * H, now)).toBe(true);
   });
   it('sends only paid purchases of our plans', () => {
     const p = (productId: string | null, pending = false) => ({ purchaseToken: 't', productId, acknowledged: false, pending });
