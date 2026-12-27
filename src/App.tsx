@@ -11,6 +11,7 @@ import { access } from './lib/billing';
 import { today, mkOf } from './lib/format';
 import AppBar from './components/layout/AppBar';
 import BottomNav from './components/layout/BottomNav';
+import DoneForDayBar from './components/layout/DoneForDayBar';
 import { Sheet, Toast, Shield } from './components/ui';
 import Home from './pages/Home';
 const Entries = lazy(() => import('./pages/Entries'));
@@ -212,6 +213,8 @@ function AppShell() {
             )}
           </Suspense>
         </main>
+        {/* 27 Dec 2026: sticky, outside the scrolling area, so no screen is covered */}
+        <DoneForDayBar />
         <BottomNav />
       </div>
 
