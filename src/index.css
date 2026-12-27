@@ -583,6 +583,13 @@ td, th { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line
 /* ── day label before list ── */
 .day { margin-top: 14px; font-size: 12px; color: var(--mute); }
 .day + .list { margin-top: 6px; }
+/* 27 Dec 2026: the day's In / Out on the right of the day label */
+.day { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.day .daytot { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+
+/* ── 27 Dec 2026: Done for today bar, right above the bottom menu ── */
+.donebar { flex-shrink: 0; padding: 6px 12px; background: var(--card); border-top: 1px solid var(--line); }
+.donebar .btn { min-height: 40px; }
 
 /* ── card inside item (plan view) ── */
 .card > .item { border: 0; border-radius: 0; padding: 0; background: none; }

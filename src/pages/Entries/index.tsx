@@ -5,38 +5,17 @@ import { fmt, dFull, today, mkOf, addMonth, addDays } from '../../lib/format';
 import { rupeeInputToPaise } from '../../lib/calc';
 import { useUIStore } from '../../store';
 import TransactionRow from '../../components/entries/TransactionRow';
+import { groupByDate, summaryTotals, type DayGroup } from '../../lib/dayDone';
 import type { Transaction, TransactionFilters, Category, Account } from '../../types';
 
 const PAGE = 200;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function groupByDate(txs: Transaction[]): { date: string; items: Transaction[] }[] {
-  const map = new Map<string, Transaction[]>();
-  for (const tx of txs) {
-    const list = map.get(tx.date) ?? [];
-    list.push(tx);
-    map.set(tx.date, list);
-  }
-  return Array.from(map.entries())
-    .sort(([a], [b]) => (a < b ? 1 : -1))
-    .map(([date, items]) => ({ date, items }));
-}
-
 function dateHeading(date: string, todayDate: string): string {
   if (date === todayDate) return 'Today';
   if (date === addDays(todayDate, -1)) return 'Yesterday';
   return dFull(date);
-}
-
-function summaryTotals(txs: Transaction[]): { income: number; expense: number } {
-  let income = 0;
-  let expense = 0;
-  for (const tx of txs) {
-    if (tx.type === 'income') income += tx.amount_paise;
-    else if (tx.type === 'expense') expense += tx.amount_paise;
-  }
-  return { income, expense };
 }
 
 /** Filter keys counted as "a filter is on" (search text is counted separately). */
@@ -103,10 +82,16 @@ function FilterPanel({ filters, onFilter, onClear, cats, accs }: FilterPanelProp
 
 // ─── Date group ───────────────────────────────────────────────────────────────
 
-function DateGroup({ date, items, todayDate }: { date: string; items: Transaction[]; todayDate: string }) {
+function DateGroup({ group, todayDate }: { group: DayGroup; todayDate: string }) {
+  const { date, items, income, expense, complete } = group;
+  const parts = complete ? [income ? `In ${fmt(income)}` : '', expense ? `Out ${fmt(expense)}` : ''].filter(Boolean) : [];
   return (
     <>
-      <h3 className="day">{dateHeading(date, todayDate)}</h3>
+      <h3 className="day">
+        {dateHeading(date, todayDate)}
+        {/* 27 Dec 2026: the day's In / Out (not shown while the day is only partly loaded) */}
+        {parts.length > 0 && <span className="daytot">{parts.join(' · ')}</span>}
+      </h3>
       <div className="list">
         {items.map((tx) => <TransactionRow key={tx.id} tx={tx} />)}
       </div>
@@ -164,7 +149,7 @@ export default function Entries() {
 
   const rows = useMemo(() => txQuery.data?.rows ?? [], [txQuery.data]);
   const total = txQuery.data?.total ?? 0;
-  const groups = useMemo(() => groupByDate(rows), [rows]);
+  const groups = useMemo(() => groupByDate(rows, rows.length < total), [rows, total]);
   const { income, expense } = summaryTotals(rows);
 
   const periodLabel = filters.from || filters.to
@@ -226,7 +211,7 @@ export default function Entries() {
         </div>
       )}
 
-      {groups.map(({ date, items }) => <DateGroup key={date} date={date} items={items} todayDate={todayDate} />)}
+      {groups.map((g) => <DateGroup key={g.date} group={g} todayDate={todayDate} />)}
 
       {rows.length < total && (
         <div style={{ textAlign: 'center', padding: '12px 0' }}>

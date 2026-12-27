@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { plans, transactions, ApiError } from '../../lib/api';
 import { safeToSpend as safeSum, statusCounts } from '../../lib/dashboard';
 import { fmt, today, mkOf, mLabel } from '../../lib/format';
+import { daySummary } from '../../lib/reminders';
 import { useUIStore } from '../../store';
 import ItemCard from '../../components/entries/ItemCard';
 import TransactionRow from '../../components/entries/TransactionRow';
@@ -22,11 +23,14 @@ export default function Home() {
 
   const txQuery = useQuery<Transaction[]>({
     queryKey: ['transactions', 'today', todayStr],
-    queryFn: () => transactions.list({ from: todayStr, to: todayStr, limit: 50 }),
+    // 27 Dec 2026: no limit, so today's In / Out counts every entry
+    queryFn: () => transactions.list({ from: todayStr, to: todayStr }),
   });
 
   const plan = planQuery.data ?? null;
   const todayTxs = txQuery.data ?? [];
+  // hidden entries count in neither (same totals as the day-end alarm)
+  const todaySum = daySummary(todayStr, todayTxs);
 
   const safeToSpend = safeSum(plan?.items ?? []);
   const counts = statusCounts(plan?.items ?? []);
@@ -120,7 +124,9 @@ export default function Home() {
       {/* Today's transactions */}
       <div className="sh">
         <h3>Today</h3>
-        <span className="muted" />
+        <span className="muted daytot" aria-label={`Today in ${fmt(todaySum.income)}, out ${fmt(todaySum.expense)}`}>
+          In {fmt(todaySum.income)} · Out {fmt(todaySum.expense)}
+        </span>
       </div>
 
       {txQuery.isLoading && (

@@ -1,8 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useUIStore } from '../../store';
 import { dFull } from '../../lib/format';
+import { useMarkDay } from '../../components/reminders/useMarkDay';
 import { settings } from '../../lib/api';
-import { alarm } from '../../lib/alarm';
 import { entryErrorMessage } from '../../lib/entryErrors';
 import type { PendingDay } from '../../types';
 
@@ -12,26 +12,13 @@ import type { PendingDay } from '../../types';
  * be marked "no transactions"; it is completed instead (nothing is deleted).
  */
 export default function PendingDaysScreen() {
-  const { setSub, showToast, setSheet } = useUIStore();
-  const qc = useQueryClient();
+  const { setSub, setSheet } = useUIStore();
   const { data: days = [], isLoading, error } = useQuery<PendingDay[]>({
     queryKey: ['pending-days'],
     queryFn: () => settings.pendingDays(),
   });
 
-  const mark = useMutation({
-    mutationFn: async ({ date, kind }: { date: string; kind: 'done' | 'none' }) => {
-      await settings.updateDays({ [date]: kind });
-      await alarm.confirmDay(date, kind);     // no morning reminder for it any more
-    },
-    onSuccess: (_d, v) => {
-      void qc.invalidateQueries({ queryKey: ['pending-days'] });
-      void qc.invalidateQueries({ queryKey: ['settings'] });
-      void qc.invalidateQueries({ queryKey: ['plan'] });   // HIS-87: the warning clears
-      showToast(v.kind === 'none' ? `${dFull(v.date)}: no transactions` : `${dFull(v.date)} completed`);
-    },
-    onError: (e) => showToast(entryErrorMessage(e, 'Could not update the day.')),
-  });
+  const mark = useMarkDay();
 
   return (
     <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '14px 16px 28px' }}>
