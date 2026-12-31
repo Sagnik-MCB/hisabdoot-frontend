@@ -18,8 +18,10 @@ export default function UnclosedMonths({ allPlans, currentMk }: { allPlans: Mont
   if (unclosed.length === 0) return null;
   return (
     <>
+      {/* Same side padding as the plan below, with a gap under the top bar. */}
+      <div style={{ flexShrink: 0, padding: '14px 16px 0', display: 'flex', flexDirection: 'column', gap: 12 }}>
       {unclosed.map((p) => (
-        <div className="card tint" key={p.month_key} style={{ marginBottom: 12 }}>
+        <div className="card tint" key={p.month_key}>
           <div className="kv">
             <span>
               <b>{mLabel(p.month_key)} is not closed</b>
@@ -30,6 +32,7 @@ export default function UnclosedMonths({ allPlans, currentMk }: { allPlans: Mont
           </div>
         </div>
       ))}
+      </div>
       {openMk && <PastClose mk={openMk} onClose={() => setOpenMk(null)} />}
     </>
   );
