@@ -27,7 +27,9 @@ export default function ItemDetailSheet({
   plan,
 }: ItemDetailSheetProps) {
   const qc = useQueryClient();
-  const { showToast } = useUIStore();
+  const { showToast, setFilters, setShowFilters, setTab, setDrillFromReport } = useUIStore();
+  // 31 Dec 2026: every entry of this item, on Entries with the Estimate filter on
+  const seeAll = () => { onClose(); setFilters({ item: item.id }); setShowFilters(false); setDrillFromReport(false); setTab('entries'); };
   const [editOpen, setEditOpen] = useState(false);
   const mk = plan.month_key;
 
@@ -96,7 +98,10 @@ export default function ItemDetailSheet({
           </button>
           <button className="btn sm ghost" onClick={() => setEditOpen(true)}>Edit item</button>
         </div>
-        <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>Entries</h3>
+        <div className="sh">
+          <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>Entries</h3>
+          {txs.length > 0 && <button type="button" className="link" onClick={seeAll}>See all</button>}
+        </div>
         {txs.length === 0 && !txQuery.isLoading ? (
           <p className="none">No entry linked yet.</p>
         ) : (

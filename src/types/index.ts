@@ -317,16 +317,21 @@ export interface ReportData {
   cats?: ReportSeriesRow[] | null;
   accts?: ReportSeriesRow[] | null;
   budget?: ReportSeriesRow[] | null;
+  /** 31 Dec 2026: spending per estimate (Unplanned last); `id` is what the estimate filter takes */
+  items?: ReportSeriesRow[] | null;
+  /** 31 Dec 2026: the estimate filter's choices for the period: name and item ids ("none" = Unplanned) */
+  estimates?: { k: string; id: string }[];
   /** HIS-94: e.g. "Food · Cash · #office"; '' when nothing is filtered. */
   filter_label?: string;
   /** HIS-108 (RP-07) */
   calendar?: { d: string; v: number }[];
+  /** 31 Dec 2026: every expense of the period, largest first (All spends) */
   top?: TopSpend[];
   yoy?: YearOnYear | null;
   unusual?: UnusualSpend[];
 }
 
-export interface TopSpend { id: string; date: string; cat: string; cat_id: string | null; amt: number; note: string }
+export interface TopSpend { id: string; date: string; cat: string; cat_id: string | null; amt: number; note: string; item?: string }
 export interface YearOnYear {
   from_date: string;
   to_date: string;

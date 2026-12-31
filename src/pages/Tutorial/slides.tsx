@@ -127,12 +127,14 @@ export const SLIDES: Slide[] = [
   {
     id: 'entries', title: '6. Find and change entries',
     body: [
-      'Entries lists everything for the chosen period. Search by text, or filter by type, category, account, tag, dates and amount.',
+      'Entries lists everything for the chosen period, with each day\'s In and Out. Search by text, or filter by type, category, account, estimate, tag, dates and amount.',
+      'On Plan, tap an item and then See all to list every entry of that estimate.',
       'Tap an entry to edit it, Duplicate it for today, or Delete it. Right after deleting, Undo brings it back.',
     ],
     visual: (
       <Mock label="Entries list with filters">
-        <div className="tut-row"><Btn ghost>All</Btn><Btn ghost>Expense</Btn><Btn ghost>Filters</Btn></div>
+        <div className="tut-row"><Btn ghost>Expense</Btn><Btn ghost>Estimate: Food</Btn><Btn ghost>Filters</Btn></div>
+        <Kv k="Today" v="In ₹40,000 · Out ₹480" />
         <Kv k="🍛 Lunch 📎 · UPI · #office" v="−₹300" />
         <Kv k="🚕 Cab · Cash" v="−₹180" />
         <Kv k="💼 Salary · SBI" v="+₹40,000" cls="pos" />
@@ -197,7 +199,8 @@ export const SLIDES: Slide[] = [
     id: 'close', title: '10. Finish items and close the month',
     body: [
       'On Plan, tap "Mark paid" or "Mark complete" when an item is finished; anything not spent goes to your saving. "Reopen" undoes it.',
-      'After the month ends, Plan shows a card "Nov 2026 is not closed". Tap Close Nov 2026: mark any open items complete in that sheet and approve pending changes, then close. Closing cannot be undone.',
+      'After the month ends, Plan shows a card "Nov 2026 is not closed". Tap Close Nov 2026: mark any open items complete in that sheet and approve pending changes, then close. There is no deadline (close December on 3 January if you like). Closing cannot be undone.',
+      'Closing saves the month\'s record. Entries are not locked: a later entry for that month waits for approval, then updates the record. Not closing blocks nothing, and next month starts the same either way: its money in hand is your accounts\' total at the end of the last month.',
       'Plan keeps the month records and every item that went over (Exceeded records).',
     ],
     visual: (
@@ -214,6 +217,7 @@ export const SLIDES: Slide[] = [
     id: 'days', title: '11. Confirm each day',
     body: [
       'At day end, alarms (10 to 30, your tone) ring until you confirm the day: all entries added, or no transactions. Set them in More → Day-end alarms.',
+      'Or tap "Done for today" above the bottom menu when today\'s entries are complete: today\'s alarms stop and it shows ✓ until tomorrow.',
       'An unconfirmed day stays pending, and the app warns that budgets and forecast may be off.',
     ],
     visual: (
@@ -257,7 +261,7 @@ export const SLIDES: Slide[] = [
     id: 'reports', title: '14. Reports',
     body: [
       'Pick a day, week, month, financial year or custom period. See income (money in hand + income entries), expense, balance and savings rate, then graphs by category, account, day and month.',
-      'Tap any bar, slice or calendar day to see its entries. Filter by category, account or tag. The calendar, top spends, last year\'s comparison and unusual spending are at the bottom.',
+      'Tap any bar, slice or calendar day to see its entries. Filter by category, account, tag or estimate. Estimate share shows spending per estimate item. The calendar, all spends (10 to a page), last year\'s comparison and unusual spending are at the bottom; the shared file has them too.',
     ],
     visual: (
       <Mock label="Report bars by category">

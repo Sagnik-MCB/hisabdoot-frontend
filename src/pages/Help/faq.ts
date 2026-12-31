@@ -49,10 +49,26 @@ export const FAQ: FaqSection[] = [
         'Yes. Edit an item\'s estimate, add a new item or remove one. Each change shows as a saving change waiting for approval, so you always see how the plan moved from where it started.',
       ] },
       { id: 'close', q: 'How do I close a month?', a: [
-        'After the month ends, Plan shows a card such as "Nov 2026 is not closed". Tap Close Nov 2026. Every item must be complete (you can mark them complete in that sheet) and every pending saving change must be approved first. The closed month keeps its record in Month records; a backdated entry later still updates that record after you approve its saving change. A closed month cannot be opened again.',
+        'After the month ends, Plan shows a card such as "Nov 2026 is not closed". Tap Close Nov 2026. Every item must be complete (you can mark them complete in that sheet) and every pending saving change must be approved first. The running month cannot be closed: December can be closed from 1 January.',
+      ] },
+      { id: 'closeafter', q: 'What happens when I close a month?', a: [
+        'The month\'s record is saved in Month records on Plan: money in hand at the start, total estimates against what was actually spent, and the estimated saving at the start and at close.',
+        'After closing, the month\'s money in hand can no longer be changed and its items raise no alerts. Entries are not locked: you can still add or edit an entry for a day of that month. Its saving change then waits for approval, and once approved the record updates.',
+        'A closed month cannot be opened again.',
+      ] },
+      { id: 'notclosed', q: 'What if I do not close a month?', a: [
+        'Nothing is blocked. You can make next month\'s plan and add entries as usual. Plan keeps showing "Nov 2026 is not closed" until you close it, and the month has no saved record until then.',
+      ] },
+      { id: 'closelate', q: 'Can I close a month a few days late, for example December on 3 January?', a: [
+        'Yes, there is no deadline. The record shows the day you closed it, but its figures come only from that month\'s entries, so closing on 1 or 3 January gives the same figures.',
+        'An entry for 31 December added on 2 January, before closing, simply counts. Added after closing, it waits for approval first.',
+      ] },
+      { id: 'nextclose', q: 'Does closing a month change next month?', a: [
+        'No. Next month starts the same way whether or not the last one was closed. Nothing is carried forward on its own: the new month\'s money in hand is the total of your accounts at the end of the last day of the previous month, so what you saved is already in it.',
+        'Each month needs its own plan, and an entry can only be saved in a month that has a plan. Make the new month\'s plan on its 1st to record that day\'s entries.',
       ] },
       { id: 'next', q: 'Do I need a new plan every month?', a: [
-        'Yes, one plan per month. When you create the next plan you can copy last month\'s list and just change the amounts.',
+        'Yes, one plan per month. When you create the next plan, tap Copy (last month) to copy last month\'s list and just change the amounts, or Use suggestions.',
       ] },
     ],
   },
@@ -139,7 +155,13 @@ export const FAQ: FaqSection[] = [
         'Yes, change the date in the form. Figures for that month (and a closed month\'s record) update. Future dates are not allowed.',
       ] },
       { id: 'filter', q: 'How do I find old entries?', a: [
-        'Open Entries, choose the period and use Filters (type, category, account, tag, text). Tapping a part of a report graph also opens the matching entries.',
+        'Open Entries, choose the period and use Filters (type, account, category, estimate, dates, amount, tag) or search the text. Tapping a part of a report graph also opens the matching entries.',
+      ] },
+      { id: 'estfilter', q: 'How do I see every entry of one estimate item?', a: [
+        'On Plan, tap the item and then See all: Entries opens with only that item\'s entries. Or open Entries → Filters → Estimate and pick the item (items are listed under their month), or "Unplanned" for entries with no estimate. A banner names the estimate; tap Clear to see everything again.',
+      ] },
+      { id: 'daytotal', q: 'What are the In and Out amounts on each day?', a: [
+        'On Entries each day shows that day\'s total income (In) and expense (Out); transfers are in neither. Home shows today\'s In and Out next to Today. Hidden entries count in neither. While older entries are still loading (Load more), the oldest day shows no total, because some of its entries are not loaded yet.',
       ] },
     ],
   },
@@ -147,6 +169,9 @@ export const FAQ: FaqSection[] = [
     id: 'days', title: 'Day-end alarms and pending days', icon: '⏰', items: [
       { id: 'why', q: 'Why does the app ring at day end?', a: [
         'So that no spending is forgotten. Each day must be confirmed: either you added all its entries ("Completed") or there were none ("No transactions"). The alarms (10 to 30) ring at the times you choose until the day is confirmed.',
+      ] },
+      { id: 'donebar', q: 'What is the "Done for today" bar?', a: [
+        'In the phone app, a "Done for today" bar sits above the bottom menu on every screen. Tap it and confirm when today\'s entries are complete: it does the same as the alarm\'s Done for today, so today\'s remaining day-end alarms stop. It then shows "✓ Done for today" (also after you tap Done on the alarm) and is ready again the next day. It is for today only; earlier days are in More → Pending days.',
       ] },
       { id: 'pending', q: 'What is a pending day?', a: [
         'A past day that was not confirmed yet. Its entries may be missing, so budgets and the forecast may be off. A warning shows on Home, Plan and the item screens until every pending day is confirmed. Fix it in More → Pending days.',
@@ -169,13 +194,13 @@ export const FAQ: FaqSection[] = [
   {
     id: 'reports', title: 'Reports and sharing', icon: '📈', items: [
       { id: 'reports', q: 'What is in Reports?', a: [
-        'Income (that month\'s money in hand + the income entries of the period), expense, balance and savings rate, spending by category and account, daily and monthly trends, a calendar of spending (for up to 2 months), top spends, a comparison with the same period last year, and unusual spending.',
+        'Income (that month\'s money in hand + the income entries of the period), expense, balance and savings rate, spending by category, estimate and account, daily and monthly trends, a calendar of spending (for up to 2 months), all spends (every expense, largest first, 10 to a page), a comparison with the same period last year, and unusual spending. The shared file has the estimate share and all spends too.',
       ] },
       { id: 'drill', q: 'Can I see the entries behind a graph?', a: [
         'Yes. Tap a bar, slice, point or calendar day: Entries opens with exactly those entries. "Back to report" returns you.',
       ] },
       { id: 'rfilter', q: 'How do report filters work?', a: [
-        'Pick a category, account and/or tag at the top of Reports. Every figure, graph and the shared file then cover only matching entries, and the file\'s header names the filter. The estimated saving is not shown while a filter is on, because it is for the whole plan.',
+        'Pick a category, account, tag and/or estimate at the top of Reports. Every figure, graph and the shared file then cover only matching entries, and the file\'s header names the filter. An estimate with the same name in several months counts as one; "Unplanned" covers entries with no estimate. The estimated saving is not shown while a filter is on, because it is for the whole plan.',
       ] },
       { id: 'unusual', q: 'What counts as "unusual spending"?', a: [
         'A category is flagged when it is at least 1.5 times its average of the previous 3 months and at least ₹500 more. A single entry is flagged when it is at least 3 times that category\'s usual entry (and ₹500 more).',

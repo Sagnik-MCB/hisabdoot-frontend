@@ -56,7 +56,7 @@ describe('report aggregation', () => {
 
   it('prefers server series and never invents trend/budget', () => {
     const c = reportCharts({ ive: [], daily: [], cats: [], accts: [] }, '2026-12-01', '2026-12-31', '2026-12-04');
-    expect(c).toEqual({ ive: [], daily: [], trend: [], cats: [], accts: [], budget: [] });
+    expect(c).toEqual({ ive: [], daily: [], trend: [], cats: [], accts: [], budget: [], items: [] });
     expect(reportCharts(null, '2026-12-01', '2026-12-31', '2026-12-04').daily).toEqual([]);
   });
 

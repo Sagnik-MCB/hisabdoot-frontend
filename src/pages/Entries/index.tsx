@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { transactions, categories, accounts } from '../../lib/api';
-import { fmt, dFull, today, mkOf, addMonth, addDays } from '../../lib/format';
+import { transactions, categories, accounts, plans as plansApi } from '../../lib/api';
+import { fmt, dFull, today, mkOf, addMonth, addDays, mLabel } from '../../lib/format';
+import { estimateGroups, estimateName } from '../../lib/estimates';
 import { rupeeInputToPaise } from '../../lib/calc';
 import { useUIStore } from '../../store';
 import TransactionRow from '../../components/entries/TransactionRow';
 import { groupByDate, summaryTotals, type DayGroup } from '../../lib/dayDone';
-import type { Transaction, TransactionFilters, Category, Account } from '../../types';
+import type { Transaction, TransactionFilters, Category, Account, MonthlyPlan } from '../../types';
 
 const PAGE = 200;
 
@@ -19,7 +20,7 @@ function dateHeading(date: string, todayDate: string): string {
 }
 
 /** Filter keys counted as "a filter is on" (search text is counted separately). */
-const FILTER_KEYS = ['type', 'category_id', 'subcategory_id', 'account_id', 'from', 'to', 'min_amount', 'max_amount', 'tag'] as const;
+const FILTER_KEYS = ['type', 'category_id', 'subcategory_id', 'account_id', 'item', 'from', 'to', 'min_amount', 'max_amount', 'tag'] as const;
 const activeFilterCount = (f: Record<string, string>) => FILTER_KEYS.filter((k) => (f[k] ?? '') !== '').length;
 
 // ─── Filter panel ─────────────────────────────────────────────────────────────
@@ -30,9 +31,11 @@ interface FilterPanelProps {
   onClear: () => void;
   cats: Category[];
   accs: Account[];
+  plans: MonthlyPlan[];
 }
 
-function FilterPanel({ filters, onFilter, onClear, cats, accs }: FilterPanelProps) {
+function FilterPanel({ filters, onFilter, onClear, cats, accs, plans }: FilterPanelProps) {
+  const groups = estimateGroups(plans, filters.item);
   const hasAny = activeFilterCount(filters) > 0 || !!filters.search;
   const selectedCat = cats.find((c) => c.id === filters.category_id);
   const type = filters.type ?? '';
@@ -68,6 +71,21 @@ function FilterPanel({ filters, onFilter, onClear, cats, accs }: FilterPanelProp
           onChange={(e) => onFilter('subcategory_id', e.target.value)}>
           <option value="">All</option>
           {(selectedCat?.subcategories ?? []).map((s) => <option key={s.id} value={s.id}>{s.icon} {s.name}</option>)}
+        </select>
+      </label>
+      {/* 31 Dec 2026: filter by estimate item (each month has its own items), or Unplanned */}
+      <label className="f span2">Estimate
+        <select value={filters.item ?? ''} onChange={(e) => {
+          onFilter('item', e.target.value);
+          if (e.target.value && filters.type === 'transfer') onFilter('type', '');
+        }}>
+          <option value="">All</option>
+          <option value="none">Unplanned (no estimate)</option>
+          {groups.map((g) => (
+            <optgroup key={g.mk} label={g.mk ? mLabel(g.mk) : 'Selected'}>
+              {g.items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+            </optgroup>
+          ))}
         </select>
       </label>
       <label className="f">From date<input type="date" value={filters.from ?? ''} max={filters.to || today()} onChange={(e) => onFilter('from', e.target.value)} /></label>
@@ -126,6 +144,7 @@ export default function Entries() {
     if (filters.category_id) f.category_id = filters.category_id;
     if (filters.subcategory_id) f.subcategory_id = filters.subcategory_id;
     if (filters.account_id) f.account_id = filters.account_id;
+    if (filters.item) f.plan_item_id = filters.item;
     if (filters.search?.trim()) f.search = filters.search.trim();
     if (filters.tag?.trim()) f.tag = filters.tag.trim();
     if (filters.min_amount) f.min_paise = rupeeInputToPaise(filters.min_amount);
@@ -146,6 +165,8 @@ export default function Entries() {
   });
   const catsQuery = useQuery<Category[]>({ queryKey: ['categories'], queryFn: () => categories.list(), staleTime: 5 * 60_000 });
   const accsQuery = useQuery<Account[]>({ queryKey: ['accounts'], queryFn: () => accounts.list(), staleTime: 5 * 60_000 });
+  // 31 Dec 2026: every month's estimate items, for the Estimate filter
+  const plansQuery = useQuery<MonthlyPlan[]>({ queryKey: ['plans'], queryFn: () => plansApi.list(), staleTime: 60_000 });
 
   const rows = useMemo(() => txQuery.data?.rows ?? [], [txQuery.data]);
   const total = txQuery.data?.total ?? 0;
@@ -182,13 +203,21 @@ export default function Entries() {
         </div>
       )}
 
+      {!drillFromReport && filters.item && (
+        // 31 Dec 2026: opened with "See all" on a Plan item, or the Estimate filter is on
+        <div className="banner">
+          <span style={{ flex: 1 }}>Entries of the estimate <b>{estimateName(plansQuery.data ?? [], filters.item) || 'you chose'}</b>.</span>
+          <button type="button" className="btn sm ghost" onClick={() => setFilter('item', '')}>Clear</button>
+        </div>
+      )}
+
       <input className="search" type="search" aria-label="Search entries"
         placeholder="Search note, category, account or tag" value={searchText}
         onChange={(e) => setSearchText(e.target.value)} />
 
       {showFilters && (
         <FilterPanel filters={filters} onFilter={setFilter} onClear={clearAll}
-          cats={catsQuery.data ?? []} accs={accsQuery.data ?? []} />
+          cats={catsQuery.data ?? []} accs={accsQuery.data ?? []} plans={plansQuery.data ?? []} />
       )}
 
       {rangeBad && <p className="err">Min amount is above max amount.</p>}

@@ -10,7 +10,8 @@ export interface PerState {
   to: string;     // ISO date
 }
 
-export interface ReportFilters { cat?: string; acc?: string; tag?: string }
+/** 31 Dec 2026: `item` = one estimate's item ids ("id1,id2": the same name in each month) or "none" (Unplanned). */
+export interface ReportFilters { cat?: string; acc?: string; tag?: string; item?: string }
 export interface ReportOptions { pages: number[]; hide_amounts: boolean; hide_notes: boolean }
 export const DEFAULT_REPORT_OPTIONS: ReportOptions = { pages: [0, 1, 2, 3, 4, 5], hide_amounts: false, hide_notes: false };
 
