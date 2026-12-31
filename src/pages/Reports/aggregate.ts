@@ -31,7 +31,7 @@ type WireRow = ReportSeriesRow;
  */
 export type ReportWire = Partial<Pick<ReportData,
   'from' | 'to' | 'total_income_paise' | 'total_expense_paise' | 'rate' | 'omitted'
-  | 'ive' | 'daily' | 'trend' | 'cats' | 'accts' | 'budget'>> & {
+  | 'ive' | 'daily' | 'trend' | 'cats' | 'accts' | 'budget' | 'items'>> & {
   top_transactions?: Transaction[] | null;
 };
 
@@ -42,6 +42,8 @@ export interface ReportCharts {
   cats: Row[];
   accts: Row[];
   budget: Row[];
+  /** 31 Dec 2026: spending per estimate */
+  items: Row[];
 }
 
 /** Normalise server chart rows (null c/m → undefined, non-numbers → 0). */
@@ -126,7 +128,7 @@ export function seriesFromTransactions(
  * empty when the server omits them.
  */
 export function reportCharts(data: ReportWire | null | undefined, from: string, to: string, todayStr: string): ReportCharts {
-  if (!data) return { ive: [], daily: [], trend: [], cats: [], accts: [], budget: [] };
+  if (!data) return { ive: [], daily: [], trend: [], cats: [], accts: [], budget: [], items: [] };
   const needLocal = !Array.isArray(data.ive) || !Array.isArray(data.daily) || !Array.isArray(data.cats) || !Array.isArray(data.accts);
   const local = needLocal ? seriesFromTransactions(data.top_transactions ?? [], from, to, todayStr) : null;
   return {
@@ -136,6 +138,7 @@ export function reportCharts(data: ReportWire | null | undefined, from: string, 
     accts: Array.isArray(data.accts) ? normRows(data.accts) : local!.accts,
     trend: normRows(data.trend),
     budget: normRows(data.budget),
+    items: normRows(data.items),
   };
 }
 
@@ -151,15 +154,25 @@ export function savingsRate(income: number, expense: number, serverRate?: number
  * HIS-93 (RP-05): the Entries filters that list the entries behind one chart part.
  * `kind` limits the entries to the chart's own type (expense charts open expenses).
  */
-export function drillFilters(row: Row, opts: { from: string; to: string; type?: 'expense' | 'income'; by?: 'category' | 'account' },
-  reportFilters: { cat?: string; acc?: string; tag?: string } = {}): Record<string, string> {
+export function drillFilters(row: Row, opts: { from: string; to: string; type?: 'expense' | 'income'; by?: 'category' | 'account' | 'item' },
+  reportFilters: { cat?: string; acc?: string; tag?: string; item?: string } = {}): Record<string, string> {
   const f: Record<string, string> = { from: row.a ?? opts.from, to: row.b ?? opts.to };
   if (opts.type) f.type = opts.type;
   // the report's own filters stay on, so the list adds up to the figure that was tapped
   if (reportFilters.cat) f.category_id = reportFilters.cat;
   if (reportFilters.acc) f.account_id = reportFilters.acc;
   if (reportFilters.tag) f.tag = reportFilters.tag;
+  if (reportFilters.item) f.item = reportFilters.item;
   if (opts.by === 'category' && row.id) f.category_id = row.id;
   if (opts.by === 'account' && row.id) f.account_id = row.id;
+  if (opts.by === 'item' && row.id) f.item = row.id;
   return f;
+}
+
+/** 31 Dec 2026: All spends, 10 to a page (the shared file uses the same size). */
+export const SPENDS_PER_PAGE = 10;
+export function pageSlice<T>(list: T[], page: number, per = SPENDS_PER_PAGE): { rows: T[]; page: number; pages: number } {
+  const pages = Math.max(1, Math.ceil(list.length / per));
+  const p = Math.min(Math.max(0, Math.floor(page) || 0), pages - 1);
+  return { rows: list.slice(p * per, (p + 1) * per), page: p, pages };
 }

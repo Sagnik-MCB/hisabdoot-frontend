@@ -587,6 +587,9 @@ td, th { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line
 .day { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .day .daytot { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 
+/* 31 Dec 2026: All spends pages */
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--mute); }
+
 /* ── 27 Dec 2026: Done for today bar, right above the bottom menu ── */
 .donebar { flex-shrink: 0; padding: 6px 12px; background: var(--card); border-top: 1px solid var(--line); }
 .donebar .btn { min-height: 40px; }

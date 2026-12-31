@@ -526,7 +526,7 @@ async function revealHidden(from: string, to: string): Promise<{ names: Record<s
 async function reportBody(p: PeriodState): Promise<ReportBody & { inc_hidden: boolean; names?: Record<string, string>; notes?: Record<string, string> }> {
   // HIS-94: the report filters go with every report request (screen, preview and shared file)
   const f = useUIStore.getState().reportFilters;
-  const body = { ...periodBody(p), cat: f.cat || undefined, acc: f.acc || undefined, tag: f.tag || undefined };
+  const body = { ...periodBody(p), cat: f.cat || undefined, acc: f.acc || undefined, tag: f.tag || undefined, item: f.item || undefined };
   const inc_hidden = reportIncHidden();
   if (!inc_hidden) return { ...body, inc_hidden };
   return { ...body, inc_hidden, ...(await revealHidden(body.from_date, body.to_date)) };
@@ -538,7 +538,7 @@ export const reports = {
     const inc_hidden = body.inc_hidden;
     const r=await post<Wire>('/reports/data',body);
     const rows=(a:Wire[]|null|undefined)=>(a??[]).map(x=>({label:x.k,value:(x.v??[]).reduce((n:number,v:number)=>n+v,0),color:x.c}));
-    return {...r,period:'custom',from:r.from_date,to:r.to_date,total_income_paise:r.inc,total_expense_paise:r.exp,net_paise:r.bal,by_category:rows(r.cats),expense_trend:rows(r.trend),by_account:rows(r.accts),top_transactions:await txOut(r.transactions??[]),inc_hidden,rate:r.rate,omitted:r.omitted,ive:r.ive,daily:r.daily,trend:r.trend,cats:r.cats,accts:r.accts,budget:r.budget,filter_label:r.filter_label ?? '',calendar:r.calendar ?? [],top:r.top ?? [],yoy:r.yoy ?? null,unusual:r.unusual ?? []};
+    return {...r,period:'custom',from:r.from_date,to:r.to_date,total_income_paise:r.inc,total_expense_paise:r.exp,net_paise:r.bal,by_category:rows(r.cats),expense_trend:rows(r.trend),by_account:rows(r.accts),top_transactions:await txOut(r.transactions??[]),inc_hidden,rate:r.rate,omitted:r.omitted,ive:r.ive,daily:r.daily,trend:r.trend,cats:r.cats,accts:r.accts,budget:r.budget,items:r.items ?? [],estimates:r.estimates ?? [],filter_label:r.filter_label ?? '',calendar:r.calendar ?? [],top:r.top ?? [],yoy:r.yoy ?? null,unusual:r.unusual ?? []};
   },
   /** EX-01..EX-06: the self-contained HTML file, built by the server with only the chosen pages. */
   getHtml: async (p: PeriodState, o: ReportHtmlOptions): Promise<{ html: string; filename: string }> => {

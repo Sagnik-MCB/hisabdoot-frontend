@@ -11,7 +11,7 @@ import DonutChart from '../../components/charts/DonutChart';
 import LineChart from '../../components/charts/LineChart';
 import HBarChart from '../../components/charts/HBarChart';
 import ReportOptionsSheet from './ReportOptionsSheet';
-import { drillFilters, hasValues, reportCharts, savingsRate, type ReportWire, type Row } from './aggregate';
+import { drillFilters, hasValues, pageSlice, reportCharts, savingsRate, type ReportWire, type Row } from './aggregate';
 import CalendarGrid from './CalendarGrid';
 import WhatsAppSheet from './WhatsAppSheet';
 
@@ -64,6 +64,41 @@ const PERIOD_OPTS: { id: PeriodKind; label: string }[] = [
 
 // ─── HIS-108: calendar, top spends, last year, unusual spending ──────────
 
+/** 31 Dec 2026: every expense of the period, largest first, 10 to a page (was Top spends). */
+function AllSpends({ data, onRange }: { data: ReportData; onRange: (a: string, b: string, catId?: string | null) => void }) {
+  const list = data.top ?? [];
+  const [page, setPage] = useState(0);
+  // a new period or filter starts on page 1
+  const sig = `${data.from}|${data.to}|${data.filter_label ?? ''}|${list.length}`;
+  const [seen, setSeen] = useState(sig);
+  if (seen !== sig) { setSeen(sig); setPage(0); }
+  const pg = pageSlice(list, page);
+  return (
+    <ChartCard title="All spends">
+      {list.length ? (
+        <>
+          <p className="muted" style={{ fontSize: 12, margin: '0 0 6px' }}>{list.length} expense{list.length === 1 ? '' : 's'}, largest first.</p>
+          <div className="list">
+            {pg.rows.map((t) => (
+              <button key={t.id} type="button" className="row" onClick={() => onRange(t.date, t.date, t.cat_id)}>
+                <span className="mid"><b>{t.cat}</b><small>{dFull(t.date)}{t.item ? ` · ${t.item}` : ''}{t.note ? ` · ${t.note}` : ''}</small></span>
+                <b>{fmt(t.amt)}</b>
+              </button>
+            ))}
+          </div>
+          {pg.pages > 1 && (
+            <div className="pager" role="navigation" aria-label="All spends pages">
+              <button type="button" className="btn sm ghost" disabled={pg.page === 0} onClick={() => setPage(pg.page - 1)}>‹ Prev</button>
+              <span>Page {pg.page + 1} of {pg.pages}</span>
+              <button type="button" className="btn sm ghost" disabled={pg.page >= pg.pages - 1} onClick={() => setPage(pg.page + 1)}>Next ›</button>
+            </div>
+          )}
+        </>
+      ) : <Empty text="No expenses in this period." />}
+    </ChartCard>
+  );
+}
+
 function Extras({ data, from, to, onRange }: {
   data: ReportData;
   from: string;
@@ -83,18 +118,7 @@ function Extras({ data, from, to, onRange }: {
           : <Empty text="Choose a month or a shorter range to see the calendar." />}
       </ChartCard>
 
-      <ChartCard title="Top spends">
-        {(data.top ?? []).length ? (
-          <div className="list">
-            {(data.top ?? []).map((t) => (
-              <button key={t.id} type="button" className="row" onClick={() => onRange(t.date, t.date, t.cat_id)}>
-                <span className="mid"><b>{t.cat}</b><small>{dFull(t.date)}{t.note ? ` · ${t.note}` : ''}</small></span>
-                <b>{fmt(t.amt)}</b>
-              </button>
-            ))}
-          </div>
-        ) : <Empty text="No expenses in this period." />}
-      </ChartCard>
+      <AllSpends data={data} onRange={onRange} />
 
       <ChartCard title="Compared with last year">
         {y && (y.exp || y.inc) ? (
@@ -179,11 +203,16 @@ export default function Reports() {
   const catsQ = useQuery<Category[]>({ queryKey: ['categories'], queryFn: () => categories.list(), staleTime: 5 * 60_000 });
   const accsQ = useQuery<Account[]>({ queryKey: ['accounts'], queryFn: () => accounts.list(), staleTime: 5 * 60_000 });
   const tagsQ = useQuery<string[]>({ queryKey: ['tags'], queryFn: () => transactions.tags(), staleTime: 60_000 });
-  const filtered = !!(reportFilters.cat || reportFilters.acc || reportFilters.tag);
-  const setF = (k: 'cat' | 'acc' | 'tag', v: string) => setReportFilters({ ...reportFilters, [k]: v || undefined });
+  const filtered = !!(reportFilters.cat || reportFilters.acc || reportFilters.tag || reportFilters.item);
+  const setF = (k: 'cat' | 'acc' | 'tag' | 'item', v: string) => setReportFilters({ ...reportFilters, [k]: v || undefined });
+  // 31 Dec 2026: the period's estimates (one name = one estimate across months); the chosen
+  // one stays listed while a new period loads
+  const estOpts = data?.estimates ?? [];
+  const estChoices = reportFilters.item && !estOpts.some((e) => e.id === reportFilters.item)
+    ? [...estOpts, { k: 'Chosen estimate', id: reportFilters.item }] : estOpts;
 
   // HIS-93: tapping a chart part lists its entries
-  const drill = (row: Row | undefined, opts: { type?: 'expense' | 'income'; by?: 'category' | 'account' }) => {
+  const drill = (row: Row | undefined, opts: { type?: 'expense' | 'income'; by?: 'category' | 'account' | 'item' }) => {
     if (row) drillToEntries(drillFilters(row, { from: qFrom, to: qTo, ...opts }, reportFilters));
   };
 
@@ -286,6 +315,12 @@ export default function Reports() {
                 {(tagsQ.data ?? []).map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </label>
+            <label className="f">Estimate
+              <select value={reportFilters.item ?? ''} onChange={(e) => setF('item', e.target.value)}>
+                <option value="">All</option>
+                {estChoices.map((x) => <option key={x.id} value={x.id}>{x.k}</option>)}
+              </select>
+            </label>
             {filtered && (
               <button type="button" className="btn sm ghost" onClick={() => setReportFilters({})}>Clear filters</button>
             )}
@@ -355,6 +390,14 @@ export default function Reports() {
                   {hasValues(charts.cats) ? (
                     <DonutChart rows={charts.cats} label="Expenses by category"
                       onSelect={(i) => drill(charts.cats[i], { type: 'expense', by: 'category' })} />
+                  ) : <Empty text="No expenses in this period." />}
+                </ChartCard>
+
+                {/* 31 Dec 2026: spending by estimate item; a slice opens its entries */}
+                <ChartCard title="Estimate share">
+                  {hasValues(charts.items) ? (
+                    <DonutChart rows={charts.items} label="Expenses by estimate"
+                      onSelect={(i) => drill(charts.items[i], { type: 'expense', by: 'item' })} />
                   ) : <Empty text="No expenses in this period." />}
                 </ChartCard>
 
