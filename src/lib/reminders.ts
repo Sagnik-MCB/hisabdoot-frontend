@@ -37,9 +37,11 @@ export const clampGap = (n: number) => Math.min(60, Math.max(5, Math.round(n) ||
  * HIS-56: what the alarm shows. Pass the day's list fetched without hidden entries; any
  * hidden entry that still slips in is left out (hidden counts nowhere). Transfers count as
  * entries but are neither income nor spending.
+ * 1 Jan 2027: Home passes `withShown` so the hidden entries the user is showing count too
+ * (the list only has them while they are shown). The alarm never does.
  */
-export function daySummary(date: string, txs: Transaction[]) {
-  const visible = txs.filter((t) => !t.is_hidden && t.date === date);
+export function daySummary(date: string, txs: Transaction[], withShown = false) {
+  const visible = txs.filter((t) => (withShown || !t.is_hidden) && t.date === date);
   let income = 0;
   let expense = 0;
   for (const t of visible) {

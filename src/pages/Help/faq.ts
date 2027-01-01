@@ -161,7 +161,7 @@ export const FAQ: FaqSection[] = [
         'On Plan, tap the item and then See all: Entries opens with only that item\'s entries. Or open Entries → Filters → Estimate and pick the item (items are listed under their month), or "Unplanned" for entries with no estimate. A banner names the estimate; tap Clear to see everything again.',
       ] },
       { id: 'daytotal', q: 'What are the In and Out amounts on each day?', a: [
-        'On Entries each day shows that day\'s total income (In) and expense (Out); transfers are in neither. Home shows today\'s In and Out next to Today. Hidden entries count in neither. While older entries are still loading (Load more), the oldest day shows no total, because some of its entries are not loaded yet.',
+        'On Entries each day shows that day\'s total income (In) and expense (Out); transfers are in neither. Home shows today\'s In and Out next to Today. Hidden entries count only while you show them (lock button); the day-end alarm never counts them. While older entries are still loading (Load more), the oldest day shows no total, because some of its entries are not loaded yet.',
       ] },
     ],
   },
