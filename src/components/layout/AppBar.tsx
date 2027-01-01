@@ -120,7 +120,9 @@ export default function AppBar({ plan, planMissing = false, unreadAlerts = 0, on
       )}
 
       {freeDays !== null && (
-        <button className="chip" style={{ margin: '0 16px 4px', alignSelf: 'flex-end', minHeight: 24, padding: '2px 9px', fontSize: 11 }}
+        // 2 Jan 2027: the chip has the card's background, so its text now has the card's ink
+        // colour; it had no colour of its own and showed white on white in light mode
+        <button className="chip" style={{ margin: '0 16px 4px', alignSelf: 'flex-end', minHeight: 24, padding: '2px 9px', fontSize: 11, color: 'var(--ink)' }}
           onClick={() => { const st = useUIStore.getState(); st.setTab('more'); st.setSub('subscription'); }}
           aria-label={`Free plan, ${freeDays} days left. See plans`}>
           ⭐ Free plan: {freeDays} day{freeDays === 1 ? '' : 's'} left
