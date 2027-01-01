@@ -29,8 +29,9 @@ export default function Home() {
 
   const plan = planQuery.data ?? null;
   const todayTxs = txQuery.data ?? [];
-  // hidden entries count in neither (same totals as the day-end alarm)
-  const todaySum = daySummary(todayStr, todayTxs);
+  // 1 Jan 2027: hidden entries count while they are shown (the list has them only then),
+  // like the Entries day totals; the day-end alarm still leaves them out
+  const todaySum = daySummary(todayStr, todayTxs, true);
 
   const safeToSpend = safeSum(plan?.items ?? []);
   const counts = statusCounts(plan?.items ?? []);

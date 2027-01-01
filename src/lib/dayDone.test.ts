@@ -46,6 +46,13 @@ describe("Home: today's In / Out uses daySummary", () => {
     expect(s.expense).toBe(6000);
     expect(s.income).toBe(5000);
   });
+  it('with hidden shown (1 Jan 2027), the shown hidden entries count too', () => {
+    const list = [tx({ amount_paise: 100 }), tx({ amount_paise: 77700, is_hidden: true }),
+      tx({ type: 'income', amount_paise: 1, is_hidden: true }), tx({ type: 'transfer', amount_paise: 999, is_hidden: true })];
+    const s = daySummary('2026-12-27', list, true);
+    expect([s.expense, s.income, s.count]).toEqual([77800, 1, 4]);
+    expect(daySummary('2026-12-27', list).expense).toBe(100);   // the alarm's view is unchanged
+  });
 });
 
 describe('Entries: day group totals', () => {
@@ -69,5 +76,9 @@ describe('Entries: day group totals', () => {
     const g = groupByDate(rows, true);
     expect(g.map((x) => x.complete)).toEqual([true, true, false]);
     expect(groupByDate([], true)).toEqual([]);
+  });
+  it('shown hidden entries count in their day (the list has them only while shown)', () => {
+    const g = groupByDate([...rows, tx({ date: '2026-12-27', amount_paise: 4000, is_hidden: true })]);
+    expect([g[0].income, g[0].expense]).toEqual([10000, 5250]);
   });
 });
