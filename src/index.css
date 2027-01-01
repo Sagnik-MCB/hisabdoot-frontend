@@ -389,6 +389,10 @@ main > .sh, .scr > .sh { margin-top: 20px; }
 /* screen wrappers that act as direct content containers */
 main > div > * + * { margin-top: 12px; }
 main > div > .sh { margin-top: 20px; }
+/* Saving approvals: one month's header, changes and ES card (1 Jan 2027) */
+.apsec { display: flex; flex-direction: column; gap: 10px; }
+main > div > .apsec { margin-top: 20px; }
+main > div > .shead + .apsec { margin-top: 12px; }
 h3 { font-size: 15px; font-weight: 750; margin: 0; line-height: 1.25; }
 p { margin: 6px 0; }
 small { display: block; font-size: 12px; line-height: 1.4; color: var(--mute); }

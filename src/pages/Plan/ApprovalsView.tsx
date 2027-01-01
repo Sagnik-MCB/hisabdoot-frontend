@@ -88,9 +88,10 @@ function MonthSection({ plan }: MonthSectionProps) {
   const afterES = currentES + totalDelta;
 
   return (
-    <div>
-      <div className="sh" style={{ padding: '0 0 8px' }}>
-        <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>{mLabel(mk)}</h2>
+    // 1 Jan 2027: the month's header, changes and ES card are spaced like the other cards
+    <section className="apsec">
+      <div className="sh">
+        <h3>{mLabel(mk)}</h3>
         <button className={'btn sm' + (approveMut.isPending ? ' off' : '')} onClick={() => approveMut.mutate(pending)} disabled={approveMut.isPending || pending.length === 0}>
           {approveMut.isPending ? 'Approving…' : 'Approve all'}
         </button>
@@ -104,7 +105,7 @@ function MonthSection({ plan }: MonthSectionProps) {
         <div className="kv"><span>Current ES</span><b>{fmt(currentES)}</b></div>
         <div className="kv"><span>After approval</span><b className={afterES >= 0 ? 'pos' : 'neg'}>{fmt(afterES)}</b></div>
       </div>
-    </div>
+    </section>
   );
 }
 
