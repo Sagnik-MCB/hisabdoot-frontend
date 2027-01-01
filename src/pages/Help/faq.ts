@@ -221,7 +221,11 @@ export const FAQ: FaqSection[] = [
       { id: 'unlock', q: 'How do I see hidden entries?', a: [
         'Tap the lock at the top and enter your password, pattern or fingerprint. A list of your hidden items and hidden entries opens: tick the ones you want (for example only the 1st and 3rd) and tap Show selected, or tap Show all. Hidden recurring entries show only with Show all. Reports "Include hidden" uses the same list. They show for 1 minute (the countdown is next to the lock) and hide again after that, or when you tap the lock again. The lock button only shows or hides hidden entries; it never locks the app.',
       ] },
-      { id: 'recovery', q: 'I forgot my password. What now?', a: [
+      { id: 'loginforgot', q: 'I forgot my login password. What now?', a: [
+        'On the Log in screen tap "Forgot password?". Enter your email and either your app password or your recovery key, then choose a new login password. You are logged in right away and every other phone is logged out. Your app password and your data stay as they are.',
+        'This works only if you set an app password in the app. No email is sent.',
+      ] },
+      { id: 'recovery', q: 'I forgot my app password. What now?', a: [
         'On the unlock screen tap "Forgot password?" and enter the recovery key you saved during setup, then set a new password. Without the password or the recovery key, hidden notes and photos cannot be read by anyone, including us.',
       ] },
       { id: 'applock', q: 'Can I lock the whole app?', a: [

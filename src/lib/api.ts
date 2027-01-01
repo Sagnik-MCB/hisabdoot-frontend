@@ -488,6 +488,8 @@ interface SessionOut { access_token: string; refresh_token: string; user: AuthUs
 export const auth = {
   register: async (email:string, password:string) => { const s = await request<SessionOut>('POST','/auth/register',{email:email.trim().toLowerCase(),password,device_id:await deviceId()},undefined,{auth:false}); await useAuthStore.getState().setSession(s); return s.user; },
   login: async (email:string, password:string) => { const s = await request<SessionOut>('POST','/auth/login',{email:email.trim().toLowerCase(),password,device_id:await deviceId()},undefined,{auth:false}); await useAuthStore.getState().setSession(s); return s.user; },
+  /** 2 Jan 2027: forgot password, proved with the app password or the recovery key; logs in. */
+  resetPassword: async (email:string, method:'password'|'recovery', credential:string, newPassword:string) => { const s = await request<SessionOut>('POST','/auth/reset-password',{email:email.trim().toLowerCase(),method,credential,new_password:newPassword,device_id:await deviceId()},undefined,{auth:false}); await useAuthStore.getState().setSession(s); return s.user; },
   refresh: () => refreshSession(),
   me: async () => { const u = await get<AuthUser>('/auth/me'); await useAuthStore.getState().setUser(u); return u; },
   /** Revoke the refresh token on the server (best effort), then clear everything locally. */

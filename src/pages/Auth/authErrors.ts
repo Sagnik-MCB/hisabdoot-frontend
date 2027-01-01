@@ -7,8 +7,14 @@ export function authErrorMessage(e: unknown): { message: string; retryAt: number
     if (e.status === 0) return { message: 'You are offline. Connect to the internet and try again.', retryAt: null };
     if (e.message === 'invalid_credentials') return { message: 'Email or password is not correct.', retryAt: null };
     if (e.message === 'email_taken') return { message: 'An account with this email already exists. Log in instead.', retryAt: null };
+    if (e.message === 'reset_failed') {
+      return { message: 'Email, app password or recovery key is not correct. This works only if you set an app password in the app.', retryAt: null };
+    }
     if (e.message === 'too_many_attempts') {
-      const sec = Number((e.detail as { retry_after?: number } | undefined)?.retry_after ?? 900);
+      const d = e.detail as { retry_after?: number; locked_until?: number } | undefined;
+      // the app lock's limit (forgot password) sends locked_until in epoch ms
+      if (d?.locked_until && d.locked_until > Date.now()) return { message: 'Too many attempts.', retryAt: d.locked_until };
+      const sec = Number(d?.retry_after ?? 900);
       return { message: 'Too many attempts.', retryAt: Date.now() + sec * 1000 };
     }
     if (e.status === 422) return { message: 'Check your email and password.', retryAt: null };
