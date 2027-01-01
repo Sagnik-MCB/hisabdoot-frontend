@@ -3,7 +3,7 @@ import { auth } from '../../lib/api';
 import { AuthShell, PasswordField, FormError } from './AuthForm';
 import { authErrorMessage, useCountdown, useOnline, EMAIL_RE } from './authErrors';
 
-export default function LoginScreen({ onRegister }: { onRegister: () => void }) {
+export default function LoginScreen({ onRegister, onForgot }: { onRegister: () => void; onForgot: (email: string) => void }) {
   const online = useOnline();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -41,6 +41,7 @@ export default function LoginScreen({ onRegister }: { onRegister: () => void }) 
           {emailErr && <small className="err" role="alert">{emailErr}</small>}
         </label>
         <PasswordField id="li-pw" label="Password" value={password} onChange={(v) => { setPassword(v); setErr(''); }} autoComplete="current-password" />
+        <button type="button" className="link" style={{ alignSelf: 'flex-end', marginTop: -4 }} onClick={() => onForgot(email)}>Forgot password?</button>
         <FormError message={err} wait={wait} />
         <button type="submit" className="btn wide" disabled={loading || wait > 0}>{loading ? 'Logging in…' : 'Log in'}</button>
       </form>

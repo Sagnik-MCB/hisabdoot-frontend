@@ -24,6 +24,7 @@ import AuthModal from './pages/Auth/AuthModal';
 import RevealPickerSheet from './components/security/RevealPickerSheet';
 import LoginScreen from './pages/Auth/LoginScreen';
 const RegisterScreen = lazy(() => import('./pages/Auth/RegisterScreen'));
+const ForgotPasswordScreen = lazy(() => import('./pages/Auth/ForgotPasswordScreen'));
 import LockScreen from './pages/LockScreen';
 const Onboarding = lazy(() => import('./pages/Onboarding'));
 import { useAutoLock } from './components/security/useAutoLock';
@@ -272,10 +273,16 @@ function Splash({ text }: { text?: string }) {
 }
 
 function AuthScreens() {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  return mode === 'login'
-    ? <LoginScreen onRegister={() => setMode('register')} />
-    : <Suspense fallback={<Splash />}><RegisterScreen onLogin={() => setMode('login')} /></Suspense>;
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
+  const [email, setEmail] = useState('');   // carried from Log in to Forgot password
+  if (mode === 'login') return <LoginScreen onRegister={() => setMode('register')} onForgot={(e) => { setEmail(e); setMode('forgot'); }} />;
+  return (
+    <Suspense fallback={<Splash />}>
+      {mode === 'register'
+        ? <RegisterScreen onLogin={() => setMode('login')} />
+        : <ForgotPasswordScreen initialEmail={email} onLogin={() => setMode('login')} />}
+    </Suspense>
+  );
 }
 
 // 13 Dec 2026: during the free month the Plans screen opens once each time the app starts
