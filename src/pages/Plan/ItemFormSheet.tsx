@@ -8,6 +8,8 @@ import { useUIStore } from '../../store';
 import { entryErrorMessage } from '../../lib/entryErrors';
 import { Sheet, Numpad } from '../../components/ui';
 import type { PlanItem } from '../../types';
+import { keypadEdit, keySaves } from './itemKeys';
+import { isTypingTarget } from '../../lib/dayDone';
 
 type ItemKind = PlanItem['kind'];
 
@@ -107,30 +109,24 @@ export default function ItemFormSheet({
     }
   }, [open]);
 
-  // Keyboard handler for physical keyboard
+  // Hardware keyboard: keys go to the Estimate keypad only when no field has focus, so typing
+  // in Due day (or Name) never changes the estimate (1 Jan 2027)
+  const saveRef = useRef(handleSave);
+  useEffect(() => { saveRef.current = handleSave; });
   useEffect(() => {
+    if (!open) return;
     const handler = (e: KeyboardEvent) => {
-      if (!open) return;
-      const target = e.target as HTMLElement;
-      // Only intercept keys when the name input is NOT focused
-      if (target.id === 'ifn') return;
-      const key = e.key;
-      if (/^[0-9]$/.test(key) || key === '.') {
-        setF('expr', form.expr + key);
-      } else if (key === '+') {
-        setF('expr', form.expr + '+');
-      } else if (key === '-') {
-        setF('expr', form.expr + '−');
-      } else if (key === 'Backspace' && target.tagName !== 'INPUT') {
-        setF('expr', form.expr.slice(0, -1));
-      } else if (key === 'Enter') {
-        handleSave();
-      }
+      const target = e.target as Element | null;
+      if (keySaves(target, e.key)) { e.preventDefault(); saveRef.current(); return; }
+      if (e.key === '/' && !isTypingTarget(target)) e.preventDefault();
+      setForm((f) => {
+        const next = keypadEdit(f.expr, target, e.key);
+        return next === null ? f : { ...f, expr: next };
+      });
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, form.expr]);
+  }, [open]);
 
   return (
     <Sheet open={open} onClose={onClose} title={isEdit ? 'Edit item' : 'Add item'}>
