@@ -48,7 +48,7 @@ export function useReminderSync(enabled: boolean) {
         await alarm.configure(configFrom(cur.reminder));
         const st = await alarm.getState();
         if (st) {
-          const { toServer, toPhone } = mergeDays(cur.days ?? {}, st.days);
+          const { toServer, toPhone } = mergeDays(cur.days ?? {}, st.days, today());
           for (const [d, k] of Object.entries(toPhone)) await alarm.confirmDay(d, k);
           if (Object.keys(toServer).length > 0) {
             await settings.updateDays(toServer).catch(() => undefined);
