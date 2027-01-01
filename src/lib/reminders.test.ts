@@ -39,8 +39,25 @@ describe('day-end reminders (Sprint 6)', () => {
     const r = mergeDays(
       { '2026-12-01': 'done', '2026-12-02': 'pending', '2026-12-04': 'none' },
       { '2026-12-01': 'pending', '2026-12-02': 'done', '2026-12-03': 'pending', '2026-12-04': 'pending' },
+      '2026-12-05',
     );
     expect(r.toServer).toEqual({ '2026-12-02': 'done', '2026-12-03': 'pending' });
     expect(r.toPhone).toEqual({ '2026-12-01': 'done', '2026-12-04': 'none' });
+  });
+  it('2 Jan 2027: a day done on the server stops its reminders even when the phone has no state for it', () => {
+    // before 9 PM the phone reports nothing for today, so the server's done never reached it
+    const r = mergeDays({ '2027-01-01': 'done' }, {}, '2027-01-01');
+    expect(r.toPhone).toEqual({ '2027-01-01': 'done' });
+    expect(r.toServer).toEqual({});
+  });
+  it('a reinstalled app (empty phone state) gets the recent confirmed days back, not older or future ones', () => {
+    const server = { '2027-01-01': 'none', '2026-12-31': 'done', '2026-12-30': 'pending',
+      '2026-12-01': 'done', '2026-11-20': 'done', '2027-01-05': 'done' };
+    const r = mergeDays(server, {}, '2027-01-01');
+    expect(r.toPhone).toEqual({ '2027-01-01': 'none', '2026-12-31': 'done', '2026-12-01': 'done' });
+  });
+  it('a day already confirmed on the phone is not sent again', () => {
+    expect(mergeDays({ '2027-01-01': 'done' }, { '2027-01-01': 'done' }, '2027-01-01').toPhone).toEqual({});
+    expect(mergeDays({ '2027-01-01': 'done' }, { '2027-01-01': 'none' }, '2027-01-01').toPhone).toEqual({});
   });
 });

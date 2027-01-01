@@ -1,5 +1,6 @@
 import type { ReminderSettings, Transaction } from '../types';
 import type { AlarmConfig, DayState } from './alarm';
+import { addDays } from './format';
 
 /** Sprint 6 rules shared with plugins/hisab-alarm/.../Schedule.java (keep them in step). */
 export const MIN_REMINDERS = 10;
@@ -51,20 +52,29 @@ export function daySummary(date: string, txs: Transaction[], withShown = false) 
   return { date, count: visible.length, income, expense };
 }
 
+/** How far back the phone looks for days to remind about (Schedule.LOOKBACK_DAYS). */
+export const PHONE_LOOKBACK_DAYS = 31;
+
 /**
  * Merge the phone's day states with the server's. A day confirmed anywhere stays confirmed:
  * returns what to send to the server and which days to confirm on the phone.
+ * 2 Jan 2027: a day confirmed on the server is confirmed on the phone even when the phone has
+ * no state for it yet (it reports only days with a state, so today had none before 9 PM, and
+ * a reinstalled app has none at all). Before, "Done for today" showed as done while that
+ * day's reminders still rang. Only days the phone can still remind about (the last 31 up to
+ * `today`) are sent.
  */
-export function mergeDays(server: Record<string, string>, phone: Record<string, DayState>) {
+export function mergeDays(server: Record<string, string>, phone: Record<string, DayState>, today: string) {
   const confirmed = (v?: string) => v === 'done' || v === 'none';
   const toServer: Record<string, DayState> = {};
   const toPhone: Record<string, 'done' | 'none'> = {};
+  const oldest = addDays(today, -PHONE_LOOKBACK_DAYS);
   for (const [d, v] of Object.entries(phone)) {
     if (confirmed(server[d])) continue;
     if (server[d] !== v) toServer[d] = v;
   }
   for (const [d, v] of Object.entries(server)) {
-    if (confirmed(v) && !confirmed(phone[d]) && (d in phone)) toPhone[d] = v as 'done' | 'none';
+    if (confirmed(v) && !confirmed(phone[d]) && d <= today && d >= oldest) toPhone[d] = v as 'done' | 'none';
   }
   return { toServer, toPhone };
 }
